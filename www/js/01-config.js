@@ -11,7 +11,9 @@
       const STOCK_SETTINGS_DEFAULT = { low: 3, safe: 6 };
 
       // Alamat Worker AI dipasang tetap di sini: pengguna tidak perlu mengisi pengaturan apa pun.
-      // AI_APP_TOKEN hanya perlu diisi bila suatu hari Secret APP_TOKEN diaktifkan di Worker (saat ini tidak dipakai).
+      // AI_APP_TOKEN sengaja dibiarkan kosong di repo ini. Nilainya diisi otomatis saat build dari
+      // GitHub Actions Secret "AI_APP_TOKEN" (lihat scripts/inject-ai-token.mjs yang dipanggil workflow Build Release APK),
+      // dan harus sama dengan Secret APP_TOKEN di Worker Cloudflare agar alamat Worker tidak bisa dipakai orang lain.
       const AI_ENDPOINT = 'https://divine-river-db90.ibnusholeh152.workers.dev/analyze';
       const AI_APP_TOKEN = '';
 

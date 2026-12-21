@@ -75,7 +75,7 @@ Aplikasi versi ini memang mengirim **satu foto per permintaan** (supaya satu fot
 | `AI_PARALLEL_KEYS` | tidak | `auto` (bawaan), `1` (nonaktif), `2`-`4` |
 | `AI_KEY_COOLDOWN_MS` | tidak | lama cooldown kunci kena limit, bawaan 60000 (60 detik) |
 | `AI_KEY_INVALID_COOLDOWN_MS` | tidak | lama cooldown kunci ditolak Google, bawaan 600000 (10 menit) |
-| `APP_TOKEN` | tidak | bila diisi, aplikasi wajib mengirim token yang sama |
+| `APP_TOKEN` | tidak | bila diisi, aplikasi wajib mengirim token yang sama lewat header `X-App-Token`; nilainya disuntikkan saat build dari GitHub Actions Secret `AI_APP_TOKEN` |
 | `AI` (binding), `AI_MODEL` | tidak | cadangan Workers AI (Llama 3.2 Vision) bila Gemini gagal membaca foto |
 
 Lama cooldown mengikuti nilai bawaan di atas (atau nilai `AI_KEY_COOLDOWN_MS` / `AI_KEY_INVALID_COOLDOWN_MS` bila diisi). Bila Google menyebut sendiri waktu tunggu lewat header `Retry-After` (bentuk detik maupun tanggal HTTP) dan nilainya lebih lama, saran Google itu yang dipakai. Saran Google tidak pernah mempersingkat cooldown di bawah nilai bawaan, dan semua nilai dipotong maksimal 15 menit agar satu kunci tidak "tertidur" terlalu lama.
@@ -97,4 +97,4 @@ Lama cooldown mengikuti nilai bawaan di atas (atau nilai `AI_KEY_COOLDOWN_MS` / 
 - Uji otomatis (`tests/worker-multi-key.test.js`, ikut berjalan di `npm test`) memakai balasan Google tiruan. Uji ini membuktikan alur rotasi, cooldown, dan paralel, bukan kualitas jawaban Gemini yang sebenarnya.
 - Catatan daftar cooldown disimpan di memori instance Worker (bukan di database bersama). Jadi kalau Cloudflare menjalankan beberapa instance sekaligus, satu instance bisa belum tahu bahwa kunci lain sudah kena limit; permintaan di instance itu akan mencoba kuncinya sekali, lalu ikut mengarantina kuncinya sendiri. Hasil akhirnya tetap sama: tidak ada permintaan yang terus memakai kunci yang sudah habis.
 - Kuota gratis Google dihitung per kunci **dan** per model; jumlah permintaan yang bisa ditangani tetap dibatasi oleh kunci yang kamu pasang.
-- Isi permintaan pada paket gratis Google boleh dipakai Google untuk memperbaiki produknya. Jangan kirim nota yang rahasia. Aktifkan `APP_TOKEN` bila alamat Worker ingin dibatasi hanya untuk aplikasi kamu.
+- Isi permintaan pada paket gratis Google boleh dipakai Google untuk memperbaiki produknya. Jangan kirim nota yang rahasia. Aktifkan `APP_TOKEN` bila alamat Worker ingin dibatasi hanya untuk aplikasi kamu, lalu pasang nilai yang sama sebagai GitHub Actions Secret `AI_APP_TOKEN` supaya APK hasil build otomatis mengirimkannya.

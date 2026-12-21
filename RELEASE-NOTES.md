@@ -123,3 +123,10 @@ Lihat `docs/saran-sparepart.md` untuk sumber, tanggal tinjau 21 Desember 2026 da
 
 - Tag, judul rilis, versionName, dan nama berkas APK kini memakai versi yang sama: tag `v<versi>` (mis. `v1.6.16.1`), judul rilis `Stoky <versi>`, dan berkas `StokHP-<versi>.apk`. Pola lama `release-<run-id>-<percobaan>` dan `debug-build-*` tidak dipakai lagi, sehingga halaman Releases tidak lagi menumpuk tag acak.
 - Artifact Actions memakai nama yang sama dengan berkas APK (`StokHP-1.6.<nomor-run>.<percobaan>`).
+
+
+## Token Worker AI disuntikkan saat build (21 Desember 2026)
+
+- `AI_APP_TOKEN` tidak lagi diisi di repo. Nilainya disuntikkan saat build dari GitHub Actions Secret `AI_APP_TOKEN` lewat `scripts/inject-ai-token.mjs`, sementara `www/js/01-config.js` tetap memuat placeholder kosong. Bila Secret belum diisi, build tetap hijau dengan peringatan jelas bahwa Worker terbuka untuk umum.
+- Aplikasi mengirim header `X-App-Token` hanya bila token tersedia, jadi Worker yang belum memakai Secret `APP_TOKEN` tetap bekerja seperti sebelumnya.
+- Catatan jujur: nilai token yang tertanam di APK bisa diambil dari berkas aplikasi, jadi ia berfungsi sebagai penghalang pemakaian biasa, bukan pengamanan mutlak. Kuota Gemini tetap perlu dipantau di Google AI Studio.

@@ -14,6 +14,8 @@ const notesScript = path.join(root, 'scripts/generate-release-notes.sh');
 const signingScript = path.join(root, 'scripts/prepare-release-signing.sh');
 const iconVerifyScript = path.join(root, 'scripts/verify-apk-icon-resources.sh');
 const signingSource = fs.readFileSync(signingScript, 'utf8');
+const configSource = fs.readFileSync(path.join(root, 'www/js/01-config.js'), 'utf8');
+const injectScript = path.join(root, 'scripts/inject-ai-token.mjs');
 
 // Release mode stays optimized and signs with protected GitHub Actions inputs.
 assert.match(gradle, /versionCode 100005/);
@@ -60,6 +62,34 @@ assert.doesNotMatch(workflow, /releases\/generate-notes|Full Changelog/);
 assert.doesNotMatch(workflow, /dump xmltree "\$APK" res\/mipmap-anydpi-v26\/ic_launcher\.xml/);
 assert.doesNotMatch(workflow, /dump xmltree "\$APK" res\/drawable-v24\/ic_launcher_foreground\.xml/);
 assert.match(workflow, /bash scripts\/verify-apk-icon-resources\.sh/);
+
+// Token Worker AI: repo hanya menyimpan placeholder; nilai asli disuntikkan saat build dari GitHub Secret.
+assert.match(configSource, /const AI_APP_TOKEN = '';/);
+assert.doesNotMatch(configSource, /const AI_APP_TOKEN = '[^']+'/);
+assert.match(workflow, /AI_APP_TOKEN_SECRET: \$\{\{ secrets\.AI_APP_TOKEN \}\}/);
+assert.match(workflow, /node scripts\/inject-ai-token\.mjs www\/js\/01-config\.js/);
+assert.match(workflow, /node scripts\/inject-ai-token\.mjs android\/app\/src\/main\/assets\/public\/js\/01-config\.js --verify/);
+const injectPosition = workflow.indexOf('node scripts/inject-ai-token.mjs www/js/01-config.js');
+const bundleVerifyPosition = workflow.indexOf('--verify');
+const syncPosition = workflow.indexOf('name: Sync Capacitor Android');
+assert.ok(injectPosition > 0 && injectPosition < syncPosition, 'token Worker AI harus disuntikkan sebelum cap sync agar ikut masuk APK');
+assert.ok(bundleVerifyPosition > syncPosition, 'verifikasi token di aset ter-bundle dijalankan setelah cap sync');
+
+const tokenTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stoky-ai-token-'));
+try {
+  const sample = path.join(tokenTmp, '01-config.js');
+  fs.writeFileSync(sample, "const AI_ENDPOINT = 'https://contoh.invalid/analyze';\n      const AI_APP_TOKEN = '';\n");
+  const injected = spawnSync(process.execPath, [injectScript, sample], { encoding: 'utf8', env: { ...process.env, AI_APP_TOKEN_SECRET: 'RahasiaUji123' } });
+  assert.equal(injected.status, 0, injected.stderr);
+  assert.doesNotMatch(injected.stdout + injected.stderr, /RahasiaUji123/);
+  assert.match(fs.readFileSync(sample, 'utf8'), /const AI_APP_TOKEN = 'RahasiaUji123';/);
+  const verified = spawnSync(process.execPath, [injectScript, sample, '--verify'], { encoding: 'utf8', env: { ...process.env, AI_APP_TOKEN_SECRET: 'RahasiaUji123' } });
+  assert.equal(verified.status, 0, verified.stderr);
+  assert.doesNotMatch(verified.stdout + verified.stderr, /RahasiaUji123/);
+  const tanpaSecret = spawnSync(process.execPath, [injectScript, sample], { encoding: 'utf8', env: { ...process.env, AI_APP_TOKEN_SECRET: '' } });
+  assert.equal(tanpaSecret.status, 0, tanpaSecret.stderr);
+  assert.match(tanpaSecret.stdout, /PERINGATAN/);
+} finally { fs.rmSync(tokenTmp, { recursive: true, force: true }); }
 const iconScriptSource = fs.readFileSync(iconVerifyScript, 'utf8');
 for (const resource of ['mipmap/ic_launcher', 'mipmap/ic_launcher_round', 'drawable/ic_launcher_foreground', 'drawable/ic_launcher_monochrome', 'color/ic_launcher_background']) assert.ok(iconScriptSource.includes(resource), `missing launcher resource check: ${resource}`);
 const iconTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stoky-icon-resources-'));
