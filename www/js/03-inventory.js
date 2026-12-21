@@ -21,7 +21,7 @@
         const source = `${it.name || ''} ${it.notes || ''}`;
         const detected = (part ? PART_BRAND_ALIASES : PHONE_BRAND_ALIASES).filter(([, re]) => re.test(source)).map(([brand]) => brand);
         const manualField = part ? it.part_brand : (it.phone_brand || it.brand);
-        const manual = String(manualField || '').split(/[;,/|]+/).map(v => v.trim()).filter(Boolean);
+        const manual = String(manualField || '').split(/[;,/|]+/).map(v => canonicalBrand(v, part)).filter(Boolean);
         const unique = new Map();
         [...manual, ...detected].forEach(v => { const key = v.toLocaleLowerCase('id-ID'); if (v && !unique.has(key)) unique.set(key, v); });
         return [...unique.values()];
@@ -40,7 +40,10 @@
       const getPartBrands = (it) => cachedBrands(it, true);
       const getFiltered = () => {
         const q = $('qInput').value.trim().toLowerCase(), cat = $('fCat').value, br = $('fBrand').value, st = $('fStatus').value;
-        return items.filter(it => (cat === 'ALL' || it.category === cat) && (br === 'ALL' || getItemBrands(it).includes(br)) && (st === 'ALL' || (st === 'CRITICAL' ? statusOf(it) !== 'OK' : statusOf(it) === st)) &&
+        // Merek dibandingkan tanpa peduli huruf besar/kecil: barang bermerek "Itel" tetap muncul saat
+        // filter "itel" dipilih, jadi chip merek tidak pernah tampak kosong.
+        const brKey = brandKey(br);
+        return items.filter(it => (cat === 'ALL' || it.category === cat) && (br === 'ALL' || getItemBrands(it).some(b => brandKey(b) === brKey)) && (st === 'ALL' || (st === 'CRITICAL' ? statusOf(it) !== 'OK' : statusOf(it) === st)) &&
           (!q || it.name.toLowerCase().includes(q) || (it.sku || '').toLowerCase().includes(q) || (it.brand || '').toLowerCase().includes(q) || (it.part_brand || '').toLowerCase().includes(q) || (it.notes || '').toLowerCase().includes(q) || getItemBrands(it).some(b => b.toLowerCase().includes(q)) || getPartBrands(it).some(b => b.toLowerCase().includes(q))));
       };
 
@@ -52,6 +55,14 @@
         const clean = String(q || '').trim(); if (clean.length < 2) return;
         recentQ = [clean, ...recentQ.filter(x => x.toLowerCase() !== clean.toLowerCase())].slice(0, 5);
         saveRecent();
+      };
+
+      // Daftar merek untuk filter: daftar resmi ditambah merek yang benar-benar tersimpan di data pengguna,
+      // supaya merek apa pun yang sudah ada tidak pernah hilang dari pilihan filter.
+      const brandOptions = () => {
+        const seen = new Map(BRANDS.map(b => [brandKey(b), b]));
+        items.forEach(it => getItemBrands(it).forEach(b => { const k = brandKey(b); if (b && !seen.has(k)) seen.set(k, b); }));
+        return [...seen.values()];
       };
 
       const renderChips = () => {
@@ -74,7 +85,7 @@
           CATS.map(c => `<button class="filter-option ${activeCat === c ? 'active' : ''}" type="button" data-filter-cat="${esc(c)}" aria-pressed="${activeCat === c}">${esc(c)}</button>`).join('');
         $('brandButtons').innerHTML =
           `<button class="filter-option ${activeBrand === 'ALL' ? 'active' : ''}" type="button" data-filter-brand="ALL" aria-pressed="${activeBrand === 'ALL'}">Semua</button>` +
-          BRANDS.map(b => `<button class="filter-option ${activeBrand === b ? 'active' : ''}" type="button" data-filter-brand="${esc(b)}" aria-pressed="${activeBrand === b}">${esc(b)}</button>`).join('');
+          brandOptions().map(b => `<button class="filter-option ${activeBrand === b ? 'active' : ''}" type="button" data-filter-brand="${esc(b)}" aria-pressed="${activeBrand === b}">${esc(b)}</button>`).join('');
       };
 
       const closePopovers = () => { $('invPopover').classList.remove('open'); $('cartPopover').classList.remove('open'); invIdx = -1; cartIdx = -1; };
