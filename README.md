@@ -31,4 +31,5 @@ Stoky menggantikan buku catatan stok dan kalkulator manual: satu aplikasi untuk 
 
 - 📲 Rilis APK terbaru: [Releases](https://github.com/IzkyIbn/Stokynew/releases)
 - ⚙️ Build, signing, izin Android, Worker AI: [`docs/panduan-teknis.md`](docs/panduan-teknis.md)
+- 🔑 Banyak kunci Gemini di Worker (rotasi & pindah kunci otomatis): [`docs/worker-ai-keys.md`](docs/worker-ai-keys.md)
 - 🧮 Aturan penomoran SKU & data bersih: [`docs/sku-dan-data.md`](docs/sku-dan-data.md)
