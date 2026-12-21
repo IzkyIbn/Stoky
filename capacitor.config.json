@@ -1,8 +1,0 @@
-{
-  "appId": "com.stoky.kyy",
-  "appName": "Stoky",
-  "webDir": "www",
-  "server": {
-    "androidScheme": "https"
-  }
-}
