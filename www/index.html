@@ -106,6 +106,8 @@
           </div>
           <p class="smart-footnote">Estimasi top-up agar stok melewati batas minimum, bukan prediksi penjualan atau rekomendasi pembelian otomatis.</p>
         </div>
+
+        <div id="smartStockHealth" class="smart-health hidden" aria-live="polite"></div>
       </section>
         <div class="an-grid">
           <div class="card pad">
@@ -521,6 +523,7 @@
           <div style="display:flex;justify-content:flex-end"><button id="tplBtn" class="btn btn-sm" type="button">Unduh Template CSV</button></div>
         </div>
         <div id="previewBox" class="preview-box">
+          <div id="previewSkuWarning" class="pv-sku-warning hidden"></div>
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
             <span style="font-size:12px;font-weight:700">Konflik Nama Sama:</span>
             <select id="conflictMode" class="select" style="width:auto;height:32px;font-size:12px">
@@ -565,6 +568,7 @@
   <script src="js/00-errors.js"></script>
   <script src="js/01-config.js"></script>
   <script src="js/02-core.js"></script>
+  <script src="js/sku-utils.js"></script>
   <script src="js/03-inventory.js"></script>
   <script src="js/04-cart.js"></script>
   <script src="js/csv-utils.js"></script>
@@ -580,5 +584,6 @@
   <script src="js/09-init.js"></script>
   <script src="js/10-suggestions-data.js"></script>
   <script src="js/11-suggestions.js"></script>
+  <script src="js/12-smart-stock.js"></script>
 </body>
 </html>

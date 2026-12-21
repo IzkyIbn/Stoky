@@ -106,7 +106,16 @@
         const lowRaw = $('cMinQty').value, safeRaw = $('cSafeQty').value;
         const low = Number(lowRaw), safe = Number(safeRaw);
         if (!Number.isInteger(low) || low < 0 || !Number.isInteger(safe) || safe <= low) { toast('Batas aman harus bilangan bulat dan lebih tinggi dari batas menipis.'); $('cSafeQty').focus(); return; }
-        const rec = { id: id || String(Date.now()), sku: $('cSku').value.trim() || ('SKU-' + String(Date.now()).slice(-4)), name: $('cName').value.trim(), category: $('cCat').value, phone_brand: $('cPhoneBrand').value, part_brand: $('cBrand').value, brand: $('cPhoneBrand').value, qty: Math.max(0, Number($('cQty').value) || 0), min_qty: low, safe_qty: safe, buy_price: Math.max(0, Number($('cBuy').value) || 0), sell_price: Math.max(0, Number($('cSell').value) || 0), notes: $('cNotes').value.trim() };
+        // SKU manual: ditolak bila sudah dipakai barang lain, dan diisi nomor lanjutan bila dikosongkan.
+        const others = items.filter(x => x.id !== id);
+        const typedSku = $('cSku').value.trim();
+        if (typedSku && skuTaken(others, typedSku)) {
+          const suggested = formatSku(nextSkuFrom(others));
+          $('cSku').value = suggested;
+          toast(`SKU ${typedSku} sudah dipakai barang lain. Dipakai nomor lanjutan: ${suggested}`);
+          return;
+        }
+        const rec = { id: id || String(Date.now()), sku: (!typedSku || isPreviewSku(typedSku)) ? formatSku(nextSkuFrom(others)) : typedSku, name: $('cName').value.trim(), category: $('cCat').value, phone_brand: $('cPhoneBrand').value, part_brand: $('cBrand').value, brand: $('cPhoneBrand').value, qty: Math.max(0, Number($('cQty').value) || 0), min_qty: low, safe_qty: safe, buy_price: Math.max(0, Number($('cBuy').value) || 0), sell_price: Math.max(0, Number($('cSell').value) || 0), notes: $('cNotes').value.trim() };
         if (id) { const i = items.findIndex(x => x.id === id); if (i !== -1) items[i] = rec; addLog(`Edit ${rec.name}`, 'EDIT'); }
         else { items.unshift(rec); addLog(`Tambah ${rec.name}`, 'RESTOCK'); }
         renderAll(); closeModal('crudModal'); toast('Tersimpan');
