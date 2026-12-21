@@ -500,7 +500,7 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
   await test('verify: permintaan ke Gemini memasang Google Search, memuat daftar "nomor|merek|tipe", hasil terparse dan grounded dilaporkan', async () => {
     await withGemini(() => jres(gemText(vText, { groundingMetadata: { webSearchQueries: ['oppo a60'] } })), async (calls) => {
       const r = await postVerify(KEY); const j = await r.json(); const g = calls.find(c => c.model);
-      assert.equal(r.status, 200); assert.equal(j.ok, true); assert.equal(j.version, '9'); assert.equal(j.grounded, true); assert.equal(j.model, 'gemini-3.8-flash');
+      assert.equal(r.status, 200); assert.equal(j.ok, true); assert.equal(j.version, '10'); assert.equal(j.grounded, true); assert.equal(j.model, 'gemini-3.8-flash');
       assert.deepEqual(g.body.tools, [{ googleSearch: {} }]); assert.equal(g.body.generationConfig.temperature, 1); assert.equal(g.body.contents[0].parts.length, 1);
       const prompt = g.body.contents[0].parts[0].text; assert.ok(prompt.includes('1|Oppo, Realme|A60') && prompt.includes('2|Vivo|Y2O'), prompt);
       assert.deepEqual(j.results, [{ n: 1, verdict: 'ok', fix: '' }, { n: 2, verdict: 'no', fix: 'Y20' }, { n: 3, verdict: 'unsure', fix: '' }]);
@@ -550,7 +550,7 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
     });
   });
   await test('GET menyebut fitur verify; pembacaan foto (v7) tidak terganggu', async () => {
-    await withGemini(() => null, async () => { const j = await (await worker.fetch(new Request('https://x.test/analyze'), KEY)).json(); assert.equal(j.version, '9'); assert.deepEqual(j.features, ['read', 'verify']); });
+    await withGemini(() => null, async () => { const j = await (await worker.fetch(new Request('https://x.test/analyze'), KEY)).json(); assert.equal(j.version, '10'); assert.deepEqual(j.features, ['read', 'verify']); });
     await withGemini(() => jres(gemText(fxt('ai-C.txt'))), async (calls) => { const j = await (await postImg(KEY)).json(); assert.equal(j.photos[0].items.length, 15); assert.equal(calls.filter(c => c.model).length, 1); assert.equal(calls.find(c => c.model).body.tools, undefined); });
   });
 
@@ -840,7 +840,7 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
   await test('Worker lama (v7) tanpa fitur verify: hasil baca tetap muncul, status menyuruh memperbarui Worker, merek jelas salah tetap dibetulkan', async () => {
     const app = buildApp();
     await startAi(app, async (url, init) => { const b = JSON.parse(init.body); return b.action === 'verify' ? resp({ ok: false, error: 'Jumlah foto harus 1 sampai 10.' }, 400) : resp(readOk([aiRow(NAME1, 1, 100000)])); });
-    const s = stateOf(app); assert.equal(s.items.length, 1); assert.equal(s.items[0].name, 'LCD+TS OPPO A60/C55/Y2O BLACK MEETOO/42949'); assert.match(s.status, /versi 9/); assert.ok(!/tipe HP diperiksa/.test(s.status)); assert.equal(s.btn.disabled, false);
+    const s = stateOf(app); assert.equal(s.items.length, 1); assert.equal(s.items[0].name, 'LCD+TS OPPO A60/C55/Y2O BLACK MEETOO/42949'); assert.match(s.status, /versi 10/); assert.ok(!/tipe HP diperiksa/.test(s.status)); assert.equal(s.btn.disabled, false);
   });
   await test('verifikasi gagal (Worker 502) tidak menghapus hasil baca; foto yang sama tidak dikirim ulang', async () => {
     const app = buildApp(); let reads = 0;
@@ -1111,6 +1111,105 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
     assert.equal(mark('LCD+TS 5G', 'lcd+ts'), '<mark class="hl">LCD+TS</mark> 5G');
     assert.equal(mark('LCD <b>Oppo</b>', 'oppo'), 'LCD &lt;b&gt;<mark class="hl">Oppo</mark>&lt;/b&gt;');
     assert.equal(mark('LCD Oppo', '   '), 'LCD Oppo');
+  });
+
+  // ---------- 10. bug lapangan v1.6.19: pencarian merek, kode kembar di kasir, pengenalan merek, dan baris dobel antar foto ----------
+  console.log('Bug lapangan: pencarian, kasir, merek, dan baris dobel');
+
+  const appItems = rows => `items=${JSON.stringify(rows)};cart=[];['qInput','fCat','fBrand','fStatus'].forEach(id => { $(id).value = id === 'qInput' ? '' : 'ALL'; });renderAll();`;
+  const faceRow = (id, sku, name, extra) => Object.assign({ id, sku, name, category: 'LCD', phone_brand: '', brand: '', part_brand: '', qty: 3, min_qty: 2, safe_qty: 6, buy_price: 1000, sell_price: 2000, notes: '' }, extra || {});
+
+  await test('pencarian "samsung" menemukan barang yang mereknya dikenali dari nama, bukan hanya dari kolom merek', () => {
+    const app = buildApp();
+    vmIn(app, appItems([
+      faceRow('k1', 'SKU-001', 'LCD+TS Galaxy A54 5G BLACK MEETOO', { part_brand: 'Black Meetoo' }),
+      faceRow('k2', 'SKU-002', 'Fleksibel Vivo Y91', { category: 'Fleksibel', phone_brand: 'Vivo', brand: 'Vivo' })
+    ]));
+    vmIn(app, "$('qInput').value='samsung';renderInventory();");
+    assert.deepEqual(JSON.parse(vmIn(app, "JSON.stringify(getFiltered().map(it=>it.id))")), ['k1'], 'kata "samsung" harus menemukan Galaxy');
+    assert.match(app.els.searchCount.textContent, /1 hasil/);
+    assert.match(app.els.searchResults.innerHTML, /Galaxy A54/);
+    vmIn(app, "$('qInput').value='';$('fBrand').value='Samsung';renderInventory();");
+    assert.deepEqual(JSON.parse(vmIn(app, "JSON.stringify(getFiltered().map(it=>it.id))")), ['k1'], 'filter merek dan pencarian harus sepakat');
+    vmIn(app, "$('fBrand').value='ALL';$('qInput').value='black meetoo';renderInventory();");
+    assert.deepEqual(JSON.parse(vmIn(app, "JSON.stringify(getFiltered().map(it=>it.id))")), ['k1'], 'merek part juga bisa dicari');
+  });
+
+  await test('kasir: memindai kode SKU kembar tidak lagi diam-diam mengambil barang pertama', () => {
+    const app = buildApp();
+    vmIn(app, appItems([
+      faceRow('d1', 'SKU-001', 'LCD Oppo A57', { phone_brand: 'Oppo', brand: 'Oppo', qty: 5 }),
+      faceRow('d2', 'SKU-001', 'LCD Oppo A74', { phone_brand: 'Oppo', brand: 'Oppo', qty: 2 }),
+      faceRow('d3', 'SKU-002', 'Baterai BN59 Redmi Note 10', { category: 'Baterai', phone_brand: 'Xiaomi', brand: 'Xiaomi' })
+    ]));
+    vmIn(app, "$('scanInput').value='sku-001';");
+    app.els.scanAddBtn.click();
+    assert.equal(JSON.parse(vmIn(app, 'JSON.stringify(cart)')).length, 0, 'barang kembar tidak boleh langsung masuk keranjang');
+    assert.match(app.els.toast.textContent, /2 barang memakai kode sku-001/);
+    assert.match(app.els.cartPopover.innerHTML, /data-mode="CART"/, 'daftar pilihan eksplisit ditampilkan');
+    assert.match(app.els.cartPopover.innerHTML, /LCD Oppo A57/);
+    assert.match(app.els.cartPopover.innerHTML, /LCD Oppo A74/);
+    vmIn(app, "$('scanInput').value='SKU-002';");
+    app.els.scanAddBtn.click();
+    assert.deepEqual(JSON.parse(vmIn(app, 'JSON.stringify(cart.map(c=>c.id))')), ['d3'], 'kode unik tetap langsung masuk');
+  });
+
+  await test('pengenalan merek: Legion Duel -> Lenovo, Moto One Fusion & Moto Z3 -> Motorola', () => {
+    const app = buildApp();
+    const brands = name => JSON.parse(vmIn(app, `JSON.stringify(detectBrands({name:${JSON.stringify(name)},notes:''}, false))`));
+    assert.deepEqual(brands('LCD+TS LEGION DUEL 2 DUAL 5G BLACK MEETOO'), ['Lenovo']);
+    assert.deepEqual(brands('Baterai MOTO ONE FUSION PLUS ORI SUPER'), ['Motorola']);
+    assert.deepEqual(brands('LCD MOTO Z3 PLAY BLACK MEETOO'), ['Motorola']);
+    assert.equal(JSON.parse(vmIn(app, 'BRANDS.length')), 16, 'jumlah merek utama tetap 16');
+  });
+
+  await test('pengenalan merek tidak salah tebak karena potongan kata: Pocong bukan Xiaomi, Pineapple bukan iPhone', () => {
+    const app = buildApp();
+    const brands = name => JSON.parse(vmIn(app, `JSON.stringify(detectBrands({name:${JSON.stringify(name)},notes:''}, false))`));
+    assert.deepEqual(brands('LCD+TS POCONG RASA ORIGINAL'), [], '"Pocong" tidak boleh dianggap POCO/Xiaomi');
+    assert.deepEqual(brands('Baterai PINEAPPLE 12 PRO MAX'), [], '"Pineapple" tidak boleh dianggap Apple/iPhone');
+    assert.deepEqual(brands('LCD+TS POCO F5 BLACK MEETOO'), ['Xiaomi'], 'POCO tetap Xiaomi');
+    assert.deepEqual(brands('Baterai IPHONE 11 HEALTH 100%'), ['iPhone'], 'iPhone tetap iPhone');
+  });
+
+  await test('baris dobel dari foto yang bertumpuk dibuang otomatis sehingga total tidak dobel (Rp 1.953.000, bukan Rp 1.963.000)', () => {
+    const a = { name: 'LCD+TS OPPO A15 BLACK MEETOO', qty: 1, buy_price: 1000000, line_total: 1000000, price_kind: 'table' };
+    const b = { name: 'BATERAI BN59 REDMI NOTE 10 ORI', qty: 1, buy_price: 943000, line_total: 943000, price_kind: 'table' };
+    const c = { name: 'LCD+TS REDMI 10 BLUE MEETOO', qty: 1, buy_price: 10000, line_total: 10000, price_kind: 'table' };
+    const r = ctx.AI([{ items: [a, b, c], printedTotal: 0, printedQty: 0 }, { items: [{ ...c }], printedTotal: 1953000, printedQty: 0 }], []);
+    assert.equal(r.items.length, 3, 'baris kembar antar foto dibuang');
+    assert.equal(ctx.sum(r.items), 1953000, 'total tidak dobel');
+    assert.match(r.summary, /total cocok Rp 1\.953\.000 ✓/);
+    assert.match(r.summary, /baris dobel dari foto yang bertumpuk dibuang otomatis/);
+  });
+
+  await test('baris sama pada dua nota yang berbeda TIDAK dibuang (dedupe hanya antar foto bertumpuk)', () => {
+    const row = () => ({ name: 'LCD+TS OPPO A15 BLACK MEETOO', qty: 1, buy_price: 100000, line_total: 100000, price_kind: 'table' });
+    const r = ctx.AI([{ items: [row()], printedTotal: 100000, printedQty: 1 }, { items: [row()], printedTotal: 100000, printedQty: 1 }], []);
+    assert.equal(r.items.length, 2, 'nota terpisah tidak boleh kehilangan barisnya');
+    assert.match(r.summary, /total cocok/g);
+  });
+
+  await test('pengaman dedupe: bila jumlah item tercetak justru cocok dengan bacaan mentah, baris tidak dibuang', () => {
+    const x = { name: 'LCD+TS OPPO A15 BLACK MEETOO', qty: 1, buy_price: 100000, line_total: 100000, price_kind: 'table' };
+    const y = { name: 'FLEX VIVO Y91 BLACK MEETOO', qty: 1, buy_price: 4000, line_total: 4000, price_kind: 'table' };
+    const r = ctx.AI([{ items: [x, y], printedTotal: 0, printedQty: 0 }, { items: [{ ...y }], printedTotal: 104000, printedQty: 3 }], []);
+    assert.equal(r.items.length, 3, 'baris dikembalikan karena jumlah item nota cocok dengan bacaan mentah');
+    assert.match(r.summary, /baris kembar antar foto tidak dibuang karena jumlahnya sudah cocok dengan nota/);
+  });
+
+  await test('Worker: dua foto bertumpuk -> baris dobel dibuang di Worker dan peringatannya diteruskan', async () => {
+    const t1 = ['ROW|1|1|1000000|1000000|LCD+TS OPPO A15 BLACK MEETOO', 'ROW|2|1|943000|943000|BATERAI BN59 REDMI NOTE 10 ORI', 'ROW|3|1|10000|10000|LCD+TS REDMI 10 BLUE MEETOO'].join('\n');
+    const t2 = ['ROW|1|1|10000|10000|LCD+TS REDMI 10 BLUE MEETOO', 'TOTAL|1953000'].join('\n');
+    await withGemini((m, body, n) => jres(gemText(n === 1 ? t1 : t2)), async () => {
+      const j = await (await post(KEY, { imageData: [IMG, 'data:image/jpeg;base64,BBBB'] })).json();
+      assert.equal(j.ok, true);
+      assert.equal(j.photos.length, 2);
+      assert.equal(j.totalItems, 3, 'baris dobel dibuang di Worker');
+      assert.match(j.warnings.join(' '), /1 baris dobel dari foto yang bertumpuk dibuang otomatis/);
+      const r = ctx.AI(j.photos, []);
+      assert.equal(ctx.sum(r.items), 1953000);
+    });
   });
 
   console.log(`\n${pass} lulus, ${fail} gagal`); process.exit(fail ? 1 : 0);
