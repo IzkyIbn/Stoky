@@ -42,6 +42,21 @@
         box.innerHTML = `<div class="smart-health-head"><span class="eyebrow">KESEHATAN DATA</span>${summary.problems ? `<span class="smart-health-badge">${summary.problems} masalah</span>` : '<span class="smart-health-badge ok">bersih</span>'}</div>${blocks.join('')}`;
       };
       const smartHealthLog = (text, kind) => { if (typeof addLog === 'function') addLog(text, kind || 'EDIT'); };
+      // Isi SKU barang yang masih kosong dengan nomor lanjutan; nomor yang sudah ada tidak disentuh.
+      const smartHealthFillSku = () => {
+        const missing = itemsWithoutSku(items);
+        if (!missing.length) { toast('Semua barang sudah punya kode SKU'); renderSmartStockHealth(); return; }
+        const start = formatSku(nextSkuNumber(items));
+        openConfirm('Isi SKU otomatis?',
+          `${missing.length} barang tanpa kode diberi nomor lanjutan mulai ${start}. Nomor SKU yang sudah dipakai tidak diubah dan tetap unik. Lanjutkan?`,
+          () => {
+            const allocator = makeSkuAllocator(items);
+            missing.forEach(item => { item.sku = allocator.next(); });
+            renderAll();
+            smartHealthLog(`Isi SKU otomatis: ${missing.length} barang diberi nomor lanjutan dari ${start}`, 'EDIT');
+            toast(`SKU diisi otomatis · ${missing.length} barang`);
+          });
+      };
       const smartHealthFixSku = () => openConfirm('Rapikan nomor SKU?',
         `Semua ${items.length} SKU diurutkan ulang menjadi ${formatSku(1)} sampai ${formatSku(items.length)} tanpa kembar. Stok, modal, dan nama barang tidak berubah. Lanjutkan?`,
         () => {
@@ -93,7 +108,7 @@
         };
         if (!summary.duplicates.length && !summary.mergeRows) { await run(); return; }
         openConfirm('Ekspor CSV bersih?',
-          `File CSV akan berisi ${summary.total - summary.mergeCandidates.length} baris: baris kembar digabung dan SKU diurutkan ulang tanpa kembar. Data di aplikasi tidak berubah, hanya file CSV-nya. Lanjutkan?`,
+          `File CSV akan berisi ${summary.total - summary.mergeRows + summary.mergeCandidates.length} baris: baris kembar digabung dan SKU diurutkan ulang tanpa kembar. Data di aplikasi tidak berubah, hanya file CSV-nya. Lanjutkan?`,
           () => { run(); });
       };
       const smartStockHealth = $('smartStockHealth');
