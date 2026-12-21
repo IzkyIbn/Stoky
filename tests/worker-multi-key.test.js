@@ -29,6 +29,8 @@ const FILL = 'Lb3kQ9zW7sXp2Mn4Vt6Ae8';                        // pengisi agar pa
 const kv = n => `AIzaSyTESTKEY${String(n).padStart(4, '0')}${FILL}`;
 const LAB = {}, NAM = {};                                     // nilai kunci -> label & nama secret yang dipakai Worker di ringkasannya
 const quota = () => jres({ error: { code: 429, message: 'quota exceeded' } }, 429);
+const jresH = (obj, status, headers) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', ...headers } });
+const quotaH = retry => jresH({ error: { code: 429, message: 'quota exceeded' } }, 429, { 'retry-after': retry });   // 429 sekaligus dengan saran Retry-After
 
 // env berisi n secret bernama GEMINI_API_KEY1..n; seed membuat nilai kunci unik per uji supaya cooldown antar uji tidak saling ganggu.
 const envKeys = (n, seed) => { const e = {}; for (let i = 1; i <= n; i++) { const v = kv(seed * 10 + i); e[`GEMINI_API_KEY${i}`] = v; LAB[v] = `kunci #${i}`; NAM[v] = `GEMINI_API_KEY${i}`; } return e; };
@@ -303,6 +305,95 @@ const noSecret = text => !/AIzaSy/.test(text) && !text.includes(FILL);
       assert.equal(src.includes('AIza' + 'Sy'), false, 'worker.js tidak boleh memuat nilai kunci');
       assert.match(src, /Secret GEMINI_API_KEY1/);
     });
+  });
+
+
+  await test('kuota 429 dengan Retry-After lebih lama dari bawaan -> cooldown memakai saran Google', async () => {
+    const env = envKeys(2, 16); env.RETRY_DELAY_MS = 0;
+    const first = await withGoogle({ answer: (key, model, body, state) => key === state.firstKey ? quotaH('180') : undefined }, async state => {
+      const r = await POST(env, { imageData: [IMG] }); const j = await r.json();
+      assert.equal(r.status, 200); assert.equal(j.ok, true); assert.equal(j.items.length, 15);
+      assert.match(j.warnings.join(' '), new RegExp(labelOf(state.firstKey) + ' kena batas kuota; cooldown 180 detik'));
+      return state.firstKey;
+    });
+    const s = await withGoogle({}, async () => (await GET(env)).json());
+    const cool = s.gemini.keys.cooling[0];
+    assert.equal(cool.name, NAM[first]); assert.equal(cool.reason, 'quota');
+    assert.ok(cool.retryInSec > 150 && cool.retryInSec <= 180, 'cooldown harus mengikuti saran Google: ' + JSON.stringify(cool));
+  });
+
+  await test('kuota 429 dengan Retry-After singkat -> saran Google tidak mempersingkat cooldown bawaan, kunci tetap dilewati', async () => {
+    const env = envKeys(3, 17); env.RETRY_DELAY_MS = 0;
+    const first = await withGoogle({ answer: (key, model, body, state) => key === state.firstKey ? quotaH('3') : undefined }, async state => {
+      const j = await (await POST(env, { imageData: [IMG] })).json();
+      assert.equal(j.ok, true); assert.equal(j.items.length, 15);
+      assert.equal(genCalls(state).length, 2, 'kunci yang kena kuota dilewati, bukan dicoba berulang: ' + JSON.stringify(genCalls(state).map(c => c.key)));
+      return state.firstKey;
+    });
+    const s = await withGoogle({}, async () => (await GET(env)).json());
+    const cool = s.gemini.keys.cooling[0];
+    assert.ok(cool.retryInSec >= 55 && cool.retryInSec <= 60, 'cooldown minimal tetap 60 detik: ' + JSON.stringify(cool));
+    await withGoogle({}, async state => {
+      const r = await POST(env, { imageData: [IMG] });
+      assert.equal(r.status, 200); assert.equal(genCalls(state).some(c => c.key === first), false);
+    });
+  });
+
+  await test('Retry-After bentuk tanggal, nilai tak terbaca, atau nol: cooldown tetap benar dan Worker tidak gagal', async () => {
+    const cases = [['tanggal ~90 detik ke depan', new Date(Date.now() + 90000).toUTCString(), 60, 90], ['nilai tak terbaca ("oops")', 'oops', 0, 60], ['nol', '0', 0, 60]];
+    let seed = 18;
+    for (const [name, header, lo, hi] of cases) {
+      seed++; const env = envKeys(2, seed); env.RETRY_DELAY_MS = 0;
+      await withGoogle({ answer: (key, model, body, state) => key === state.firstKey ? quotaH(header) : undefined }, async () => {
+        const r = await POST(env, { imageData: [IMG] }); const j = await r.json();
+        assert.equal(r.status, 200, `${name}: permintaan tetap dilayani`); assert.equal(j.ok, true, name); assert.equal(j.items.length, 15, name);
+      });
+      const s = await withGoogle({}, async () => (await GET(env)).json());
+      const cool = s.gemini.keys.cooling[0];
+      assert.ok(cool && cool.retryInSec >= lo && cool.retryInSec <= hi, `${name}: cooldown ${JSON.stringify(cool)} di luar rentang ${lo}-${hi} detik`);
+    }
+  });
+
+  await test('kunci ditolak Google (401) disertai Retry-After -> cooldown panjang (>= 10 menit) tidak dipersingkat', async () => {
+    const env = envKeys(2, 30); env.RETRY_DELAY_MS = 0;
+    const blocked = await withGoogle({ answer: (key, model, body, state) => key === state.firstKey ? jresH({ error: { code: 401, message: 'API key not valid' } }, 401, { 'retry-after': '4' }) : undefined }, async state => {
+      const j = await (await POST(env, { imageData: [IMG] })).json();
+      assert.equal(j.ok, true, 'permintaan lanjut memakai kunci lain'); assert.equal(j.items.length, 15);
+      return state.firstKey;
+    });
+    const s = await withGoogle({}, async () => (await GET(env)).json());
+    const cool = s.gemini.keys.cooling[0];
+    assert.equal(cool.reason, 'key'); assert.equal(cool.name, NAM[blocked]);
+    assert.ok(cool.retryInSec > 300, 'cooldown kunci ditolak tidak boleh dipersingkat: ' + JSON.stringify(cool));
+  });
+
+  await test('semua jenis error HTTP (400/401/403/404/429/500/503) dengan Retry-After: balasan JSON rapi, bukan error runtime', async () => {
+    const cases = [[400, 'bad request'], [401, 'API_KEY_INVALID'], [403, 'PERMISSION_DENIED: API key not valid'], [404, 'model not found'], [429, 'quota exceeded'], [500, 'internal error'], [503, 'overloaded']];
+    let seed = 31;
+    for (const [status, message] of cases) {
+      seed++; const env = { GEMINI_API_KEY1: kv(seed) }; env.RETRY_DELAY_MS = 0;
+      await withGoogle({ models: { models: ONE_MODEL }, answer: () => jresH({ error: { code: status, message } }, status, { 'retry-after': '7' }) }, async () => {
+        const r = await POST(env, { imageData: [IMG] }); const text = await r.text();
+        assert.equal(r.status, 502, `HTTP ${status}: harus dibalas 502 yang bisa dibaca aplikasi`);
+        const j = JSON.parse(text);
+        assert.equal(j.ok, false, `HTTP ${status}`); assert.ok(typeof j.error === 'string' && j.error.length > 0, `HTTP ${status}: pesan error harus ada`);
+        assert.ok(noSecret(text), `HTTP ${status}: balasan tidak boleh memuat nilai kunci`);
+      });
+    }
+  });
+
+  await test('kontrak sumber: bidang error dideklarasikan (pemeriksa tipe editor Worker bersih) & dua salinan worker identik', async () => {
+    for (const f of ['worker.js', 'www/worker/worker.js']) {
+      const s = fs.readFileSync(path.join(root, f), 'utf8');
+      assert.match(s, /class GeminiError[\s\S]{0,500}?this\.kind\s*=/, f + ': kind ditulis di constructor');
+      assert.match(s, /class GeminiError[\s\S]{0,500}?this\.status\s*=/, f + ': status ditulis di constructor');
+      assert.match(s, /class GeminiError[\s\S]{0,500}?this\.retryAfterMs\s*=\s*0/, f + ': retryAfterMs ditulis di constructor (bidang yang tidak pernah dideklarasikan ditandai pemeriksa tipe editor)');
+      assert.match(s, /function retryAfterMsOf\(res\)/, f + ': helper retryAfterMsOf ada');
+      assert.match(s, /err\.retryAfterMs = retryAfterMsOf\(res\)/, f + ': saran Retry-After disimpan lewat helper berpengaman');
+      assert.match(s, /const retry = Number\(e\?\.retryAfterMs\)/, f + ': pembacaan retryAfterMs lewat pengaman angka');
+      assert.ok(!/Number\(res\.headers\?\.get\?\.\("retry-after"\)\)/.test(s), f + ': header Retry-After dibaca lewat helper, bukan langsung (nilai tanggal menghasilkan NaN)');
+    }
+    assert.equal(fs.readFileSync(path.join(root, 'worker.js'), 'utf8'), fs.readFileSync(path.join(root, 'www/worker/worker.js'), 'utf8'), 'dua salinan worker harus sama persis');
   });
 
   console.log(`\n${pass} lulus, ${fail} gagal`);

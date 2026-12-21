@@ -78,7 +78,7 @@ Aplikasi versi ini memang mengirim **satu foto per permintaan** (supaya satu fot
 | `APP_TOKEN` | tidak | bila diisi, aplikasi wajib mengirim token yang sama |
 | `AI` (binding), `AI_MODEL` | tidak | cadangan Workers AI (Llama 3.2 Vision) bila Gemini gagal membaca foto |
 
-`Retry-After` dari Google selalu dihormati bila ada, dan batas cooldown dipotong maksimal 15 menit agar satu kunci tidak "tertidur" terlalu lama.
+Lama cooldown mengikuti nilai bawaan di atas (atau nilai `AI_KEY_COOLDOWN_MS` / `AI_KEY_INVALID_COOLDOWN_MS` bila diisi). Bila Google menyebut sendiri waktu tunggu lewat header `Retry-After` (bentuk detik maupun tanggal HTTP) dan nilainya lebih lama, saran Google itu yang dipakai. Saran Google tidak pernah mempersingkat cooldown di bawah nilai bawaan, dan semua nilai dipotong maksimal 15 menit agar satu kunci tidak "tertidur" terlalu lama.
 
 ## Kalau ada masalah
 
@@ -89,6 +89,8 @@ Aplikasi versi ini memang mengirim **satu foto per permintaan** (supaya satu fot
 **Satu kunci ditolak terus.** Hapus/ganti variabelnya dengan kunci baru dari AI Studio. Worker tidak akan memakai kunci yang ditolak selama masa cooldown panjang.
 
 **Ingin membatasi paralel.** Set `AI_PARALLEL_KEYS` ke `1` bila ingin paling hemat kuota, atau `2`/`3` sebagai jalan tengah.
+
+**Editor Worker di dashboard menandai satu baris kode error.** Revisi Worker sebelumnya menempelkan bidang `retryAfterMs` pada objek error *setelah* objek itu dibuat, sehingga pemeriksa tipe di editor menandai baris tersebut (bidang itu tidak pernah dideklarasikan). Kode terbaru menulis seluruh bidang error (`kind`, `status`, `retryAfterMs`) di `constructor` dan membaca `Retry-After` lewat satu fungsi berpengaman, jadi editor tidak lagi menandai apa pun. Bila tanda itu muncul, berarti kode di editor masih versi lama: salin ulang `worker.js` dari `main` lalu deploy ulang.
 
 ## Batasan yang perlu diketahui
 
