@@ -27,8 +27,9 @@ function harness(opts = {}) {
     addEventListener(name, fn) { (this.handlers[name] ||= []).push(fn); }
   };
   const active = { id: opts.current === undefined ? 'viewStock' : opts.current };
+  const docHandlers = {};
   const doc = {
-    addEventListener() {},
+    addEventListener(name, fn) { (docHandlers[name] ||= []).push(fn); },
     querySelector(sel) { if (sel === 'main.main-col') return main; if (sel === '.view.active') return active; if (sel === '.backdrop.open') return opts.modal ? {} : null; return null; },
     querySelectorAll(sel) { const list = (opts.navViews || []).map(v => node(v)); return sel.indexOf('bottom-nav') >= 0 ? list : list; }
   };
@@ -40,7 +41,7 @@ function harness(opts = {}) {
   g.switchView = id => { switched.push(id); active.id = id; };
   vm.runInContext(src, g, { filename: file });
   const fire = (name, ev) => (main.handlers[name] || []).forEach(fn => fn(ev));
-  return { switched, scrolled, main, classes, fire, active };
+  return { switched, scrolled, main, classes, fire, active, fireDoc: (name, ev) => (docHandlers[name] || []).forEach(fn => fn(ev)) };
 }
 const pointer = (type, x, y, target, extra) => Object.assign({ pointerType: type, pointerId: 1, button: 0, clientX: x, clientY: y, target: target || node('', false) }, extra || {});
 const node = (view, blocked) => ({ getAttribute: k => (k === 'data-view' ? view : null), closest: () => (blocked ? { tag: 'INPUT' } : null) });
@@ -110,7 +111,7 @@ test('geser ke kanan memindah ke tab sebelumnya dengan animasi arah berlawanan',
   assert.equal(h.classes.has('swipe-prev'), true);
   assert.equal(h.classes.has('swipe-next'), false);
 });
-test('scroll vertikal tidak pernah dipindah tab, dan isian/tombol tidak memicu geser', () => {
+test('scroll vertikal tidak pernah dipindah tab, dan isian tidak memicu geser', () => {
   const h = harness({ width: 1200 });
   h.fire('pointerdown', pointer('touch', 400, 500));
   h.fire('pointermove', pointer('touch', 404, 660));
@@ -118,7 +119,7 @@ test('scroll vertikal tidak pernah dipindah tab, dan isian/tombol tidak memicu g
   assert.deepEqual(h.switched, [], 'gerakan vertikal membiarkan scroll berjalan');
   assert.equal(h.main.style.transform, '', 'konten tidak ikut bergeser');
   drag(h, [900, 400], [700, 400], node('', true));
-  assert.deepEqual(h.switched, [], 'gerakan yang dimulai di isian/tombol tidak memindah tab');
+  assert.deepEqual(h.switched, [], 'gerakan yang dimulai di isian tidak memindah tab');
 });
 test('modal/ambang stok yang terbuka menahan geser, jarak pendek tidak cukup untuk pindah', () => {
   const modal = harness({ width: 1200, modal: true });
@@ -168,6 +169,50 @@ test('prefers-reduced-motion: tab tetap berpindah, animasi geser dimatikan, hala
   assert.deepEqual(h.scrolled, [{ top: 0, behavior: 'auto' }]);
 });
 
+console.log('Geser antar tab: keandalan di HP');
+test('HP: kawasan utama memesan sumbu mendatar (touch-action) supaya browser tidak membatalkan gestur', () => {
+  const h = harness({ width: 393 });
+  assert.equal(h.main.style.touchAction, 'pan-y pinch-zoom', 'sumbu mendatar dipesan dari sisi berkas geser');
+  const css = fs.readFileSync(path.join(root, 'www/css/styles.css'), 'utf8');
+  assert.ok(/\.main-col\{[^}]*touch-action:pan-y pinch-zoom/.test(css), 'CSS menjaga aturan itu walau skrip belum jalan');
+  assert.ok(/\.view\{[^}]*touch-action:pan-y pinch-zoom/.test(css), 'setiap panel tab ikut memesan sumbu mendatar');
+  assert.ok(/const SWIPE_TOUCH_ACTION = 'pan-y pinch-zoom'/.test(src));
+});
+test('browser membatalkan gestur di tengah geser: tab tetap berpindah memakai gerakan terakhir yang tercatat', () => {
+  const h = harness({ width: 393, current: 'viewStock' });
+  h.fire('pointerdown', pointer('touch', 330, 400));
+  h.fire('pointermove', pointer('touch', 210, 402));
+  h.fire('pointercancel', pointer('touch', 0, 0), undefined);
+  assert.deepEqual(h.switched, ['viewDashboard'], 'geser yang sudah jelas mendatar tidak hilang saat pointercancel');
+  assert.equal(h.main.style.transform, '', 'tarikan dibersihkan');
+  assert.equal(h.classes.has('swipe-dragging'), false);
+});
+test('geser boleh dimulai dari kartu/tombol (seluruh layar HP), dan klik yang menyusul dibatalkan', () => {
+  const h = harness({ width: 393, current: 'viewStock' });
+  const tombol = { getAttribute: () => null, closest: sel => (String(sel).split(',').indexOf('button') >= 0 ? { tag: 'BUTTON' } : null) };   // seperti <button> sungguhan
+  h.fire('pointerdown', pointer('touch', 330, 400, tombol));
+  h.fire('pointermove', pointer('touch', 150, 402, tombol));
+  h.fire('pointerup', pointer('touch', 150, 402, tombol));
+  assert.deepEqual(h.switched, ['viewDashboard'], 'geser dari atas tombol tetap berpindah tab');
+  let stopped = 0, prevented = 0;
+  h.fireDoc('click', { stopPropagation: () => stopped++, preventDefault: () => prevented++ });
+  assert.equal(stopped, 1, 'klik setelah geser tidak diteruskan ke tombol di bawah jari');
+  assert.equal(prevented, 1);
+  h.fireDoc('click', { stopPropagation: () => stopped++, preventDefault: () => prevented++ });
+  assert.equal(stopped, 1, 'klik berikutnya yang bukan bagian dari geser tetap normal');
+});
+test('ketukan tanpa geser tidak pernah dibatalkan, dan wilayah geser mendatar tetap aman', () => {
+  const h = harness({ width: 393, current: 'viewStock' });
+  h.fire('pointerdown', pointer('touch', 300, 400));
+  h.fire('pointerup', pointer('touch', 302, 402));
+  let stopped = 0;
+  h.fireDoc('click', { stopPropagation: () => stopped++, preventDefault: () => {} });
+  assert.equal(stopped, 0, 'ketukan biasa harus tetap sampai ke tombol');
+  const scroller = { getAttribute: () => null, closest: sel => (String(sel).indexOf('table-scroll') >= 0 ? { tag: 'TABLE' } : null) };
+  drag(h, [340, 600], [120, 600], scroller);
+  assert.deepEqual(h.switched, [], 'menggeser tabel lebar tidak boleh memindah tab');
+});
+
 console.log('Geser antar tab: berkas aplikasi');
 test('index.html memuat berkas geser setelah skrip lain, dan halaman punya navigasi yang dikenali', () => {
   const html = fs.readFileSync(path.join(root, 'www/index.html'), 'utf8');
@@ -186,8 +231,11 @@ test('berkas geser tidak menyentuh data stok, penyimpanan, atau kasir', () => {
 });
 test('lapisan pengaman: isian/wilayah geser mendatar dikecualikan, sentuh & tetikus & roda semuanya terpasang', () => {
   const skip = /const SKIP = '([^']+)'/.exec(src)[1].split(',');
-  for (const sel of ['input', 'textarea', 'select', 'button', 'a', '.table-scroll', '.popover', '.modal', '.backdrop', '.bottom-nav', '.rail'])
+  for (const sel of ['input', 'textarea', 'select', '.table-scroll', '.filter-buttons', '.popover', '.modal', '.backdrop', '.bottom-nav', '.rail'])
     assert.ok(skip.includes(sel), `daftar pengecualian memuat ${sel}`);
+  // Tombol/tautan sengaja tidak dikecualikan: di HP hampir seluruh layar tertutup kartu dan tombol,
+  // dan penekanan yang tidak sengaja dicegah lewat pembatalan klik setelah geser mendatar.
+  assert.ok(!skip.includes('button') && !skip.includes('a'), 'tombol dan tautan boleh memulai geser');
   for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'touchstart', 'touchmove', 'wheel'])
     assert.ok(src.indexOf(ev) >= 0, `penanganan ${ev} ada (sentuh, tetikus, dan trackpad)`);
   assert.ok(/prefers-reduced-motion: reduce/.test(src), 'preferensi kurangi gerak dihormati');

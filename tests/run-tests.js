@@ -1212,5 +1212,44 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
     });
   });
 
+  // ---------- 11. regresi v1.6.20: merek "itel" hilang dari filter dan chip merek dari data ----------
+  console.log('Regresi v1.6.20: merek tidak peduli huruf besar/kecil');
+
+  await test('filter merek "itel" menemukan barang yang kolom mereknya ditulis "Itel"/"ITEL", bukan hanya huruf kecil', () => {
+    const app = buildApp();
+    vmIn(app, appItems([
+      faceRow('b1', 'SKU-001', 'LCD A60 OG', { brand: 'Itel' }),
+      faceRow('b2', 'SKU-002', 'Baterai Vision 1', { brand: 'itel' }),
+      faceRow('b3', 'SKU-003', 'Keypad it2163', { brand: 'ITEL' }),
+      faceRow('b4', 'SKU-004', 'LCD Samsung A12', { phone_brand: 'Samsung', brand: 'SAMSUNG' })
+    ]));
+    assert.deepEqual(JSON.parse(vmIn(app, "JSON.stringify(getItemBrands(items[0]))")), ['itel'], 'ejaan merek diseragamkan saat dibaca');
+    assert.deepEqual(JSON.parse(vmIn(app, "JSON.stringify(getItemBrands(items[3]))")), ['Samsung']);
+    assert.deepEqual(JSON.parse(vmIn(app, "JSON.stringify([brandKey(' ITEL '), canonicalBrand('Itel'), canonicalBrand('Advance'), canonicalBrand('')])")),
+      ['itel', 'itel', 'Advance', ''], 'hanya merek yang dikenal yang diseragamkan; merek lain dibiarkan');
+    vmIn(app, "$('fBrand').value='itel';renderInventory();");
+    assert.deepEqual(JSON.parse(vmIn(app, "JSON.stringify(getFiltered().map(it=>it.id))")), ['b1', 'b2', 'b3'], 'ketiga barang itel muncul walau ejaannya beda-beda');
+    assert.match(app.els.metaCount.textContent, /Menampilkan 3 dari 4 item/);
+    vmIn(app, "$('fBrand').value='Itel';renderInventory();");
+    assert.deepEqual(JSON.parse(vmIn(app, "JSON.stringify(getFiltered().map(it=>it.id))")), ['b1', 'b2', 'b3'], 'pilihan lama yang ejaannya beda tetap bekerja');
+    vmIn(app, "$('fBrand').value='Samsung';$('qInput').value='samsung';renderInventory();");
+    assert.deepEqual(JSON.parse(vmIn(app, "JSON.stringify(getFiltered().map(it=>it.id))")), ['b4'], 'pencarian dan filter merek sepakat');
+    assert.match(app.els.searchCount.textContent, /1 hasil/);
+  });
+
+  await test('daftar chip merek memuat merek yang ada di data tanpa duplikat ejaan, dan tidak kehilangan 16 merek utama', () => {
+    const app = buildApp();
+    vmIn(app, appItems([
+      faceRow('c1', 'SKU-001', 'LCD A60 OG', { brand: 'Itel' }),
+      faceRow('c2', 'SKU-002', 'Casing Joy 2', { brand: 'Advance' })
+    ]));
+    const chips = app.els.brandButtons.innerHTML;
+    assert.equal((chips.match(/data-filter-brand="itel"/g) || []).length, 1, 'itel muncul sekali saja walau ejaannya beda');
+    assert.ok(!/data-filter-brand="Itel"/.test(chips), 'ejaan ganda tidak ikut jadi chip');
+    assert.ok(/data-filter-brand="Advance"/.test(chips), 'merek di luar daftar utama tetap bisa difilter');
+    assert.equal(JSON.parse(vmIn(app, 'BRANDS.length')), 16, '16 merek utama tidak berubah');
+    assert.deepEqual(JSON.parse(vmIn(app, "JSON.stringify(brandOptions().slice(0, 3))")), ['Oppo', 'Vivo', 'Realme'], 'urutan daftar resmi tetap di depan');
+  });
+
   console.log(`\n${pass} lulus, ${fail} gagal`); process.exit(fail ? 1 : 0);
 })();
