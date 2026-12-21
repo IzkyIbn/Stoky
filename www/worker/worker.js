@@ -1,4 +1,4 @@
-// Worker StokHP v8 (Cloudflare Workers).
+// Worker StokHP v9 (Cloudflare Workers).
 // Pembaca nota utama: Google Gemini (paket gratis Google AI Studio) lewat API resmi generativelanguage.googleapis.com.
 // Cadangan: Workers AI (Llama 3.2 Vision) bila binding "AI" dipasang. Worker SELALU membalas JSON valid, termasuk saat error.
 // Model tidak diminta membuat JSON: ia membalas baris sederhana "ROW|no|qty|harga_satuan|subtotal|nama"; Worker yang menyusun JSON.
@@ -6,20 +6,34 @@
 // GET pada URL Worker = tes koneksi.
 // v8: POST {action:"verify", units:[{n, brands, text}]} memeriksa apakah tiap tipe HP benar-benar ada (Gemini + Google Search; bila alat
 // pencarian ditolak, memakai pengetahuan model saja dan melaporkan grounded:false). Dipanggil aplikasi setelah foto dibaca.
+// v9: Worker mendukung BANYAK kunci Gemini sekaligus. Kunci dipakai bergiliran; kunci yang kuotanya habis atau ditolak Google diberi
+// cooldown sementara lalu dilewati, dan permintaan otomatis pindah ke kunci berikutnya. Bila satu permintaan memuat beberapa foto,
+// foto-foto itu dibagi ke beberapa kunci sekaligus (paralel) dengan batas jumlah yang wajar. Bila semua kunci habis, Worker membalas
+// error yang menjelaskannya (kunci mana yang cooldown dan berapa lama).
 //
 // Pengaturan di dashboard Worker (Settings > Variables and Secrets):
-//   GEMINI_API_KEY  (Secret, wajib untuk Gemini)  kunci dari https://aistudio.google.com/
-//   GEMINI_MODEL    (opsional) satu atau beberapa nama model dipisah koma; bila kosong, model dipilih otomatis dari
-//                   daftar model yang tersedia untuk kunci Anda (nama model Google sering berganti).
-//   APP_TOKEN       (opsional, Secret) bila diisi, aplikasi wajib mengirim token yang sama (cegah orang lain memakai kuota Anda).
-//   AI              (opsional) binding Workers AI untuk cadangan Llama; AI_MODEL (opsional) mengganti model Llama.
-const VERSION = "8";
+//   GEMINI_API_KEY   (Secret) satu kunci (cara lama); tetap didukung.
+//   GEMINI_API_KEY1, GEMINI_API_KEY2, ... (Secret) banyak kunci, angka menempel tanpa garis bawah; dipakai berurutan 1, 2, 3, ...
+//                    Bentuk lain yang juga dikenali: GEMINI_API_KEY_1, AI_API_KEY1, AI_API_KEY_1, serta daftar GEMINI_API_KEYS/AI_API_KEYS.
+//   GEMINI_MODEL     (opsional) satu atau beberapa nama model dipisah koma; bila kosong, model dipilih otomatis dari
+//                    daftar model yang tersedia untuk kunci Anda (nama model Google sering berganti).
+//   AI_PARALLEL_KEYS (opsional) jumlah foto yang boleh diproses sekaligus pada kunci berbeda; "auto" (bawaan) = min(4, jumlah kunci sehat).
+//   AI_KEY_COOLDOWN_MS / AI_KEY_INVALID_COOLDOWN_MS (opsional) lama cooldown kunci kena limit / ditolak Google (bawaan 60 detik / 10 menit).
+//   APP_TOKEN        (opsional, Secret) bila diisi, aplikasi wajib mengirim token yang sama (cegah orang lain memakai kuota Anda).
+//   AI               (opsional) binding Workers AI untuk cadangan Llama; AI_MODEL (opsional) mengganti model Llama.
+const VERSION = "9";
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-App-Token" };
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
 // Dipakai HANYA bila daftar model tidak bisa diambil (mis. jaringan putus). Nama dari dokumentasi Google (Des 2026).
 const GEMINI_LAST_RESORT = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
 const DEFAULT_LLAMA = "@cf/meta/llama-3.2-11b-vision-instruct";
 const MAX_IMAGES = 10, MAX_NAME = 1000, MAX_MODELS_TRIED = 4, GEMINI_TIMEOUT_MS = 70000;
+// Banyak kunci: batas jumlah kunci yang dipindai, jumlah kunci yang dicoba per foto, batas panggilan AI per permintaan, dan
+// batas jumlah foto yang diproses sekaligus. 40 panggilan sengaja dipilih agar tetap di bawah batas 50 panggilan-keluar
+// paket gratis Cloudflare (setiap panggilan bisa mengulang sekali bila server Google sibuk).
+const MAX_API_KEYS = 32, MAX_KEY_ROTATIONS = 3, MAX_GEMINI_CALLS = 40, MAX_PARALLEL_KEYS = 4;
+const COOLDOWN_QUOTA_MS = 60000, COOLDOWN_INVALID_MS = 600000, COOLDOWN_MAX_MS = 900000;
+
 
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 const num = v => { const s = String(v ?? "").trim().replace(/^\D+/, ""); return Number((/^\d{1,3}(?:\.\d{3})*,\d{1,2}$/.test(s) ? s.replace(/,\d{1,2}$/, "") : s).replace(/[^\d]/g, "")) || 0; };
@@ -78,6 +92,148 @@ function finalizeRow(r) {
   return { no: r.no, name: r.name, category: "", phone_brand: "", part_brand: "", qty, buy_price: unit, sell_price: 0, line_total: total, verified, price_kind: kind, name_unsure: false };
 }
 
+// ---------------------------------------------------------------- kunci Gemini: banyak kunci, giliran, cooldown
+// Kunci hanya dibaca dari Secret/Variable Worker dan tidak pernah ditulis ke kode, balasan, atau log publik.
+// Sidik jari pendek dipakai sebagai penanda internal di peta cooldown, bukan untuk menampilkan nilai kunci.
+const keyFingerprint = value => { let h = 2166136261; for (let i = 0; i < value.length; i++) { h ^= value.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+const cleanKeyValue = v => String(v ?? "").replace(/["'[\]{}]/g, "").replace(/\s+/g, "");
+const usableKeyValue = v => v.length >= 4;   // nilai kosong atau terlalu pendek (placeholder) diabaikan
+
+// Daftar kunci boleh ditulis "k1,k2", "k1\nk2", atau JSON (["k1","k2"] maupun {"1":"k1", ...}).
+function splitKeyList(raw) {
+  const text = String(raw ?? "").trim();
+  if (!text) return [];
+  let parsed;
+  if (/^[[{]/.test(text)) { try { parsed = JSON.parse(text); } catch (_) { parsed = undefined; } }
+  if (Array.isArray(parsed)) return parsed.map(cleanKeyValue);
+  if (parsed && typeof parsed === "object") return Object.values(parsed).map(cleanKeyValue);
+  if (typeof parsed === "string") return [cleanKeyValue(parsed)];
+  return text.split(/[\s,;]+/).map(cleanKeyValue);
+}
+
+// Kunci yang dikenali, berurutan: GEMINI_API_KEY (kunci tunggal lama), lalu GEMINI_API_KEY1..n tanpa separator (pola yang
+// dipakai di dashboard Cloudflare), lalu bentuk bergaris bawah dan AI_API_KEY, lalu daftar GEMINI_API_KEYS/AI_API_KEYS,
+// dan terakhir nama lain yang berpola sama (jaring pengaman bila penomoran meloncat).
+function collectApiKeys(env) {
+  const keys = [], seen = new Set();
+  const add = (value, name) => {
+    const v = cleanKeyValue(value);
+    if (!usableKeyValue(v)) return;
+    const id = keyFingerprint(v);
+    if (seen.has(id)) return;                              // kunci sama yang ditulis dua kali tetap dihitung satu
+    seen.add(id);
+    keys.push({ id, name, label: `kunci #${keys.length + 1}`, value: v });
+  };
+  add(env?.GEMINI_API_KEY, "GEMINI_API_KEY");
+  add(env?.AI_API_KEY, "AI_API_KEY");
+  for (let i = 1; i <= MAX_API_KEYS; i++) for (const name of [`GEMINI_API_KEY${i}`, `GEMINI_API_KEY_${i}`, `AI_API_KEY${i}`, `AI_API_KEY_${i}`]) add(env?.[name], name);
+  for (const name of ["GEMINI_API_KEYS", "AI_API_KEYS", "GEMINI_KEYS"]) splitKeyList(env?.[name]).forEach(v => add(v, name));
+  try {                                                    // jaring pengaman: nama berpola sama di luar rentang 1..MAX_API_KEYS
+    Object.keys(env || {}).filter(n => /^(?:AI|GEMINI)_API_KEY(?:_?\d+)?$/.test(n)).sort((a, b) => a.localeCompare(b)).forEach(n => add(env[n], n));
+  } catch (_) { }
+  return keys;
+}
+
+const cooldowns = new Map();                               // id kunci -> { until, kind }; bertahan selama isolate Worker hidup
+const coolingLeft = (key, now = Date.now()) => Math.max(0, ((cooldowns.get(key.id) || {}).until || 0) - now);
+const isCooling = (key, now) => coolingLeft(key, now) > 0;
+function cooldownMsFor(kind, e, env) {
+  if (e && Number.isFinite(e.retryAfterMs) && e.retryAfterMs > 0) return Math.min(e.retryAfterMs, COOLDOWN_MAX_MS); // hormati Retry-After Google
+  const override = Number(kind === "key" ? env?.AI_KEY_INVALID_COOLDOWN_MS : env?.AI_KEY_COOLDOWN_MS);
+  if (Number.isFinite(override) && override >= 0) return Math.min(override, COOLDOWN_MAX_MS);
+  return Math.min(kind === "key" ? COOLDOWN_INVALID_MS : kind === "quota" ? COOLDOWN_QUOTA_MS : 0, COOLDOWN_MAX_MS);
+}
+function coolKey(key, e, env) {
+  const ms = cooldownMsFor(e?.kind, e, env);
+  if (ms > 0) cooldowns.set(key.id, { until: Date.now() + ms, kind: e?.kind }); else cooldowns.delete(key.id);
+  return ms;
+}
+// Urutan kunci sehat, dimulai dari kunci ke-(from % jumlah kunci sehat). Kunci yang sedang cooldown tidak ikut antre.
+function rotationOrder(keys, from, now = Date.now()) {
+  const healthy = keys.filter(k => !isCooling(k, now));
+  if (!healthy.length) return [];
+  const start = ((Math.trunc(from) % healthy.length) + healthy.length) % healthy.length;
+  return healthy.map((_, i) => healthy[(start + i) % healthy.length]);
+}
+// Dipakai hanya bila semua kunci sedang cooldown: kunci yang paling cepat bebas tetap dicoba, supaya permintaan tidak
+// langsung menyerah (dan permintaan yang gagal tetap melapor seperti sebelumnya).
+function soonestKey(keys, now = Date.now()) {
+  let best = null;
+  for (const key of keys) { const left = coolingLeft(key, now); if (!best || left < best.left) best = { key, left }; }
+  return best ? best.key : null;
+}
+function keysSummary(keys, now = Date.now()) {
+  const cooling = keys.filter(k => isCooling(k, now)).map(k => ({ label: k.label, name: k.name, reason: (cooldowns.get(k.id) || {}).kind || "-", retryInSec: Math.ceil(coolingLeft(k, now) / 1000) }));
+  return { total: keys.length, ready: keys.length - cooling.length, cooling };
+}
+let leaseSeed = 0;                                         // agar permintaan beruntun tidak selalu mulai dari kunci pertama
+function leaseStart(keys) { return keys.length > 1 ? leaseSeed++ % keys.length : 0; }
+// Berapa foto yang boleh diproses sekaligus: AI_PARALLEL_KEYS ("auto" = min(4, kunci sehat), angka 1..4), dibatasi jumlah kunci
+// sehat dan jumlah foto, supaya tidak ada dua foto yang berebut kunci yang sama.
+function parallelLimit(env, keys, photoCount) {
+  const healthy = Math.max(1, rotationOrder(keys, 0).length);
+  const raw = String(env?.AI_PARALLEL_KEYS ?? "").trim().toLowerCase();
+  const want = (raw === "" || raw === "auto") ? Math.min(MAX_PARALLEL_KEYS, healthy) : Math.round(Number(raw));
+  if (!Number.isFinite(want)) return 1;
+  return Math.max(1, Math.min(want, MAX_PARALLEL_KEYS, healthy, photoCount));
+}
+
+// Aturan pemakaian kunci (dipakai pembacaan foto maupun verifikasi tipe HP):
+// - kunci sehat dipakai bergiliran; kunci yang baru kena cooldown dilewati selama cooldown itu berjalan.
+// - error tingkat kunci (kunci ditolak / kuota habis) -> cooldown lalu pindah ke kunci berikutnya, tanpa membuang sisa model.
+// - error tingkat model (404, permintaan ditolak, 5xx, balasan berformat aneh) -> model berikutnya pada kunci yang sama;
+//   bila seluruh model di kunci itu gagal, permintaan pindah ke kunci berikutnya.
+// attempt(key, model) mengembalikan hasil, atau melempar GeminiError.
+async function withKeyRotation(ctx, env, label, warnings, attempt) {
+  const rotation = rotationOrder(ctx.keys, ctx.lease++);
+  const only = rotation.length ? null : soonestKey(ctx.keys);
+  const candidates = rotation.length ? rotation : (only ? [only] : []);
+  if (only && ctx.keys.length > 1) warnings.push(`${label}: semua kunci (${ctx.keys.length}) sedang cooldown; ${only.label} tetap dicoba (bebas ~${Math.ceil(coolingLeft(only) / 1000)} detik lagi).`);
+  const multi = rotation.length > 1;
+  let lastErr = null;
+  for (const key of candidates.slice(0, MAX_KEY_ROTATIONS)) {
+    if (rotation.length && isCooling(key)) continue;        // kunci ini baru saja kena cooldown dari foto lain
+    let stopKey = false;
+    for (const model of ctx.models) {
+      if (ctx.tally && ctx.tally.n >= ctx.tally.max) { warnings.push(`${label}: batas ${ctx.tally.max} panggilan AI per permintaan tercapai; sisa foto memakai jalur cadangan.`); return { error: lastErr, reason: "budget" }; }
+      try { return { result: await attempt(key, model) }; }
+      catch (e) {
+        if (!(e instanceof GeminiError)) throw e;
+        lastErr = e;
+        if (e.kind === "key") stopKey = true;               // kunci ditolak: semua model pasti gagal juga
+        else if (e.kind === "quota") stopKey = multi;       // kunci lain tersedia: langsung pindah kunci
+        else if (e.kind === "budget") return { error: e, reason: "budget" };
+        if (stopKey) {
+          const ms = coolKey(key, e, env);
+          if (ms > 0) warnings.push(`${label}: ${key.label} ${e.kind === "quota" ? "kena batas kuota" : "ditolak Google"}; cooldown ${Math.max(1, Math.round(ms / 1000))} detik.`);
+          break;
+        }
+      }
+    }
+  }
+  return { error: lastErr, reason: "keys" };
+}
+
+// Daftar model diambil sekali per permintaan lewat kunci sehat pertama; bila kunci itu ditolak/limit, kunci berikutnya dipakai.
+async function resolveModels(env, keys, warnings, tally) {
+  const forced = forcedModels(env);
+  if (forced.length) return forced;
+  const rotation = rotationOrder(keys, 0);
+  const only = rotation.length ? null : soonestKey(keys);
+  const candidates = rotation.length ? rotation : (only ? [only] : []);
+  let lastErr = null;
+  for (const key of candidates.slice(0, MAX_KEY_ROTATIONS)) {
+    try { return await pickGeminiModels(env, key, tally); }
+    catch (e) {
+      if (!(e instanceof GeminiError)) throw e;
+      lastErr = e;
+      const ms = coolKey(key, e, env);
+      if (ms > 0 && keys.length > 1) warnings.push(`${key.label} tidak bisa memakai Gemini (${e.kind === "quota" ? "kuota habis" : "ditolak Google"}); cooldown ${Math.max(1, Math.round(ms / 1000))} detik.`);
+    }
+  }
+  throw lastErr || new GeminiError("Tidak ada kunci Gemini yang bisa dipakai.", "key");
+}
+
 // ---------------------------------------------------------------- Gemini
 class GeminiError extends Error {
   constructor(message, kind, status) { super(message); this.kind = kind; this.status = status || 0; }
@@ -95,16 +251,23 @@ function classify(status, bodyText) {
 }
 const apiMessage = bodyText => { try { return clip(JSON.parse(bodyText)?.error?.message || bodyText, 220); } catch (_) { return clip(bodyText, 220); } };
 
-async function geminiFetch(env, path, init = {}) {
+async function geminiFetch(env, key, path, init = {}, tally) {
+  if (tally && tally.n >= tally.max) throw new GeminiError(`Batas ${tally.max} panggilan AI per permintaan tercapai.`, "budget");
+  if (tally) tally.n++;
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), GEMINI_TIMEOUT_MS);
   let res, bodyText;
   try {
-    res = await fetch(`${GEMINI_BASE}${path}`, { ...init, headers: { "x-goog-api-key": env.GEMINI_API_KEY, ...(init.body ? { "Content-Type": "application/json" } : {}) }, signal: ctl.signal });
+    res = await fetch(`${GEMINI_BASE}${path}`, { ...init, headers: { "x-goog-api-key": key.value, ...(init.body ? { "Content-Type": "application/json" } : {}) }, signal: ctl.signal });
     bodyText = await res.text();
   } catch (e) {
     throw new GeminiError(ctl.signal.aborted ? "Gemini terlalu lama membalas." : `Tidak dapat menghubungi Gemini: ${clip(e?.message || e, 120)}`, "net");
   } finally { clearTimeout(timer); }
-  if (!res.ok) throw new GeminiError(`Gemini HTTP ${res.status}: ${apiMessage(bodyText)}`, classify(res.status, bodyText), res.status);
+  if (!res.ok) {
+    const err = new GeminiError(`Gemini HTTP ${res.status}: ${apiMessage(bodyText)}`, classify(res.status, bodyText), res.status);
+    const after = Number(res.headers?.get?.("retry-after"));                    // Google kadang menyebut sendiri kapan boleh dicoba lagi
+    if (Number.isFinite(after) && after > 0) err.retryAfterMs = Math.min(after * 1000, COOLDOWN_MAX_MS);
+    throw err;
+  }
   try { return JSON.parse(bodyText); }
   catch (_) { throw new GeminiError("Balasan Gemini bukan JSON.", "other", res.status); }
 }
@@ -122,10 +285,10 @@ function rankModels(list) {
     .filter(n => /^gemini-/i.test(n) && !EXCLUDED_MODEL.test(n))
     .sort((a, b) => rank(b) - rank(a) || preview(a) - preview(b) || ver(b) - ver(a) || a.localeCompare(b));
 }
-async function listGeminiModels(env) {
+async function listGeminiModels(env, key, tally) {
   const all = []; let token = "";
   for (let page = 0; page < 6; page++) {
-    const j = await geminiFetch(env, `/models?pageSize=200${token ? `&pageToken=${encodeURIComponent(token)}` : ""}`);
+    const j = await geminiFetch(env, key, `/models?pageSize=200${token ? `&pageToken=${encodeURIComponent(token)}` : ""}`, {}, tally);
     all.push(...(Array.isArray(j.models) ? j.models : []));
     token = j.nextPageToken || ""; if (!token) break;
   }
@@ -133,13 +296,15 @@ async function listGeminiModels(env) {
 }
 let modelCache = { at: 0, key: "", names: [] };
 const forcedModels = env => String(env.GEMINI_MODEL || "").split(",").map(s => s.trim().replace(/^models\//, "")).filter(Boolean);
-async function pickGeminiModels(env, fresh = false) {
+// Daftar model diambil sekali per jam (dan sekali per kunci berbeda). Kunci ditolak/limit tidak ditelan diam-diam: error itu
+// dilaporkan supaya kunci tersebut bisa diberi cooldown dan permintaan pindah ke kunci berikutnya.
+async function pickGeminiModels(env, key, tally) {
   const forced = forcedModels(env);
   if (forced.length) return forced;
-  if (!fresh && modelCache.names.length && modelCache.key === env.GEMINI_API_KEY && Date.now() - modelCache.at < 3600000) return modelCache.names;
+  if (modelCache.names.length && modelCache.key === key.id && Date.now() - modelCache.at < 3600000) return modelCache.names;
   try {
-    const names = rankModels(await listGeminiModels(env));
-    if (names.length) { modelCache = { at: Date.now(), key: env.GEMINI_API_KEY, names }; return names; }
+    const names = rankModels(await listGeminiModels(env, key, tally));
+    if (names.length) { modelCache = { at: Date.now(), key: key.id, names }; return names; }
   } catch (e) { if (e instanceof GeminiError && (e.kind === "key" || e.kind === "quota")) throw e; }
   return GEMINI_LAST_RESORT;
 }
@@ -151,7 +316,7 @@ function dataUrlParts(dataUrl) {
 }
 
 // Satu panggilan generateContent. Gambar lebih dulu, teks sesudahnya (anjuran dokumentasi Google untuk gambar + teks).
-async function geminiGenerate(env, model, imageData, prompt) {
+async function geminiGenerate(env, key, model, imageData, prompt, tally) {
   const { mime, data } = dataUrlParts(imageData);
   const body = (withRes) => JSON.stringify({
     contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data } }, { text: prompt }] }],
@@ -159,7 +324,7 @@ async function geminiGenerate(env, model, imageData, prompt) {
   });
   const run = async withRes => {
     for (let attempt = 0; ; attempt++) {
-      try { return await geminiFetch(env, `/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", body: body(withRes) }); }
+      try { return await geminiFetch(env, key, `/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", body: body(withRes) }, tally); }
       catch (e) { if (e instanceof GeminiError && e.kind === "overload" && attempt === 0) { await sleep(Number(env.RETRY_DELAY_MS ?? 1500)); continue; } throw e; }
     }
   };
@@ -175,24 +340,19 @@ async function geminiGenerate(env, model, imageData, prompt) {
   return { text, finishReason: cand?.finishReason || "" };
 }
 
-async function readPhotoWithGemini(env, imageData, label, warnings) {
-  const models = (await pickGeminiModels(env)).slice(0, MAX_MODELS_TRIED);
-  let lastErr = null;
-  for (const model of models) {
-    try {
-      const { text, finishReason } = await geminiGenerate(env, model, imageData, READ_PROMPT);
-      const p = parseRead(text);
-      if (!p.rows.length && !/^\s*NONE\s*$/i.test(text)) { lastErr = new GeminiError(`${model} membalas dengan format yang tidak dikenali.`, "other"); continue; }
-      if (p.dropped) warnings.push(`${label}: ${p.dropped} baris balasan AI rusak dan dibuang.`);
-      if (/MAX_TOKENS/i.test(finishReason)) warnings.push(`${label}: balasan AI terpotong; baris terakhir mungkin hilang.`);
-      return { source: "gemini", model, printedTotal: p.total, printedQty: p.qty, items: p.rows.map(finalizeRow) };
-    } catch (e) {
-      if (!(e instanceof GeminiError)) throw e;
-      lastErr = e;
-      if (e.kind === "key") throw e;                // kunci salah: model lain pasti gagal juga
-    }
-  }
-  throw lastErr || new GeminiError("Tidak ada model Gemini yang bisa dipakai.", "missing");
+// Membaca satu foto memakai kunci yang sedang sehat. Keberhasilan mengembalikan hasil; kegagalan melempar GeminiError terakhir
+// (mis. kuota semua kunci habis) supaya pemanggil bisa melaporkan alasannya dan memakai jalur cadangan.
+async function readPhotoWithGemini(ctx, env, imageData, label, warnings) {
+  const out = await withKeyRotation(ctx, env, label, warnings, async (key, model) => {
+    const { text, finishReason } = await geminiGenerate(env, key, model, imageData, READ_PROMPT, ctx.tally);
+    const p = parseRead(text);
+    if (!p.rows.length && !/^\s*NONE\s*$/i.test(text)) throw new GeminiError(`${model} membalas dengan format yang tidak dikenali.`, "other");
+    if (p.dropped) warnings.push(`${label}: ${p.dropped} baris balasan AI rusak dan dibuang.`);
+    if (/MAX_TOKENS/i.test(finishReason)) warnings.push(`${label}: balasan AI terpotong; baris terakhir mungkin hilang.`);
+    return { source: "gemini", model, key: key.label, printedTotal: p.total, printedQty: p.qty, items: p.rows.map(finalizeRow) };
+  });
+  if (out.result) return out.result;
+  throw out.error || new GeminiError("Tidak ada model Gemini yang bisa dipakai.", "missing");
 }
 
 // ---------------------------------------------------------------- Cadangan: Workers AI (Llama 3.2 Vision), logika v6
@@ -317,7 +477,7 @@ function parseVerify(text, valid) {
 
 // Permintaan teks (tanpa gambar). search=true memasang alat Google Search; bila model/kunci menolaknya (400) atau kuota alat itu habis (429),
 // diulang tanpa alat dan grounded=false dilaporkan, supaya verifikasi tetap berjalan (dengan pengetahuan model saja).
-async function geminiAsk(env, model, prompt, search) {
+async function geminiAsk(env, key, model, prompt, search, tally) {
   const body = withSearch => JSON.stringify({
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     ...(withSearch ? { tools: [{ googleSearch: {} }] } : {}),
@@ -325,7 +485,7 @@ async function geminiAsk(env, model, prompt, search) {
   });
   const run = async withSearch => {
     for (let attempt = 0; ; attempt++) {
-      try { return await geminiFetch(env, `/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", body: body(withSearch) }); }
+      try { return await geminiFetch(env, key, `/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", body: body(withSearch) }, tally); }
       catch (e) { if (e instanceof GeminiError && e.kind === "overload" && attempt === 0) { await sleep(Number(env.RETRY_DELAY_MS ?? 1500)); continue; } throw e; }
     }
   };
@@ -345,7 +505,8 @@ async function geminiAsk(env, model, prompt, search) {
 }
 
 async function handleVerify(body, env) {
-  if (!env.GEMINI_API_KEY) return reply({ ok: false, error: "Verifikasi tipe HP butuh Gemini: tambahkan Secret GEMINI_API_KEY di Worker." }, 503);
+  const keys = collectApiKeys(env);
+  if (!keys.length) return reply({ ok: false, error: "Verifikasi tipe HP butuh Gemini: tambahkan Secret GEMINI_API_KEY (atau GEMINI_API_KEY1, GEMINI_API_KEY2, ... bila punya beberapa kunci) di Worker." }, 503);
   const raw = Array.isArray(body.units) ? body.units : [];
   if (!raw.length || raw.length > VERIFY_MAX_UNITS) return reply({ ok: false, error: `Jumlah tipe untuk diperiksa harus 1 sampai ${VERIFY_MAX_UNITS}.` }, 400);
   const units = [], valid = new Set();
@@ -355,26 +516,26 @@ async function handleVerify(body, env) {
     valid.add(n); units.push({ n, brands: clip(String(u.brands || "").replace(/[\r\n|]+/g, " ").replace(/\s+/g, " ").trim(), VERIFY_MAX_BRANDS) || "-", text });
   }
   if (!units.length) return reply({ ok: false, error: "Tidak ada tipe yang valid untuk diperiksa." }, 400);
-  const models = (await pickGeminiModels(env)).slice(0, MAX_MODELS_TRIED); let lastErr = null;
-  for (const model of models) {
-    try {
-      const { text, grounded, finishReason } = await geminiAsk(env, model, verifyPrompt(units), true);
-      const p = parseVerify(text, valid);
-      if (!p.results.length) { lastErr = new GeminiError(`${model} membalas dengan format yang tidak dikenali.`, "other"); continue; }
-      const warnings = [];
-      if (/MAX_TOKENS/i.test(finishReason)) warnings.push("Balasan AI terpotong; sebagian tipe belum terperiksa.");
-      return reply({ ok: true, version: VERSION, model, grounded, requested: units.length, results: p.results, dropped: p.dropped, warnings });
-    } catch (e) {
-      if (!(e instanceof GeminiError)) throw e;
-      lastErr = e; if (e.kind === "key") break;
-    }
-  }
-  return reply({ ok: false, error: clip(gemmsg(lastErr), 300) || "Verifikasi tipe HP gagal." }, 502);
+  const warnings = [];
+  const tally = { n: 0, max: MAX_GEMINI_CALLS };
+  let models;
+  try { models = (await resolveModels(env, keys, warnings, tally)).slice(0, MAX_MODELS_TRIED); }
+  catch (e) { return reply({ ok: false, error: clip(gemmsg(e), 300) || "Verifikasi tipe HP gagal.", warnings }, 502); }
+  const ctx = { keys, models, tally, lease: leaseStart(keys) };
+  const out = await withKeyRotation(ctx, env, "Verifikasi tipe HP", warnings, async (key, model) => {
+    const { text, grounded, finishReason } = await geminiAsk(env, key, model, verifyPrompt(units), true, tally);
+    const p = parseVerify(text, valid);
+    if (!p.results.length) throw new GeminiError(`${model} membalas dengan format yang tidak dikenali.`, "other");
+    if (/MAX_TOKENS/i.test(finishReason)) warnings.push("Balasan AI terpotong; sebagian tipe belum terperiksa.");
+    return { version: VERSION, model, grounded, requested: units.length, results: p.results, dropped: p.dropped };
+  });
+  if (!out.result) return reply({ ok: false, error: clip(gemmsg(out.error || new GeminiError("Tidak ada model Gemini yang bisa dipakai.", "missing")), 300) || "Verifikasi tipe HP gagal.", warnings }, 502);
+  return reply({ ok: true, ...out.result, warnings, keys: keysSummary(keys) });
 }
 
 // ---------------------------------------------------------------- penanganan permintaan
 const gemmsg = e => e instanceof GeminiError
-  ? (e.kind === "key" ? "Kunci Gemini (GEMINI_API_KEY) ditolak Google. Buat kunci baru di aistudio.google.com lalu simpan sebagai Secret Worker. "
+  ? (e.kind === "key" ? "Kunci Gemini ditolak Google. Periksa Secret GEMINI_API_KEY1, GEMINI_API_KEY2, ... (kunci baru bisa dibuat di aistudio.google.com). "
     : e.kind === "quota" ? "Kuota gratis Gemini sedang habis (per menit atau per hari). Tunggu beberapa menit atau coba lagi besok. "
     : "") + e.message
   : String(e?.message || e);
@@ -382,24 +543,28 @@ const gemmsg = e => e instanceof GeminiError
 async function handle(request, env) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (env.APP_TOKEN && request.headers.get("X-App-Token") !== env.APP_TOKEN) return reply({ ok: false, error: "Token akses Worker salah atau belum diisi. Samakan nilai APP_TOKEN di Worker dengan AI_APP_TOKEN di www/js/01-config.js, lalu bangun ulang APK." }, 401);
+  const keys = collectApiKeys(env);
   if (request.method === "GET") {
-    const out = { ok: true, worker: "StokHP", version: VERSION, aiBinding: !!env.AI, model: env.AI_MODEL || DEFAULT_LLAMA, features: ["read", "verify"], gemini: { configured: !!env.GEMINI_API_KEY } };
-    if (env.GEMINI_API_KEY) {
-      try {                                   // memanggil daftar model = sekaligus menguji kunci
-        const all = await listGeminiModels(env), ranked = rankModels(all), forced = forcedModels(env);
+    const out = { ok: true, worker: "StokHP", version: VERSION, aiBinding: !!env.AI, model: env.AI_MODEL || DEFAULT_LLAMA, features: ["read", "verify"], gemini: { configured: keys.length > 0 } };
+    if (keys.length) {
+      out.gemini.keys = keysSummary(keys);               // jumlah kunci siap + yang sedang cooldown (nilai kunci tidak pernah ditampilkan)
+      const key = rotationOrder(keys, 0)[0] || soonestKey(keys);
+      try {                                              // memanggil daftar model = sekaligus menguji kunci
+        const all = await listGeminiModels(env, key), ranked = rankModels(all), forced = forcedModels(env);
         out.gemini.models = (forced.length ? forced : ranked).slice(0, MAX_MODELS_TRIED);
-        if (!forced.length && ranked.length) modelCache = { at: Date.now(), key: env.GEMINI_API_KEY, names: ranked };
+        if (!forced.length && ranked.length) modelCache = { at: Date.now(), key: key.id, names: ranked };
         const known = new Set(all.map(m => String(m.name || "").replace(/^models\//, "")));
         const missing = forced.filter(m => !known.has(m));
         if (missing.length) out.gemini.warning = `Model ini tidak ada di daftar kunci Anda: ${missing.join(", ")}. Kosongkan GEMINI_MODEL agar dipilih otomatis.`;
         if (!out.gemini.models.length) out.gemini.error = "Tidak ada model Gemini yang mendukung pembacaan gambar untuk kunci ini.";
-      } catch (e) { out.gemini.error = clip(gemmsg(e), 300); }
+      } catch (e) { out.gemini.error = clip(gemmsg(e), 300); if (e instanceof GeminiError) coolKey(key, e, env); }
+      out.gemini.keys = keysSummary(keys);
     }
     out.ready = (out.gemini.configured && !out.gemini.error) || out.aiBinding;
     return reply(out);
   }
   if (request.method !== "POST") return reply({ ok: false, error: "Gunakan POST dari aplikasi StokHP (atau GET untuk tes)." }, 405);
-  if (!env.GEMINI_API_KEY && !env.AI) return reply({ ok: false, error: "Belum ada pembaca AI. Tambahkan Secret GEMINI_API_KEY (kunci gratis dari aistudio.google.com) di Settings > Variables and Secrets, atau pasang binding Workers AI bernama AI." }, 500);
+  if (!keys.length && !env.AI) return reply({ ok: false, error: "Belum ada pembaca AI. Tambahkan Secret GEMINI_API_KEY (kunci gratis dari aistudio.google.com), atau GEMINI_API_KEY1, GEMINI_API_KEY2, ... bila punya beberapa kunci, di Settings > Variables and Secrets; atau pasang binding Workers AI bernama AI." }, 500);
 
   let body;
   try { body = await request.json(); }
@@ -414,23 +579,44 @@ async function handle(request, env) {
   for (let i = 0; i < images.length; i++)
     if (typeof images[i] !== "string" || !/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(images[i])) return reply({ ok: false, error: `Data foto ke-${i + 1} tidak valid.` }, 400);
 
-  const warnings = [], photos = [];
-  for (let i = 0; i < images.length; i++) {            // berurutan: menjaga batas permintaan per menit paket gratis
-    const label = `Foto ${i + 1}`; let photo = null, firstErr = null;
-    if (env.GEMINI_API_KEY) {
-      try { photo = await readPhotoWithGemini(env, images[i], label, warnings); }
-      catch (e) { firstErr = e; if (env.AI) warnings.push(`${label}: ${gemmsg(e)} Memakai cadangan Workers AI.`); }
+  const warnings = [];
+  const tally = { n: 0, max: MAX_GEMINI_CALLS };         // batas panggilan-keluar per permintaan (paket gratis Cloudflare = 50)
+  const ctx = { keys, models: [], tally, lease: leaseStart(keys) };
+  if (keys.length) {
+    try { ctx.models = (await resolveModels(env, keys, warnings, tally)).slice(0, MAX_MODELS_TRIED); }
+    catch (e) { warnings.push(gemmsg(e)); }              // kunci bermasalah sejak awal: sisa pekerjaan lewat jalur cadangan
+  }
+  // Satu foto = satu pekerjaan. Foto yang gagal TIDAK menggagalkan foto lain, dan sampai parallelLimit(env, keys, ...) pekerjaan
+  // dijalankan bersamaan, masing-masing pada kunci Gemini yang berbeda (karena itu jumlahnya dibatasi jumlah kunci sehat).
+  const readOne = async i => {
+    const label = `Foto ${i + 1}`; const local = [];
+    let photo = null, firstErr = null;
+    if (ctx.models.length) {
+      try { photo = await readPhotoWithGemini(ctx, env, images[i], label, local); }
+      catch (e) { firstErr = e; if (env.AI) local.push(`${label}: ${gemmsg(e)} Memakai cadangan Workers AI.`); }
     }
     if (!photo && env.AI) {
-      try { photo = await readPhotoWithLlama(env, images[i], Array.isArray(cands[i]) ? cands[i].slice(0, 40) : [], ocrTexts[i] || "", label, warnings); }
+      try { photo = await readPhotoWithLlama(env, images[i], Array.isArray(cands[i]) ? cands[i].slice(0, 40) : [], ocrTexts[i] || "", label, local); }
       catch (e) { if (!firstErr) firstErr = e; }
     }
-    if (!photo) { warnings.push(`${label}: ${gemmsg(firstErr)}`); photo = { source: "none", model: "", printedTotal: 0, printedQty: 0, items: [] }; }
-    photos.push({ index: i, ...photo });
+    if (!photo) { local.push(`${label}: ${gemmsg(firstErr)}`); photo = { source: "none", model: "", printedTotal: 0, printedQty: 0, items: [] }; }
+    return { index: i, photo, local };
+  };
+  const parallel = parallelLimit(env, keys, images.length);
+  const results = new Array(images.length);
+  for (let i = 0; i < images.length; i += parallel) {
+    const jobs = []; for (let j = i; j < Math.min(i + parallel, images.length); j++) jobs.push(readOne(j));
+    (await Promise.all(jobs)).forEach(r => { results[r.index] = r; });
   }
-  if (photos.every(p => p.source === "none")) return reply({ ok: false, error: clip(warnings.join(" "), 400) || "Semua foto gagal dibaca.", warnings }, 502);
+  const photos = [];
+  for (let i = 0; i < images.length; i++) { warnings.push(...results[i].local); photos.push({ index: i, ...results[i].photo }); }
+  if (photos.every(p => p.source === "none")) {
+    const s = keysSummary(keys);
+    const note = keys.length > 1 ? `Kunci Gemini: ${s.ready} dari ${s.total} siap; ${s.cooling.length ? s.cooling.map(k => `${k.label} cooldown ~${k.retryInSec} detik`).join(", ") : "kunci lain sedang cooldown"}. ` : "";
+    return reply({ ok: false, error: clip(note + warnings.join(" "), 400) || "Semua foto gagal dibaca.", warnings }, 502);
+  }
   const items = photos.flatMap(p => p.items).map((it, n) => ({ ...it, sku: `AI-${String(n + 1).padStart(3, "0")}` }));
-  return reply({ ok: true, totalImages: images.length, totalItems: items.length, items, photos, warnings });
+  return reply({ ok: true, totalImages: images.length, totalItems: items.length, items, photos, warnings, keys: keysSummary(keys) });
 }
 
 export default {
