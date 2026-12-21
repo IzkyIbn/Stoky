@@ -500,7 +500,7 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
   await test('verify: permintaan ke Gemini memasang Google Search, memuat daftar "nomor|merek|tipe", hasil terparse dan grounded dilaporkan', async () => {
     await withGemini(() => jres(gemText(vText, { groundingMetadata: { webSearchQueries: ['oppo a60'] } })), async (calls) => {
       const r = await postVerify(KEY); const j = await r.json(); const g = calls.find(c => c.model);
-      assert.equal(r.status, 200); assert.equal(j.ok, true); assert.equal(j.version, '8'); assert.equal(j.grounded, true); assert.equal(j.model, 'gemini-3.8-flash');
+      assert.equal(r.status, 200); assert.equal(j.ok, true); assert.equal(j.version, '9'); assert.equal(j.grounded, true); assert.equal(j.model, 'gemini-3.8-flash');
       assert.deepEqual(g.body.tools, [{ googleSearch: {} }]); assert.equal(g.body.generationConfig.temperature, 1); assert.equal(g.body.contents[0].parts.length, 1);
       const prompt = g.body.contents[0].parts[0].text; assert.ok(prompt.includes('1|Oppo, Realme|A60') && prompt.includes('2|Vivo|Y2O'), prompt);
       assert.deepEqual(j.results, [{ n: 1, verdict: 'ok', fix: '' }, { n: 2, verdict: 'no', fix: 'Y20' }, { n: 3, verdict: 'unsure', fix: '' }]);
@@ -550,7 +550,7 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
     });
   });
   await test('GET menyebut fitur verify; pembacaan foto (v7) tidak terganggu', async () => {
-    await withGemini(() => null, async () => { const j = await (await worker.fetch(new Request('https://x.test/analyze'), KEY)).json(); assert.equal(j.version, '8'); assert.deepEqual(j.features, ['read', 'verify']); });
+    await withGemini(() => null, async () => { const j = await (await worker.fetch(new Request('https://x.test/analyze'), KEY)).json(); assert.equal(j.version, '9'); assert.deepEqual(j.features, ['read', 'verify']); });
     await withGemini(() => jres(gemText(fxt('ai-C.txt'))), async (calls) => { const j = await (await postImg(KEY)).json(); assert.equal(j.photos[0].items.length, 15); assert.equal(calls.filter(c => c.model).length, 1); assert.equal(calls.find(c => c.model).body.tools, undefined); });
   });
 
@@ -840,7 +840,7 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
   await test('Worker lama (v7) tanpa fitur verify: hasil baca tetap muncul, status menyuruh memperbarui Worker, merek jelas salah tetap dibetulkan', async () => {
     const app = buildApp();
     await startAi(app, async (url, init) => { const b = JSON.parse(init.body); return b.action === 'verify' ? resp({ ok: false, error: 'Jumlah foto harus 1 sampai 10.' }, 400) : resp(readOk([aiRow(NAME1, 1, 100000)])); });
-    const s = stateOf(app); assert.equal(s.items.length, 1); assert.equal(s.items[0].name, 'LCD+TS OPPO A60/C55/Y2O BLACK MEETOO/42949'); assert.match(s.status, /versi 8/); assert.ok(!/tipe HP diperiksa/.test(s.status)); assert.equal(s.btn.disabled, false);
+    const s = stateOf(app); assert.equal(s.items.length, 1); assert.equal(s.items[0].name, 'LCD+TS OPPO A60/C55/Y2O BLACK MEETOO/42949'); assert.match(s.status, /versi 9/); assert.ok(!/tipe HP diperiksa/.test(s.status)); assert.equal(s.btn.disabled, false);
   });
   await test('verifikasi gagal (Worker 502) tidak menghapus hasil baca; foto yang sama tidak dikirim ulang', async () => {
     const app = buildApp(); let reads = 0;
