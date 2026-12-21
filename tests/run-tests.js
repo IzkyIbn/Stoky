@@ -962,5 +962,156 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
     assert.equal((j.match(/{/g) || []).length, (j.match(/}/g) || []).length, 'kurung kurawal seimbang');
   });
 
+
+  // ---------- 9. bug hunt fase 2: regresi tiap perbaikan ----------
+  console.log('Regresi bug hunt fase 2');
+  const vmIn = (app, code) => vm.runInContext(code, app.g);
+  const bugStock = (id, extra) => Object.assign({ id, sku: 'SKU-001', name: 'LCD Oppo A15', category: 'LCD', phone_brand: 'Oppo', brand: 'Oppo', part_brand: '', qty: 1, min_qty: 2, safe_qty: 6, buy_price: 10000, sell_price: 20000, notes: '' }, extra || {});
+
+  await test('BUG-02: impor CSV membatasi stok & harga negatif ke 0, baris wajar tetap utuh', () => {
+    const csv = 'SKU,Nama,Kategori,Merek HP,Stok,Modal,Jual\nCSV-1,LCD Oppo A15,LCD,Oppo,-5,-1000,-2000\nCSV-2,LCD Oppo A16,LCD,Oppo,3,1000,2000\n';
+    const app = buildApp();
+    app.g.FileReader = class { readAsText() { this.result = csv; if (this.onload) this.onload(); } };
+    app.els.csvInput.onchange({ target: { files: [{ name: 'stok.csv', size: csv.length, type: 'text/csv' }], value: '' } });
+    assert.deepEqual(JSON.parse(vmIn(app, 'JSON.stringify(prevItems.map(p => [p.name, p.qty, p.buy_price, p.sell_price]))')),
+      [['LCD Oppo A15', 0, 0, 0], ['LCD Oppo A16', 3, 1000, 2000]]);
+  });
+  await test('BUG-02: menyimpan hasil baca nota tidak pernah menulis stok/harga negatif ke Stok', () => {
+    const app = buildApp();
+    vmIn(app, "prevItems=[{sku:'OCR-001',name:'LCD Oppo A15',category:'LCD',brand:'Oppo',phone_brand:'Oppo',part_brand:'',qty:-3,min_qty:2,safe_qty:6,buy_price:-1000,sell_price:-2000}]; importMode='NEW'");
+    app.els.commitImportBtn.onclick();
+    const rec = JSON.parse(vmIn(app, 'JSON.stringify(items.filter(it => it.name === "LCD Oppo A15").map(it => [it.qty, it.buy_price, it.sell_price]))'));
+    assert.deepEqual(rec, [[0, 0, 0]]);
+  });
+  await test('BUG-03: riwayat rusak (bukan larik) tidak menggagalkan pembukaan aplikasi', () => {
+    const app = buildApp({ stok_hp_v4_logs: '{}', stok_hp_v4_recent_q: '{"0":"lcd"}' });
+    assert.deepEqual(JSON.parse(vmIn(app, 'JSON.stringify(logs)')), []);
+    assert.deepEqual(JSON.parse(vmIn(app, 'JSON.stringify(recentQ)')), []);
+    vmIn(app, "recentQ=['lcd']; renderChips(); addLog('uji','EDIT')");
+    assert.equal(JSON.parse(vmIn(app, 'JSON.stringify(logs)')).length, 1);
+    assert.match(app.els.chipsRow.innerHTML, /lcd/);
+  });
+  await test('BUG-04: OCR tidak dapat berjalan bersamaan dengan pembacaan AI', async () => {
+    const app = buildApp(); let recognize = 0;
+    app.g.Capacitor = { isNativePlatform: () => true, Plugins: { MlOcr: { recognize: async () => { recognize++; return { lines: [{ text: 'LCD OPPO A15 1 100000', top: 0, bottom: 12, left: 0 }] }; } } } };
+    vmIn(app, "selectedReceiptFiles=[{name:'nota.jpg',size:2000,type:'image/jpeg'}];photoOcrTexts=[];prevItems=[]");
+    const calls = []; let release;
+    app.g.fetch = (url, init) => { const b = JSON.parse(init.body); calls.push(b); if (calls.length === 1) return new Promise(resolve => { release = resolve; }); return Promise.resolve(resp(verifyAnswer(b.units, u => ({ n: u.n, verdict: 'ok', fix: '' })))); };
+    const ai = app.els.runAiBtn.click();
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(calls.length, 1, 'AI sudah mengirim foto ke Worker dan menunggu jawaban');
+    assert.equal(vmIn(app, 'receiptJobBusy'), true, 'proses nota ditandai sedang berjalan');
+    const statusBefore = app.els.ocrStatus.textContent;
+    await app.els.runOcrBtn.click();
+    await new Promise(r => setTimeout(r, 5));
+    assert.equal(recognize, 0, 'OCR tidak boleh mulai saat AI masih bekerja');
+    assert.equal(app.els.runOcrBtn.disabled, false, 'klik yang ditolak tidak mengunci tombol OCR');
+    assert.equal(app.els.ocrStatus.textContent, statusBefore, 'status tidak ditimpa proses kedua');
+    release(resp(readOk([aiRow(NAME1, 1, 100000)])));
+    await ai;
+    assert.equal(vmIn(app, 'receiptJobBusy'), false, 'kunci dilepas setelah AI selesai');
+    assert.equal(app.els.runAiBtn.disabled, false);
+  });
+  await test('BUG-05: pesan 401 Worker menunjuk cara yang masih ada, bukan menu yang sudah dihapus', async () => {
+    const r = await post({ AI: {}, APP_TOKEN: 'rahasia' }, { imageData: [IMG] });
+    assert.equal(r.status, 401);
+    const j = await r.json();
+    assert.doesNotMatch(j.error, /Pengaturan AI/);
+    assert.match(j.error, /AI_APP_TOKEN/);
+    assert.match(j.error, /01-config\.js/);
+  });
+  await test('BUG-06: stok lama bertipe teks ("5") dihitung sebagai angka, bukan dirangkai', () => {
+    const seed = JSON.stringify([bugStock('a', { qty: '5' }), bugStock('b', { sku: 'SKU-002', name: 'LCD Oppo A16', qty: '3' })]);
+    const app = buildApp({ stok_hp_v4_items: seed });
+    assert.equal(app.els.kpiUnitsSub.textContent, '8 pcs total');
+    assert.deepEqual(JSON.parse(vmIn(app, 'JSON.stringify(items.map(it => typeof it.qty))')), ['number', 'number']);
+    app.listeners.storage.forEach(fn => fn({ key: 'stok_hp_v4_items', newValue: seed }));
+    assert.equal(app.els.kpiUnitsSub.textContent, '8 pcs total', 'data dari tab lain juga dinormalkan');
+  });
+  await test('BUG-07: pencarian menemukan merek part, bukan hanya merek HP', () => {
+    const app = buildApp({ stok_hp_v4_items: JSON.stringify([bugStock('a', { part_brand: 'Black Meetoo' }), bugStock('b', { sku: 'SKU-002', name: 'LCD Oppo A16', part_brand: 'ORI Super' })]) });
+    vmIn(app, "['qInput','fCat','fBrand','fStatus'].forEach(id => { $(id).value = id === 'qInput' ? '' : 'ALL'; })");
+    app.els.qInput.value = 'meetoo';
+    assert.deepEqual(JSON.parse(vmIn(app, 'JSON.stringify(getFiltered().map(it => it.id))')), ['a']);
+    app.els.qInput.value = 'ori super';
+    assert.deepEqual(JSON.parse(vmIn(app, 'JSON.stringify(getFiltered().map(it => it.id))')), ['b']);
+  });
+  await test('BUG-10: merek pada form barang dirapikan seperti nama, catatan, dan SKU', () => {
+    const app = buildApp();
+    vmIn(app, "['cId','cSku','cName','cCat','cPhoneBrand','cBrand','cQty','cMinQty','cSafeQty','cBuy','cSell','cNotes'].forEach(id => $(id))");
+    app.els.cName.value = ' LCD Oppo A57 '; app.els.cCat.value = 'LCD'; app.els.cPhoneBrand.value = ' Oppo '; app.els.cBrand.value = ' Black Meetoo ';
+    app.els.cQty.value = '2'; app.els.cMinQty.value = '2'; app.els.cSafeQty.value = '6'; app.els.cBuy.value = '10000'; app.els.cSell.value = '20000'; app.els.cNotes.value = ' catatan ';
+    app.els.crudForm.onsubmit({ preventDefault() {} });
+    const rec = JSON.parse(vmIn(app, 'JSON.stringify(items[0])'));
+    assert.equal(rec.name, 'LCD Oppo A57'); assert.equal(rec.notes, 'catatan');
+    assert.equal(rec.phone_brand, 'Oppo'); assert.equal(rec.brand, 'Oppo'); assert.equal(rec.part_brand, 'Black Meetoo');
+  });
+  await test('BUG-11: pilihan pemisah kolom punya efek yang terlihat pada keterangan berkas', () => {
+    const app = buildApp();
+    app.els.expDelim.value = ';'; app.els.expDelim.onchange();
+    assert.match(app.els.expFilenameHint.textContent, /Pemisah kolom: titik koma \(;\)/);
+    app.els.expDelim.value = ','; app.els.expDelim.onchange();
+    assert.match(app.els.expFilenameHint.textContent, /Pemisah kolom: koma \(,\)/);
+  });
+  await test('BUG-12: field berkutip yang diawali spasi tetap dibaca sebagai satu kolom', () => {
+    const rows = JSON.parse(JSON.stringify(CSV.parseCsvRows('SKU;Nama;Kategori\r\nA1; "LCD, Oppo A57";LCD', ';')));
+    assert.deepEqual(rows[1], ['A1', 'LCD, Oppo A57', 'LCD']);
+    assert.equal(CSV.detectCsvDelimiter('SKU;Nama\r\nA1; "LCD, Oppo A57"'), ';');
+  });
+  await test('kebersihan repo: worker.js akar dan www/worker/worker.js tidak boleh berbeda isi', () => {
+    assert.equal(fs.readFileSync(path.join(root, 'worker.js'), 'utf8'), fs.readFileSync(path.join(root, 'www/worker/worker.js'), 'utf8'));
+  });
+
+  // ---------- 10. pengoptimalan: cache render & hemat penulisan localStorage ----------
+  console.log('Pengoptimalan render');
+  const countWrites = (app) => {
+    const counts = {};
+    const original = app.g.localStorage.setItem;
+    app.g.localStorage.setItem = (k, v) => { counts[k] = (counts[k] || 0) + 1; return original(k, v); };
+    return counts;
+  };
+  await test('OPT-01: render berulang tanpa perubahan data tidak menulis ulang penyimpanan', () => {
+    const app = buildApp({ stok_hp_v4_items: JSON.stringify([bugStock('a'), bugStock('b', { sku: 'SKU-002' })]) });
+    vmIn(app, 'renderAll()');
+    const counts = countWrites(app);
+    vmIn(app, 'for (let i = 0; i < 20; i++) renderAll()');
+    assert.equal(counts.stok_hp_v4_items || 0, 0, 'items tidak ditulis ulang saat tidak berubah');
+    assert.equal(counts.stok_hp_v4_store || 0, 0, 'nama toko tidak ditulis ulang saat tidak berubah');
+  });
+  await test('OPT-01: perubahan data nyata tetap tersimpan, dan penyimpanan yang dibersihkan ditulis ulang', () => {
+    const app = buildApp({ stok_hp_v4_items: JSON.stringify([bugStock('a')]) });
+    vmIn(app, 'renderAll()');
+    const counts = countWrites(app);
+    vmIn(app, 'items.push({ id: "b", sku: "SKU-002", name: "LCD Vivo Y35", category: "LCD", qty: 2, buy_price: 1000, sell_price: 2000 }); renderAll()');
+    assert.ok((counts.stok_hp_v4_items || 0) >= 1, 'perubahan data ditulis ke penyimpanan');
+    assert.ok(JSON.parse(app.store.stok_hp_v4_items).some(it => it.id === 'b'), 'barang baru benar-benar tersimpan');
+    // Data dihapus dari luar (tab lain): cache wajib dianggap basi supaya penulisan berikutnya nyata.
+    const after = countWrites(app);
+    app.listeners.storage.forEach(fn => fn({ key: 'stok_hp_v4_items', newValue: null }));
+    vmIn(app, 'renderAll()');
+    assert.ok((after.stok_hp_v4_items || 0) >= 1, 'penyimpanan ditulis ulang setelah data luar terhapus');
+    assert.ok(JSON.parse(app.store.stok_hp_v4_items).length > 0, 'penyimpanan tidak dibiarkan kosong');
+  });
+  await test('OPT-02: cache merek mengikuti nama/catatan barang dan tidak menambah kolom ke data', () => {
+    const app = buildApp({ stok_hp_v4_items: JSON.stringify([bugStock('a', { name: 'LCD Oppo A15 BLACK MEETOO', part_brand: '' })]) });
+    const brands = () => JSON.parse(vmIn(app, 'JSON.stringify([getItemBrands(items[0]), getPartBrands(items[0])])'));
+    assert.deepEqual(brands(), [['Oppo'], ['Black Meetoo']]);
+    assert.deepEqual(brands(), [['Oppo'], ['Black Meetoo']], 'panggilan kedua memakai hasil yang sama');
+    vmIn(app, "items[0].name = 'LCD Vivo Y35 ORI SUPER'");
+    assert.deepEqual(brands(), [['Oppo', 'Vivo'], ['ORI Super']], 'cache ikut berubah setelah nama barang diubah');
+    vmIn(app, "items[0].part_brand = 'Black Meetoo'");
+    assert.deepEqual(brands(), [['Oppo', 'Vivo'], ['Black Meetoo', 'ORI Super']], 'merek manual digabung tanpa duplikat');
+    assert.deepEqual(Object.keys(JSON.parse(app.store.stok_hp_v4_items)[0]).sort(), Object.keys(bugStock('a')).sort(), 'tidak ada kolom tambahan di data barang');
+  });
+  await test('OPT-03: sorotan pencarian tetap aman untuk kata kunci berkarakter khusus', () => {
+    const app = buildApp();
+    const mark = (text, q) => vmIn(app, `hl(${JSON.stringify(text)}, ${JSON.stringify(q)})`);
+    assert.equal(mark('LCD Oppo A57', 'oppo'), 'LCD <mark class="hl">Oppo</mark> A57');
+    assert.equal(mark('Harga (ori) 120%', '(ori)'), 'Harga <mark class="hl">(ori)</mark> 120%');
+    assert.equal(mark('LCD+TS 5G', 'lcd+ts'), '<mark class="hl">LCD+TS</mark> 5G');
+    assert.equal(mark('LCD <b>Oppo</b>', 'oppo'), 'LCD &lt;b&gt;<mark class="hl">Oppo</mark>&lt;/b&gt;');
+    assert.equal(mark('LCD Oppo', '   '), 'LCD Oppo');
+  });
+
   console.log(`\n${pass} lulus, ${fail} gagal`); process.exit(fail ? 1 : 0);
 })();

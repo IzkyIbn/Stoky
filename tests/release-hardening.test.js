@@ -146,24 +146,33 @@ try {
   assert.equal(fs.existsSync(path.join(missingTmp, 'github-env')), false);
 } finally { fs.rmSync(missingTmp, { recursive: true, force: true }); }
 
-// Validate keystore decoding using a throwaway test key; this key is never built/published.
+// Keystore decoding still uses a throwaway test key; this key is never built or published.
+// keytool needs a JDK (provided by actions/setup-java in CI), so the check is skipped with a clear
+// message on machines without one instead of failing the whole suite. In CI it stays mandatory.
+const hasKeytool = spawnSync('keytool', ['-help'], { stdio: 'ignore' }).error === undefined;
+if (!hasKeytool) {
+  console.log('Uji signing keystore dilewati: keytool/JDK tidak tersedia di mesin ini (validasi tetap dijalankan di CI).');
+  if (process.env.GITHUB_ACTIONS === 'true') throw new Error('keytool wajib tersedia di runner GitHub Actions: periksa langkah actions/setup-java.');
+}
 const validTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stoky-signing-valid-'));
 try {
-  const sourceKey = path.join(validTmp, 'test-only.jks');
-  execFileSync('keytool', ['-genkeypair', '-noprompt', '-keystore', sourceKey, '-storepass', 'TempTestPass123', '-keypass', 'TempTestPass123', '-alias', 'test-only', '-dname', 'CN=Stoky Test Only', '-keyalg', 'RSA', '-validity', '1'], { stdio: 'ignore' });
-  const encoded = execFileSync('base64', ['-w0', sourceKey], { encoding: 'utf8' });
-  const envFile = path.join(validTmp, 'github-env');
-  const prepared = spawnSync('bash', [signingScript], { encoding: 'utf8', env: {
-    ...process.env, RUNNER_TEMP: validTmp, GITHUB_ENV: envFile,
-    STOKY_KEYSTORE_BASE64: encoded, STOKY_KEYSTORE_PASSWORD: 'TempTestPass123',
-    STOKY_KEY_ALIAS: 'test-only', STOKY_KEY_PASSWORD: 'TempTestPass123'
-  }});
-  assert.equal(prepared.status, 0, prepared.stderr);
-  assert.doesNotMatch(prepared.stdout + prepared.stderr, /TempTestPass123|test-only\.jks/);
-  const created = fs.readFileSync(envFile, 'utf8').match(/^STOKY_KEYSTORE_FILE=(.+)$/m);
-  assert.ok(created);
-  assert.ok(fs.statSync(created[1]).size > 0);
-  assert.equal(fs.statSync(created[1]).mode & 0o777, 0o600);
+  if (hasKeytool) {
+    const sourceKey = path.join(validTmp, 'test-only.jks');
+    execFileSync('keytool', ['-genkeypair', '-noprompt', '-keystore', sourceKey, '-storepass', 'TempTestPass123', '-keypass', 'TempTestPass123', '-alias', 'test-only', '-dname', 'CN=Stoky Test Only', '-keyalg', 'RSA', '-validity', '1'], { stdio: 'ignore' });
+    const encoded = execFileSync('base64', ['-w0', sourceKey], { encoding: 'utf8' });
+    const envFile = path.join(validTmp, 'github-env');
+    const prepared = spawnSync('bash', [signingScript], { encoding: 'utf8', env: {
+      ...process.env, RUNNER_TEMP: validTmp, GITHUB_ENV: envFile,
+      STOKY_KEYSTORE_BASE64: encoded, STOKY_KEYSTORE_PASSWORD: 'TempTestPass123',
+      STOKY_KEY_ALIAS: 'test-only', STOKY_KEY_PASSWORD: 'TempTestPass123'
+    }});
+    assert.equal(prepared.status, 0, prepared.stderr);
+    assert.doesNotMatch(prepared.stdout + prepared.stderr, /TempTestPass123|test-only\.jks/);
+    const created = fs.readFileSync(envFile, 'utf8').match(/^STOKY_KEYSTORE_FILE=(.+)$/m);
+    assert.ok(created);
+    assert.ok(fs.statSync(created[1]).size > 0);
+    assert.equal(fs.statSync(created[1]).mode & 0o777, 0o600);
+  }
 } finally { fs.rmSync(validTmp, { recursive: true, force: true }); }
 
 console.log('Uji Release lulus: signing release wajib, APK non-debug tervalidasi, body catatan Indonesia langsung, fallback aman, dan secret tidak ditampilkan.');

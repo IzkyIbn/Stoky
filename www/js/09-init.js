@@ -15,8 +15,12 @@
             if (detected !== 'Lainnya') { it.category = detected; migratedCategory = true; }
           }
         });
-        if (migratedCategory || migratedThresholds) save();
+        const migratedNumbers = normalizeStockNumbers(items);
+        if (migratedCategory || migratedThresholds || migratedNumbers) save();
       } catch (_) { items = SEED.map(x => ({ ...x })); }
+      // Riwayat bisa rusak (bukan larik) karena versi lama atau sunting manual: paksa jadi larik agar aplikasi tetap terbuka.
       try { logs = JSON.parse(localStorage.getItem(K_LOGS) || '[]'); } catch (_) { logs = []; }
+      if (!Array.isArray(logs)) logs = [];
       try { recentQ = JSON.parse(localStorage.getItem(K_RECENT) || '[]'); } catch (_) { recentQ = []; }
+      if (!Array.isArray(recentQ)) recentQ = [];
       renderAll();
