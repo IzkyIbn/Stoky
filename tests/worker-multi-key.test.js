@@ -70,7 +70,7 @@ const noSecret = text => !/AIzaSy/.test(text) && !text.includes(FILL);
     const env = envKeys(4, 1); env.GEMINI_API_KEY5 = ''; env.GEMINI_MODEL = '';
     await withGoogle({}, async () => {
       const r = await GET(env), j = await r.json(), text = JSON.stringify(j);
-      assert.equal(r.status, 200); assert.equal(j.version, '9'); assert.equal(j.gemini.configured, true); assert.equal(j.ready, true);
+      assert.equal(r.status, 200); assert.equal(j.version, '10'); assert.equal(j.gemini.configured, true); assert.equal(j.ready, true);
       assert.equal(j.gemini.keys.total, 4); assert.equal(j.gemini.keys.ready, 4); assert.deepEqual(j.gemini.keys.cooling, []);
       assert.deepEqual(j.gemini.models, ['gemini-3.8-flash', 'gemini-3.9-flash-preview', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']);
       assert.ok(noSecret(text), 'balasan GET tidak boleh memuat nilai kunci: ' + text);
@@ -249,7 +249,7 @@ const noSecret = text => !/AIzaSy/.test(text) && !text.includes(FILL);
     await withGoogle({ text: '1|RAGU', answer: (key, model, body, state) => key === state.firstKey ? quota() : undefined }, async state => {
       const r = await POST(env, { action: 'verify', units: [{ n: 1, brands: 'OPPO', text: 'A15' }] }); const j = await r.json();
       const calls = genCalls(state);
-      assert.equal(r.status, 200); assert.equal(j.ok, true); assert.equal(j.version, '9'); assert.equal(j.grounded, false);
+      assert.equal(r.status, 200); assert.equal(j.ok, true); assert.equal(j.version, '10'); assert.equal(j.grounded, false);
       assert.deepEqual(j.results, [{ n: 1, verdict: 'unsure', fix: '' }]);
       assert.equal(j.keys.total, 3);
       assert.equal(calls[0].key, state.firstKey);
@@ -380,6 +380,67 @@ const noSecret = text => !/AIzaSy/.test(text) && !text.includes(FILL);
         assert.ok(noSecret(text), `HTTP ${status}: balasan tidak boleh memuat nilai kunci`);
       });
     }
+  });
+
+  console.log('Cadangan Workers AI: harga satuan, harga kosong, dan baris kembar');
+
+  await test('cadangan Llama: angka yang sama dengan jumlah baris dibagi qty (nota "2 x 12.000" -> 6.000/unit, bukan 12.000)', async () => {
+    const cands = [
+      { name: 'LCD+TS OPPO A15 BLACK MEETOO', qty: 1, buy_price: 108000, line_total: 108000, verified: true },
+      { name: 'FLEX VIVO Y91 BLACK MEETOO', qty: 2, buy_price: 12000, line_total: 12000, verified: false }
+    ];
+    const AI = { run: async () => ({ response: '1|1|108000\n2|2|12000' }) };
+    const j = await (await POST({ AI }, { imageData: [IMG], imageCandidates: [cands] })).json();
+    assert.equal(j.ok, true);
+    assert.equal(j.items[1].buy_price, 6000, 'harga baris 12.000 dengan qty 2 harus jadi 6.000/unit');
+    assert.equal(j.items[1].line_total, 12000);
+    assert.match(j.warnings.join(' '), /dipakai harga satuan 6000/);
+  });
+
+  await test('cadangan Llama: harga yang tidak terbaca dibiarkan 0 dan ditandai perlu dicek, bukan dikarang', async () => {
+    const cands = [{ name: 'LCD+TS OPPO A15 BLACK MEETOO', qty: 1, buy_price: 0, line_total: 0, verified: false }];
+    const AI = { run: async () => ({ response: '1|1|0' }) };
+    const j = await (await POST({ AI }, { imageData: [IMG], imageCandidates: [cands] })).json();
+    assert.equal(j.ok, true);
+    assert.equal(j.items[0].buy_price, 0, 'harga tidak boleh dikarang');
+    assert.equal(j.items[0].price_unsure, true);
+    assert.match(j.warnings.join(' '), /harganya belum terbaca/);
+  });
+
+  await test('cadangan Llama: harga AI yang jauh dari hasil OCR tidak menimpa harga yang sudah lolos cek hitung', async () => {
+    const cands = [{ name: 'LCD+TS OPPO A15 BLACK MEETOO', qty: 1, buy_price: 108000, line_total: 108000, verified: true }];
+    const AI = { run: async () => ({ response: '1|1|999999' }) };
+    const j = await (await POST({ AI }, { imageData: [IMG], imageCandidates: [cands] })).json();
+    assert.equal(j.items[0].buy_price, 108000);
+    assert.match(j.warnings.join(' '), /berbeda antara OCR dan AI/);
+  });
+
+  await test('cadangan Llama: dua foto bertumpuk -> baris yang sama dibuang sehingga total tidak dobel', async () => {
+    const c1 = [
+      { name: 'LCD+TS OPPO A15 BLACK MEETOO', qty: 1, buy_price: 1000000, line_total: 1000000, verified: true },
+      { name: 'BATERAI BN59 REDMI NOTE 10 ORI', qty: 1, buy_price: 943000, line_total: 943000, verified: true },
+      { name: 'LCD+TS REDMI 10 BLUE MEETOO', qty: 1, buy_price: 10000, line_total: 10000, verified: true }
+    ];
+    const c2 = [{ name: 'LCD+TS REDMI 10 BLUE MEETOO', qty: 1, buy_price: 10000, line_total: 10000, verified: true }];
+    let call = 0;
+    const AI = { run: async () => ({ response: ++call === 1 ? '1|1|1000000\n2|1|943000\n3|1|10000' : '1|1|10000' }) };
+    const j = await (await POST({ AI }, { imageData: [IMG, IMG_B], imageCandidates: [c1, c2] })).json();
+    assert.equal(j.ok, true); assert.equal(j.totalImages, 2);
+    assert.equal(j.totalItems, 3, 'baris kembar antar foto dibuang');
+    assert.match(j.warnings.join(' '), /1 baris dobel dari foto yang bertumpuk dibuang otomatis/);
+  });
+
+  await test('failover tetap jalan bersama pembuangan baris kembar (foto 1 kena limit di kunci pertama)', async () => {
+    const env = envKeys(2, 91); env.RETRY_DELAY_MS = 0;   // nomor seed jauh dari uji lain: cooldown disimpan per kunci, jadi nilai kunci tidak boleh terulang
+    const t = 'ROW|1|1|100000|100000|LCD+TS OPPO A15 BLACK MEETOO\nROW|2|1|943000|943000|BATERAI BN59 REDMI NOTE 10 ORI';
+    await withGoogle({ text: t, answer: (key, model, body, state) => key === state.firstKey ? quota() : undefined }, async state => {
+      const r = await POST(env, { imageData: [IMG, IMG_B] }); const j = await r.json();
+      assert.equal(r.status, 200); assert.equal(j.totalImages, 2);
+      assert.equal(j.totalItems, 2, 'dua foto dengan isi sama -> baris dobel dibuang');
+      assert.match(j.warnings.join(' '), /2 baris dobel dari foto yang bertumpuk dibuang otomatis/);
+      assert.ok(genCalls(state).some(c => c.key !== state.firstKey), 'kunci berikutnya tetap dipakai setelah kunci pertama kena limit');
+      assert.ok(j.keys.ready >= 1, 'ringkasan kunci tetap dilaporkan');
+    });
   });
 
   await test('kontrak sumber: bidang error dideklarasikan (pemeriksa tipe editor Worker bersih) & dua salinan worker identik', async () => {

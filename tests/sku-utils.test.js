@@ -367,5 +367,69 @@ test('BUG-08: konfirmasi "Ekspor CSV Bersih" menghitung baris hasil gabung denga
   assert.match(app.els.cfMsg.textContent, /File CSV akan berisi 1 baris/);
 });
 
+console.log('Bug lapangan: SKU kembar pada form barang (BG-01/BG-02) & saran nomor bebas (BG-04)');
+const dupRows = () => ([
+  { id: 'd1', sku: 'SKU-001', name: 'LCD Oppo A57', category: 'LCD', phone_brand: 'Oppo', brand: 'Oppo', part_brand: '', qty: 5, min_qty: 2, safe_qty: 6, buy_price: 1000, sell_price: 2000, notes: '' },
+  { id: 'd2', sku: 'SKU-001', name: 'LCD Oppo A74', category: 'LCD', phone_brand: 'Oppo', brand: 'Oppo', part_brand: '', qty: 2, min_qty: 2, safe_qty: 6, buy_price: 1000, sell_price: 2000, notes: '' }
+]);
+// Isi form barang seperti kasir mengisinya: nilai tiap kotak ditulis lewat elemen yang sama dipakai aplikasi.
+const fillCrud = (app, values) => app.run(Object.entries(values).map(([id, v]) => `$('${id}').value=${JSON.stringify(String(v))}`).join(';') + ';');
+const submitCrud = (app) => app.els.crudForm.onsubmit({ preventDefault() {} });
+
+test('BG-01: nomor lanjutan mengambil nomor bebas setelah nomor terakhir yang terpakai (tidak pernah mengulang SKU-001)', () => {
+  assert.equal(S.nextSkuFrom(dupRows()), 'SKU-002', 'dua SKU-001 -> nomor bebas berikutnya adalah SKU-002');
+  assert.equal(S.nextSkuFrom([{ sku: 'SKU-001' }, { sku: 'SKU-003' }, { sku: 'SKU-004' }]), 'SKU-005');
+  assert.equal(S.nextSkuFrom([{ sku: 'SKU-005' }, { sku: 'SKU-006' }, { sku: 'SKU-007' }]), 'SKU-008');
+  const list = dupRows().concat([{ sku: 'SKU-002' }]);
+  assert.equal(S.skuTaken(list, S.nextSkuFrom(list)), false, 'nomor yang disarankan tidak boleh sudah terpakai');
+});
+
+test('BG-02: menambah barang baru saat sudah ada dua SKU-001 menghasilkan nomor unik, bukan kembar lagi', () => {
+  const app = buildApp({ stok_hp_v4_items: JSON.stringify(dupRows()) });
+  fillCrud(app, { cId: '', cSku: '', cName: 'Baterai BN59 Redmi Note 10', cCat: 'Baterai', cPhoneBrand: 'Xiaomi', cBrand: '', cQty: '3', cMinQty: '2', cSafeQty: '6', cBuy: '5000', cSell: '12000', cNotes: '' });
+  submitCrud(app);
+  const rows = app.read('items');
+  const added = rows.find(x => x.name === 'Baterai BN59 Redmi Note 10');
+  assert.ok(added, 'barang baru tersimpan');
+  assert.notEqual(S.skuKey(added.sku), 'SKU-001', 'nomor barang baru tidak boleh mengulang SKU-001');
+  assert.equal(rows.filter(x => S.skuKey(x.sku) === S.skuKey(added.sku)).length, 1, 'nomor baru hanya dipakai satu barang');
+  assert.equal(app.els.crudModal.classList.contains('open'), false, 'dialog ditutup setelah tersimpan');
+});
+
+test('BG-02: barang lama berkode kembar tetap bisa diedit walau kodenya sendiri tidak diubah', () => {
+  const app = buildApp({ stok_hp_v4_items: JSON.stringify(dupRows()) });
+  app.run("$('crudModal').classList.add('open');");
+  fillCrud(app, { cId: 'd2', cSku: 'SKU-001', cName: 'LCD Oppo A74 (harga baru)', cCat: 'LCD', cPhoneBrand: 'Oppo', cBrand: '', cQty: '2', cMinQty: '2', cSafeQty: '6', cBuy: '1500', cSell: '2200', cNotes: 'cek' });
+  submitCrud(app);
+  const rows = app.read('items');
+  assert.equal(rows.length, 2, 'mengedit tidak menambah barang');
+  const edited = rows.find(x => x.id === 'd2');
+  assert.equal(edited.name, 'LCD Oppo A74 (harga baru)');
+  assert.equal(edited.buy_price, 1500);
+  assert.equal(edited.sku, 'SKU-001', 'kode sendiri yang sudah dipakai ganda tidak diubah saat mengedit');
+  assert.equal(app.els.crudModal.classList.contains('open'), false, 'dialog ditutup: pengeditan tidak lagi ditolak');
+});
+
+test('BG-04: mengisi SKU milik barang lain ditolak, dan nomor penggantinya benar-benar bebas (bukan nomor terpakai)', () => {
+  const app = buildApp({ stok_hp_v4_items: JSON.stringify(dupRows()) });
+  fillCrud(app, { cId: '', cSku: 'SKU-001', cName: 'Fleksibel Vivo Y91', cCat: 'Fleksibel', cPhoneBrand: 'Vivo', cBrand: '', cQty: '4', cMinQty: '2', cSafeQty: '6', cBuy: '3000', cSell: '9000', cNotes: '' });
+  submitCrud(app);
+  const suggested = String(app.els.cSku.value);
+  assert.notEqual(S.skuKey(suggested), 'SKU-001', 'saran tidak boleh nomor yang sudah terpakai');
+  assert.match(suggested, /^SKU-\d+$/, 'saran tetap berbentuk nomor SKU');
+  assert.equal(S.skuTaken(dupRows(), suggested), false, 'nomor yang disarankan bebas');
+  assert.equal(app.read('items').length, 2, 'barang tidak tersimpan selagi SKU bentrok');
+  assert.match(app.els.toast.textContent, /sudah dipakai barang lain/);
+});
+
+test('BG-04: "Rapikan SKU" menawarkan nomor bebas, bukan nomor yang sudah terpakai', () => {
+  const rows = dupRows().map((r, i) => ({ ...r, id: 'x' + i }));
+  const fixed = S.repairDuplicateSkus(rows);
+  assert.equal(fixed.items.length, rows.length);
+  assert.equal(new Set(fixed.items.map(it => S.skuKey(it.sku))).size, rows.length, 'semua nomor jadi unik');
+  assert.equal(fixed.items.filter(it => S.skuKey(it.sku) === 'SKU-001').length, 1, 'hanya satu yang menyimpan SKU-001');
+  assert.equal(S.detectDuplicateSkus(fixed.items).length, 0);
+});
+
 console.log(`\n${pass} lulus, ${fail} gagal`);
 process.exit(fail ? 1 : 0);

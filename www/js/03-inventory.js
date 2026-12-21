@@ -41,7 +41,7 @@
       const getFiltered = () => {
         const q = $('qInput').value.trim().toLowerCase(), cat = $('fCat').value, br = $('fBrand').value, st = $('fStatus').value;
         return items.filter(it => (cat === 'ALL' || it.category === cat) && (br === 'ALL' || getItemBrands(it).includes(br)) && (st === 'ALL' || (st === 'CRITICAL' ? statusOf(it) !== 'OK' : statusOf(it) === st)) &&
-          (!q || it.name.toLowerCase().includes(q) || (it.sku || '').toLowerCase().includes(q) || (it.brand || '').toLowerCase().includes(q) || (it.part_brand || '').toLowerCase().includes(q) || (it.notes || '').toLowerCase().includes(q) || getPartBrands(it).some(b => b.toLowerCase().includes(q))));
+          (!q || it.name.toLowerCase().includes(q) || (it.sku || '').toLowerCase().includes(q) || (it.brand || '').toLowerCase().includes(q) || (it.part_brand || '').toLowerCase().includes(q) || (it.notes || '').toLowerCase().includes(q) || getItemBrands(it).some(b => b.toLowerCase().includes(q)) || getPartBrands(it).some(b => b.toLowerCase().includes(q))));
       };
 
       const saveRecent = () => {

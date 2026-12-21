@@ -50,8 +50,12 @@
       };
 
       const scanCart = () => {
-        const v = $('scanInput').value.trim().toLowerCase(); if (!v) return;
-        const f = items.find(x => (x.sku || '').toLowerCase() === v || x.name.toLowerCase().includes(v));
+        const typed = $('scanInput').value.trim(), v = typed.toLowerCase(); if (!v) return;
+        // Kode kembar tidak boleh ditebak: salah pilih berarti salah jual dan stok terpotong di barang yang salah.
+        // Bila ada lebih dari satu barang dengan kode yang sama, barang tidak ditambahkan dan kasir diminta memilih.
+        const exact = items.filter(x => skuKey(x.sku) === skuKey(typed));
+        if (exact.length > 1) { renderPopover('cartPopover', typed, -1, 'CART'); toast(`${exact.length} barang memakai kode ${typed}. Pilih barang yang benar dulu di daftar.`); return; }
+        const f = exact[0] || items.find(x => x.name.toLowerCase().includes(v));
         if (!f) return toast('Tidak ditemukan');
         addToCart(f.id); pushRecent(f.name); $('scanInput').value = ''; $('scanClearBtn').classList.add('hidden'); closePopovers();
       };
