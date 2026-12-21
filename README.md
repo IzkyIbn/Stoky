@@ -26,6 +26,7 @@ Stoky menggantikan buku catatan stok dan kalkulator manual: satu aplikasi untuk 
 - 🏷️ **Label & barcode** — cetak label harga atau SKU untuk rak toko.
 - 💾 **Backup & restore JSON** — pindah atau ganti HP tanpa kehilangan data.
 - 🌗 **Tema terang/gelap otomatis** — responsif untuk HP, tablet, dan desktop.
+- ↔️ **Geser antar tab (swipe)** — pindah tab dengan menggeser jari, tetikus, atau trackpad dua jari, dengan animasi halus.
 
 ## 🔗 Tautan
 

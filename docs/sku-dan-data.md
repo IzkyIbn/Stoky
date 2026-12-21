@@ -29,6 +29,17 @@ Panel pratinjau impor nota/CSV menampilkan blok **Penomoran SKU** sebelum tombol
 - SKU kembar di dalam berkas impor (hanya baris pertama yang dipertahankan),
 - SKU yang bentrok dengan stok yang sudah ada (nomor akan digeser otomatis).
 
+### 1a. Nomor pada dialog Tambah/Edit Barang
+
+Dialog Tambah Barang dan Edit memakai `nextSkuFrom(others)` di `www/js/sku-utils.js`: nomor yang disarankan adalah
+**nomor bebas berikutnya** di luar daftar `others` (nomor tertinggi + 1, atau celah bebas bila ada nomor kosong).
+Sebelumnya perhitungan ini terkena `formatSku()` dobel sehingga selalu menghasilkan `SKU-001` dan melahirkan kode
+kembar baru. Karena generator kini sadar daftar nomor yang sudah terpakai:
+
+- barang baru tidak lagi mendapat nomor yang sudah dipakai,
+- barang lama yang sudah kembar tetap **bisa dibuka dan diedit** (dialog memakai nomor bebas, bukan menolak),
+- saran pada `Rapikan SKU` juga memakai nomor bebas, jadi tidak menawarkan nomor yang masih terpakai.
+
 ## 3. Deteksi masalah di Dashboard
 
 Panel **Kesehatan Data** (`#smartStockHealth`) menampilkan:
