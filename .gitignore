@@ -1,0 +1,5 @@
+# Dibuat ulang oleh `npx cap sync android` dari www/ (jangan di-commit, supaya tidak basi/ganda)
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+node_modules/
