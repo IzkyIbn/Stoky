@@ -9,7 +9,7 @@ const root = path.join(__dirname, '..');
 const workflow = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
 const gradle = fs.readFileSync(path.join(root, 'android/app/build.gradle'), 'utf8');
 const rules = fs.readFileSync(path.join(root, 'android/app/proguard-rules.pro'), 'utf8');
-const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+const panduan = fs.readFileSync(path.join(root, 'docs/panduan-teknis.md'), 'utf8');
 const notesScript = path.join(root, 'scripts/generate-release-notes.sh');
 const signingScript = path.join(root, 'scripts/prepare-release-signing.sh');
 const iconVerifyScript = path.join(root, 'scripts/verify-apk-icon-resources.sh');
@@ -78,12 +78,12 @@ const releasePosition = workflow.indexOf('name: Buat GitHub Release resmi dan la
 assert.ok(verifyPosition >= 0 && verifyPosition < uploadPosition, 'artifact must be uploaded only after full APK verification');
 assert.ok(verifyPosition < releasePosition, 'GitHub Release must be created only after full APK verification');
 
-assert.match(readme, /APK \\?\*\*release bertanda tangan release/);
-assert.match(readme, /Settings → Secrets and variables → Actions/);
-assert.match(readme, /bukan hanya tautan Full Changelog/);
-assert.match(readme, /uninstall menghapus seluruh data lokal/);
-assert.match(readme, /tidak ada fallback debug/);
-assert.match(readme, /HTML\/JavaScript di dalam WebView tidak diobfuscate oleh R8/);
+assert.match(panduan, /APK \\?\*\*release bertanda tangan release/);
+assert.match(panduan, /Settings → Secrets and variables → Actions/);
+assert.match(panduan, /bukan hanya tautan Full Changelog/);
+assert.match(panduan, /uninstall menghapus seluruh data lokal/);
+assert.match(panduan, /tidak ada fallback debug/);
+assert.match(panduan, /HTML\/JavaScript di dalam WebView tidak diobfuscate oleh R8/);
 
 // Exercise the notes generator against a real temporary git history.
 function git(cwd, ...args) { return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim(); }
