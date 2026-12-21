@@ -381,7 +381,7 @@ const gemmsg = e => e instanceof GeminiError
 
 async function handle(request, env) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-  if (env.APP_TOKEN && request.headers.get("X-App-Token") !== env.APP_TOKEN) return reply({ ok: false, error: "Token akses Worker salah atau belum diisi. Isi di aplikasi: Pengaturan AI." }, 401);
+  if (env.APP_TOKEN && request.headers.get("X-App-Token") !== env.APP_TOKEN) return reply({ ok: false, error: "Token akses Worker salah atau belum diisi. Samakan nilai APP_TOKEN di Worker dengan AI_APP_TOKEN di www/js/01-config.js, lalu bangun ulang APK." }, 401);
   if (request.method === "GET") {
     const out = { ok: true, worker: "StokHP", version: VERSION, aiBinding: !!env.AI, model: env.AI_MODEL || DEFAULT_LLAMA, features: ["read", "verify"], gemini: { configured: !!env.GEMINI_API_KEY } };
     if (env.GEMINI_API_KEY) {

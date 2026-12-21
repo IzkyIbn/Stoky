@@ -38,14 +38,14 @@
           if (!stockById && sameNames.length > 1) { skipped++; return; }
           if (ex) {
             if (mode === 'SKIP') { skipped++; return; }
-            if (mode === 'OVERWRITE') { ex.category = p.category; ex.brand = p.brand; ex.qty = Number(p.qty) || 0; ex.min_qty = Number(p.min_qty ?? stockSettings.low); ex.safe_qty = Math.max(ex.min_qty + 1, Number(p.safe_qty ?? stockSettings.safe)); ex.buy_price = Number(p.buy_price) || 0; ex.sell_price = Number(p.sell_price) || 0; }
-            else { ex.qty += Number(p.qty) || 0; if (p.buy_price) ex.buy_price = p.buy_price; if (p.sell_price) ex.sell_price = p.sell_price; }
+            if (mode === 'OVERWRITE') { ex.category = p.category; ex.brand = p.brand; ex.qty = Math.max(0, Number(p.qty) || 0); ex.min_qty = Number(p.min_qty ?? stockSettings.low); ex.safe_qty = Math.max(ex.min_qty + 1, Number(p.safe_qty ?? stockSettings.safe)); ex.buy_price = Math.max(0, Number(p.buy_price) || 0); ex.sell_price = Math.max(0, Number(p.sell_price) || 0); }
+            else { ex.qty = Math.max(0, Number(ex.qty) || 0) + Math.max(0, Number(p.qty) || 0); if (p.buy_price) ex.buy_price = Math.max(0, Number(p.buy_price) || 0); if (p.sell_price) ex.sell_price = Math.max(0, Number(p.sell_price) || 0); }
             merged++;
           } else {
             const providedSku = String(p.sku ?? '').trim();
             const sku = resolveImportedSku(providedSku, skuAllocator);
             if (skuKey(sku) !== skuKey(providedSku)) renumbered += 1;
-            items.unshift({ id: String(Date.now() + idx), sku, name: p.name, category: CATS.includes(p.category) ? p.category : 'Lainnya', min_qty: Math.max(0, Number(p.min_qty ?? stockSettings.low) || 0), safe_qty: Math.max(Math.max(0, Number(p.min_qty ?? stockSettings.low) || 0) + 1, Number(p.safe_qty ?? stockSettings.safe) || 0), brand: p.phone_brand || p.brand || '', phone_brand: p.phone_brand || p.brand || '', part_brand: p.part_brand || '', qty: Number(p.qty) || 0, buy_price: Number(p.buy_price) || 0, sell_price: Number(p.sell_price) || 0, notes: 'Impor' });
+            items.unshift({ id: String(Date.now() + idx), sku, name: p.name, category: CATS.includes(p.category) ? p.category : 'Lainnya', min_qty: Math.max(0, Number(p.min_qty ?? stockSettings.low) || 0), safe_qty: Math.max(Math.max(0, Number(p.min_qty ?? stockSettings.low) || 0) + 1, Number(p.safe_qty ?? stockSettings.safe) || 0), brand: p.phone_brand || p.brand || '', phone_brand: p.phone_brand || p.brand || '', part_brand: p.part_brand || '', qty: Math.max(0, Number(p.qty) || 0), buy_price: Math.max(0, Number(p.buy_price) || 0), sell_price: Math.max(0, Number(p.sell_price) || 0), notes: 'Impor' });
             added++;
           }
         });
@@ -123,7 +123,8 @@
       $('runOcrBtn').onclick=async()=>{
         const files=selectedReceiptFiles;
         if(!files.length) return toast('Pilih foto nota terlebih dahulu');
-        const btn=$('runOcrBtn'); btn.disabled=true; btn.textContent='Membaca foto…';
+        if(receiptJobBusy) return toast('Tunggu proses baca nota yang sedang berjalan selesai');
+        const btn=$('runOcrBtn'); receiptJobBusy=true; btn.disabled=true; btn.textContent='Membaca foto…';
         let worker=null;
         try{
           const native=getNativeOcr(); let label='';
@@ -157,5 +158,5 @@
           $('ocrStatus').textContent=(prevItems.length?`OCR pintar selesai ${photoTexts.filter(Boolean).length}/${files.length} foto. ${analysis.summary}. Sistem memilih varian gambar berdasarkan kecocokan struktur dan total nota; hasil tetap perlu diperiksa. Baris kuning perlu dicek.`:`Teks terbaca dari ${photoTexts.filter(Boolean).length}/${files.length} foto, tetapi pola barang belum dikenali. Periksa atau koreksi teks OCR lalu tekan Buat Pratinjau.`)+(failedPhotos.length?` Gagal membaca: ${failedPhotos.join(', ')}.`:'');
           if(prevItems.length) toast(`${prevItems.length} barang terdeteksi`);
         }catch(err){$('ocrStatus').textContent=err.message||'OCR gagal.';toast(err.message||'Gagal membaca nota');}
-        finally{ try{ if(worker) await worker.terminate(); }catch(_){} btn.disabled=false;btn.textContent='✦ Baca Nota (OCR)'; }
+        finally{ try{ if(worker) await worker.terminate(); }catch(_){} btn.disabled=false;btn.textContent='✦ Baca Nota (OCR)'; receiptJobBusy=false; }
       };
