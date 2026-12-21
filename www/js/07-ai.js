@@ -70,7 +70,7 @@
         const files=selectedReceiptFiles;
         if(!files.length)return toast('Pilih atau foto nota terlebih dahulu');
         if(files.length>10)return toast('Maksimal 10 foto untuk sekali analisis AI');
-        const btn=$('runAiBtn'); if(btn.disabled) return; btn.disabled=true; btn.textContent='AI bekerja…';
+        const btn=$('runAiBtn'); if(btn.disabled||receiptJobBusy) return toast('Tunggu proses baca nota yang sedang berjalan selesai'); receiptJobBusy=true; btn.disabled=true; btn.textContent='AI bekerja…';
         const setStatus=t=>{$('ocrStatus').textContent=t;};
         let fallbackToOcr=false;
         try{
@@ -110,9 +110,10 @@
           setStatus(err.message||'Analisis AI gagal.'); toast(err.message||'Analisis AI gagal');
           if(fallbackToOcr){ setStatus('Layanan AI tidak terjangkau. Menjalankan OCR di perangkat sebagai cadangan…'); setTimeout(()=>{ const o=$('runOcrBtn'); if(o&&!o.disabled) o.click(); },200); }
         }
-        finally{btn.disabled=false;btn.textContent=AI_BTN_LABEL;}
+        finally{btn.disabled=false;btn.textContent=AI_BTN_LABEL;receiptJobBusy=false;}
       };
       $('processPhotoBtn').onclick=()=>{
+        if(receiptJobBusy) return toast('Tunggu proses baca nota yang sedang berjalan selesai');
         const raw=$('photoText').value.trim(); if(!raw) return toast('Pilih foto nota dan jalankan OCR terlebih dahulu');
         const analysis=analyzeReceiptText(raw,getKnownReceiptNames()); let parsed=analysis.items;
         if(!parsed.length) parsed=raw.split(/\r?\n/).map(x=>x.trim()).filter(x=>x.length>2).map((line,i)=>{const p=line.split('|').map(x=>x.trim());return p.length>=2?{sku:p[0]||`OCR-${i+1}`,name:p[1],category:detectCsvCategory('',p[1]),brand:'',phone_brand:'',part_brand:'',qty:Number(p[2])||1,buy_price:Number(p[3])||0,sell_price:Number(p[4])||0}:{sku:`OCR-${String(i+1).padStart(3,'0')}`,name:line,category:detectCsvCategory('',line),brand:'',phone_brand:'',part_brand:'',qty:1,buy_price:0,sell_price:0};});

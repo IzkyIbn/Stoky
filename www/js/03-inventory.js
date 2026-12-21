@@ -12,26 +12,36 @@
       const statusLabel = status => ({ OUT: 'Habis', LOW: 'Menipis', WATCH: 'Belum aman', OK: 'Aman' }[status] || '—');
       const statusBadgeClass = status => status === 'OUT' ? 'out' : status === 'LOW' ? 'low' : status === 'WATCH' ? 'watch' : 'ok';
       // Satu barang boleh kompatibel dengan beberapa merek, mis. "Oppo/Realme".
-      const getItemBrands = (it) => {
+      // Hasilnya di-cache per barang: tiap render memanggil fungsi ini untuk baris tabel, kartu pencarian,
+      // dan filter merek, padahal isinya hanya berubah bila nama/catatan/merek barang berubah.
+      // Cache memakai WeakMap supaya tidak menambah kolom ke data barang (backup & CSV tetap bersih).
+      const brandCache = new WeakMap();
+      const brandSignature = (it) => `${it.name || ''}\u0000${it.notes || ''}\u0000${it.phone_brand || ''}\u0000${it.brand || ''}\u0000${it.part_brand || ''}`;
+      const detectBrands = (it, part) => {
         const source = `${it.name || ''} ${it.notes || ''}`;
-        const detected = PHONE_BRAND_ALIASES.filter(([, re]) => re.test(source)).map(([brand]) => brand);
-        const manual = String(it.phone_brand || it.brand || '').split(/[;,/|]+/).map(v => v.trim()).filter(Boolean);
+        const detected = (part ? PART_BRAND_ALIASES : PHONE_BRAND_ALIASES).filter(([, re]) => re.test(source)).map(([brand]) => brand);
+        const manualField = part ? it.part_brand : (it.phone_brand || it.brand);
+        const manual = String(manualField || '').split(/[;,/|]+/).map(v => v.trim()).filter(Boolean);
         const unique = new Map();
         [...manual, ...detected].forEach(v => { const key = v.toLocaleLowerCase('id-ID'); if (v && !unique.has(key)) unique.set(key, v); });
         return [...unique.values()];
       };
-      const getPartBrands = (it) => {
-        const source = `${it.name || ''} ${it.notes || ''}`;
-        const detected = PART_BRAND_ALIASES.filter(([, re]) => re.test(source)).map(([brand]) => brand);
-        const manual = String(it.part_brand || '').split(/[;,/|]+/).map(v => v.trim()).filter(Boolean);
-        const unique = new Map();
-        [...manual, ...detected].forEach(v => { const key = v.toLocaleLowerCase('id-ID'); if (v && !unique.has(key)) unique.set(key, v); });
-        return [...unique.values()];
+      const cachedBrands = (it, part) => {
+        if (!it || typeof it !== 'object') return detectBrands(it || {}, part);
+        const sig = brandSignature(it);
+        const hit = brandCache.get(it);
+        const store = hit && hit.sig === sig ? hit : { sig, phone: undefined, part: undefined };
+        const key = part ? 'part' : 'phone';
+        if (!store[key]) store[key] = detectBrands(it, part);
+        if (store !== hit) brandCache.set(it, store);
+        return store[key];
       };
+      const getItemBrands = (it) => cachedBrands(it, false);
+      const getPartBrands = (it) => cachedBrands(it, true);
       const getFiltered = () => {
         const q = $('qInput').value.trim().toLowerCase(), cat = $('fCat').value, br = $('fBrand').value, st = $('fStatus').value;
         return items.filter(it => (cat === 'ALL' || it.category === cat) && (br === 'ALL' || getItemBrands(it).includes(br)) && (st === 'ALL' || (st === 'CRITICAL' ? statusOf(it) !== 'OK' : statusOf(it) === st)) &&
-          (!q || it.name.toLowerCase().includes(q) || (it.sku || '').toLowerCase().includes(q) || (it.brand || '').toLowerCase().includes(q) || (it.notes || '').toLowerCase().includes(q)));
+          (!q || it.name.toLowerCase().includes(q) || (it.sku || '').toLowerCase().includes(q) || (it.brand || '').toLowerCase().includes(q) || (it.part_brand || '').toLowerCase().includes(q) || (it.notes || '').toLowerCase().includes(q) || getPartBrands(it).some(b => b.toLowerCase().includes(q))));
       };
 
       const saveRecent = () => {
@@ -71,7 +81,7 @@
       const renderPopover = (popId, q, idx, mode) => {
         const pop = $(popId), term = String(q || '').trim().toLowerCase();
         if (!term) { pop.classList.remove('open'); return; }
-        const matches = items.filter(it => it.name.toLowerCase().includes(term) || (it.sku || '').toLowerCase().includes(term) || (it.brand || '').toLowerCase().includes(term) || getItemBrands(it).some(b => b.toLowerCase().includes(term))).slice(0, 7);
+        const matches = items.filter(it => it.name.toLowerCase().includes(term) || (it.sku || '').toLowerCase().includes(term) || (it.brand || '').toLowerCase().includes(term) || (it.part_brand || '').toLowerCase().includes(term) || getItemBrands(it).some(b => b.toLowerCase().includes(term)) || getPartBrands(it).some(b => b.toLowerCase().includes(term))).slice(0, 7);
         if (!matches.length) { pop.innerHTML = `<div class="pop-head"><span>Pencarian</span><span>0 hasil</span></div><div class="empty" style="padding:16px">Tidak ada barang cocok.</div>`; pop.classList.add('open'); return; }
         const showCost = mode !== 'CART' || cartMode === 'IN';
         pop.innerHTML = `<div class="pop-head"><span>Saran ${mode === 'CART' ? 'Kasir' : 'Inventaris'}</span><span>${matches.length} hasil &bull; Enter</span></div>` +
@@ -230,12 +240,14 @@
 
       // Perubahan pada tab/aplikasi lain disinkronkan otomatis, terutama saat layar Kasir sedang terbuka.
       window.addEventListener('storage', (event) => {
+        if (event.newValue === null) forgetSavedData(event.key);
         if (event.key !== K_ITEMS) return;
         let updatedItems;
         try {
           updatedItems = event.newValue === null ? SEED.map(item => ({ ...item })) : JSON.parse(event.newValue);
         } catch (_) { return; }
         if (!Array.isArray(updatedItems) || updatedItems.some(item => !item || typeof item !== 'object' || item.id === undefined)) return;
+        normalizeStockNumbers(updatedItems);
         items = updatedItems;
         const knownIds = new Set(items.map(item => item.id));
         cart = cart.filter(line => knownIds.has(line.id));

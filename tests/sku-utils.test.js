@@ -330,5 +330,42 @@ test('tombol Rapikan SKU mengurutkan ulang tanpa kembar dan tetap mempertahankan
   assert.equal(new Set(after.map(it => it.id)).size, 63);
 });
 
+
+// ---------- Bug hunt fase 2: regresi perbaikan bug ----------
+test('BUG-01: tombol "Isi SKU Otomatis" mengisi baris tanpa SKU dengan nomor lanjutan (tidak error)', () => {
+  const rows = stockSeed(1, 3).concat([
+    { id: 'x1', sku: '', name: 'LCD Oppo A57', category: 'LCD', phone_brand: 'Oppo', brand: 'Oppo', part_brand: '', qty: 1, min_qty: 2, safe_qty: 6, buy_price: 0, sell_price: 9000, notes: '' },
+    { id: 'x2', sku: '', name: 'Baterai Vivo Y15', category: 'Baterai', phone_brand: 'Vivo', brand: 'Vivo', part_brand: '', qty: 2, min_qty: 2, safe_qty: 6, buy_price: 5000, sell_price: 12000, notes: '' }
+  ]);
+  const app = buildApp({ stok_hp_v4_items: JSON.stringify(rows) });
+  app.run('renderSmartStockHealth()');
+  assert.match(app.els.smartStockHealth.innerHTML, /2 barang tanpa kode SKU/);
+  app.els.smartStockHealth.handlers.click({ target: { closest: s => (s === '[data-smart-act]' ? { dataset: { smartAct: 'fill-sku' } } : null) } });
+  assert.match(app.els.cfMsg.textContent, /2 barang tanpa kode/);
+  app.els.cfOk.click();
+  const after = app.read('items');
+  assert.equal(after.length, 5, 'jumlah barang tidak berubah');
+  assert.equal(after.filter(it => !it.sku).length, 0, 'tidak ada lagi barang tanpa SKU');
+  assert.deepEqual(after.slice(0, 3).map(it => it.sku), ['SKU-001', 'SKU-002', 'SKU-003'], 'nomor SKU lama tidak diubah');
+  assert.deepEqual(after.slice(3).map(it => it.sku), ['SKU-004', 'SKU-005'], 'nomor lanjutan dari SKU terakhir');
+  assert.equal(new Set(after.map(it => it.sku)).size, 5, 'SKU tetap unik');
+  assert.equal(S.detectDuplicateSkus(after).length, 0);
+  assert.match(app.els.smartStockHealth.innerHTML, /Data stok rapi/);
+});
+
+test('BUG-08: konfirmasi "Ekspor CSV Bersih" menghitung baris hasil gabung dengan benar (grup 3 baris)', () => {
+  const base = stockSeed(1, 1)[0];
+  const rows = [
+    Object.assign({}, base, { id: 'g1', sku: 'SKU-001', qty: 1, buy_price: 3000 }),
+    Object.assign({}, base, { id: 'g2', sku: 'SKU-002', qty: 2, buy_price: 3000 }),
+    Object.assign({}, base, { id: 'g3', sku: 'SKU-003', qty: 3, buy_price: 3000 })
+  ];
+  assert.equal(S.buildCleanStockCsv(rows).rows, 1, '3 baris kembar menjadi 1 baris');
+  const app = buildApp({ stok_hp_v4_items: JSON.stringify(rows) });
+  app.run('renderSmartStockHealth()');
+  app.els.smartStockHealth.handlers.click({ target: { closest: s => (s === '[data-smart-act]' ? { dataset: { smartAct: 'clean-csv' } } : null) } });
+  assert.match(app.els.cfMsg.textContent, /File CSV akan berisi 1 baris/);
+});
+
 console.log(`\n${pass} lulus, ${fail} gagal`);
 process.exit(fail ? 1 : 0);

@@ -9,9 +9,11 @@
       };
       let expFilenameTouched = false;
       const defaultCsvFilename = () => `stok-${slugify(storeName)}-${expScope.toLowerCase()}.csv`;
+      // Pemisah kolom ikut ditampilkan: mengubah pilihan pemisah harus punya efek yang terlihat.
+      const csvDelimiterLabel = () => ($('expDelim').value === ',' ? 'koma (,)' : 'titik koma (;)');
       const updateCsvFilenameHint = () => {
         const safe = sanitizeCsvFilename($('expFilename').value);
-        $('expFilenameHint').textContent = safe ? `Nama file: ${safe}` : 'Masukkan nama file, ekstensi .csv ditambahkan otomatis.';
+        $('expFilenameHint').textContent = (safe ? `Nama file: ${safe}` : 'Masukkan nama file, ekstensi .csv ditambahkan otomatis.') + ` Pemisah kolom: ${csvDelimiterLabel()}.`;
         $('expFilenameHint').classList.toggle('filename-invalid', !safe);
       };
       const syncDefaultCsvFilename = () => { if (!expFilenameTouched) $('expFilename').value = defaultCsvFilename(); updateCsvFilenameHint(); };
@@ -115,7 +117,7 @@
           toast(`SKU ${typedSku} sudah dipakai barang lain. Dipakai nomor lanjutan: ${suggested}`);
           return;
         }
-        const rec = { id: id || String(Date.now()), sku: (!typedSku || isPreviewSku(typedSku)) ? formatSku(nextSkuFrom(others)) : typedSku, name: $('cName').value.trim(), category: $('cCat').value, phone_brand: $('cPhoneBrand').value, part_brand: $('cBrand').value, brand: $('cPhoneBrand').value, qty: Math.max(0, Number($('cQty').value) || 0), min_qty: low, safe_qty: safe, buy_price: Math.max(0, Number($('cBuy').value) || 0), sell_price: Math.max(0, Number($('cSell').value) || 0), notes: $('cNotes').value.trim() };
+        const rec = { id: id || String(Date.now()), sku: (!typedSku || isPreviewSku(typedSku)) ? formatSku(nextSkuFrom(others)) : typedSku, name: $('cName').value.trim(), category: $('cCat').value, phone_brand: $('cPhoneBrand').value.trim(), part_brand: $('cBrand').value.trim(), brand: $('cPhoneBrand').value.trim(), qty: Math.max(0, Number($('cQty').value) || 0), min_qty: low, safe_qty: safe, buy_price: Math.max(0, Number($('cBuy').value) || 0), sell_price: Math.max(0, Number($('cSell').value) || 0), notes: $('cNotes').value.trim() };
         if (id) { const i = items.findIndex(x => x.id === id); if (i !== -1) items[i] = rec; addLog(`Edit ${rec.name}`, 'EDIT'); }
         else { items.unshift(rec); addLog(`Tambah ${rec.name}`, 'RESTOCK'); }
         renderAll(); closeModal('crudModal'); toast('Tersimpan');
