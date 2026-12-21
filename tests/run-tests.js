@@ -113,7 +113,7 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
   await test('GitHub Release menampilkan catatan perubahan otomatis, versi APK, dan fallback histori', () => {
     const workflow = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
     const notes = fs.readFileSync(path.join(root, 'scripts/generate-release-notes.sh'), 'utf8');
-    const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+    const panduan = fs.readFileSync(path.join(root, 'docs/panduan-teknis.md'), 'utf8');
     assert.match(workflow, /fetch-depth: 0/);
     assert.match(workflow, /Tulis ringkasan update sederhana langsung di body Release/);
     assert.match(workflow, /body_path: release-notes\.md/);
@@ -123,7 +123,7 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
     assert.match(notes, /\$\{APK_FILE\}/);
     assert.match(notes, /launcher Android/);
     assert.doesNotMatch(notes, /Full Changelog|releases\/generate-notes/);
-    assert.match(readme, /ringkasan singkat Bahasa Indonesia.*berkas sumber.*tag sebelumnya/i);
+    assert.match(panduan, /ringkasan singkat Bahasa Indonesia.*berkas sumber.*tag sebelumnya/i);
   });
   await test('workflow menyalin semua Java native, termasuk CsvExportPlugin, ke package MainActivity', () => {
     const workflow = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
