@@ -60,7 +60,7 @@
             (p.results || []).forEach(r => { const u = chunks[c][Number(r.n) - 1]; if (u && ['ok', 'no', 'unsure'].includes(r.verdict)) verdictByKey[u.key] = { verdict: r.verdict, fix: String(r.fix || '') }; });
             if (p.grounded === false) grounded = false; else if (grounded === null) grounded = !!p.grounded;
             (p.warnings || []).forEach(w => notes.push(String(w))); okChunks++;
-          } catch (e) { notes.push(/Jumlah foto harus|tidak valid/i.test(e.message || '') ? 'Pemeriksaan merek/tipe belum aktif di Worker (perbarui worker.js ke versi 9).' : `Pemeriksaan merek/tipe gagal: ${e.message}`); if (e instanceof AiNetworkError) break; }
+          } catch (e) { notes.push(/Jumlah foto harus|tidak valid/i.test(e.message || '') ? 'Pemeriksaan merek/tipe belum aktif di Worker (perbarui worker.js ke versi 10).' : `Pemeriksaan merek/tipe gagal: ${e.message}`); if (e instanceof AiNetworkError) break; }
         }
         if (list.length < new Set(readItems.flatMap(it => extractModelUnits(it.name).map(u => unitKey(u.text)))).size) notes.push(`Hanya ${list.length} tipe pertama yang diperiksa.`);
         const res = applyModelVerdicts(readItems, verdictByKey);

@@ -24,7 +24,7 @@
 //                    bila Google menyebut sendiri waktu tunggu yang lebih lama (header Retry-After), saran itu yang dipakai.
 //   APP_TOKEN        (opsional, Secret) bila diisi, aplikasi wajib mengirim token yang sama (cegah orang lain memakai kuota Anda).
 //   AI               (opsional) binding Workers AI untuk cadangan Llama; AI_MODEL (opsional) mengganti model Llama.
-const VERSION = "9";
+const VERSION = "10";
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-App-Token" };
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
 // Dipakai HANYA bila daftar model tidak bisa diambil (mis. jaringan putus). Nama dari dokumentasi Google (Des 2026).
@@ -406,15 +406,27 @@ async function askLlama(env, imageData, prompt) {
   return modelText(await runLlama(env, model, input));
 }
 function checkPrompt(cands) {
-  const list = cands.map((c, i) => `${i + 1}|${c.qty}|${c.buy_price}|${clip(c.name, 60)}`).join("\n");
-  return `Ini foto nota sparepart HP. Di bawah ini KANDIDAT barang hasil OCR (format: nomor|qty|harga_satuan|nama singkat).
-Cocokkan setiap kandidat dengan foto. qty = kolom Qty (atau x1/x2). harga_satuan = harga SATUAN, bukan subtotal. Rupiah angka bulat tanpa titik.
+  // Subtotal OCR ikut ditampilkan bila ada: angka yang tampak di nota sering kali JUMLAH BARIS (qty x harga),
+  // jadi model bisa membandingkan dan membalas harga satuannya.
+  const list = cands.map((c, i) => {
+    const sub = num(c.line_total || 0);
+    return `${i + 1}|${c.qty}|${c.buy_price}|${sub ? sub : "-"}|${clip(c.name, 60)}`;
+  }).join("\n");
+  return `Ini foto nota sparepart HP. Di bawah ini KANDIDAT barang hasil OCR (format: nomor|qty|harga_satuan_ocr|subtotal_ocr|nama singkat).
+Cocokkan setiap kandidat dengan foto. Rupiah angka bulat tanpa titik, tanpa "Rp".
+
+ARTI qty DAN HARGA:
+- qty = kolom Qty pada nota (atau x1/x2). Jangan pakai nomor urut baris.
+- harga_satuan = harga SATU SATUAN, bukan jumlah baris. Bila angka yang terlihat di nota adalah jumlah baris (qty x harga),
+  BAGI dengan qty. Contoh: nota menulis "2 x LCD 12.000" (= jumlah baris 12.000) maka harga_satuan = 6.000.
+- Bandingkan dengan subtotal_ocr: bila angka di foto sama dengan subtotal_ocr dan qty lebih dari 1, itu jumlah baris, bukan harga satuan.
 
 ATURAN BALASAN (hanya baris, tanpa JSON, tanpa markdown, tanpa penjelasan):
 - Untuk SETIAP kandidat: nomor|qty|harga_satuan
 - Barang di foto yang tidak ada di kandidat: TAMBAH|qty|harga_satuan|nama lengkap
 - Kandidat yang bukan barang (total, header): HAPUS|nomor
-- Jika ragu pada sebuah angka, salin angka kandidat. Jangan menebak.
+- Bila sebuah angka tidak terbaca jelas, tulis 0. Jangan menebak dan jangan mengarang harga.
+- Untuk qty dan nama, bila ragu salin nilai kandidat.
 
 KANDIDAT:
 ${list}`;
@@ -436,7 +448,10 @@ function parseLlamaReply(text) {
   }
   return { fix, add, del };
 }
-const normLlama = it => { const qty = saneQty(it.qty) ? it.qty : 1, unit = Math.max(0, num(it.buy_price)); return { no: 0, name: clip(it.name, MAX_NAME).trim(), category: it.category || "", phone_brand: it.phone_brand || "", part_brand: it.part_brand || "", qty, buy_price: unit, sell_price: 0, line_total: unit * qty, verified: !!it.verified, price_kind: "unit", name_unsure: true }; };
+const normLlama = it => {
+  const qty = saneQty(it.qty) ? it.qty : 1, unit = Math.max(0, num(it.buy_price));
+  return { no: 0, name: clip(it.name, MAX_NAME).trim(), category: it.category || "", phone_brand: it.phone_brand || "", part_brand: it.part_brand || "", qty, buy_price: unit, sell_price: 0, line_total: unit * qty, verified: !!it.verified && !!unit, price_kind: "unit", name_unsure: true, price_unsure: !unit };
+};
 
 async function readPhotoWithLlama(env, imageData, cands, ocr, label, warnings) {
   const hasCands = cands.length > 0;
@@ -460,11 +475,21 @@ async function readPhotoWithLlama(env, imageData, cands, ocr, label, warnings) {
     if (parsed.del.has(i + 1)) return;
     const ai = parsed.fix[i + 1], item = normLlama(c);
     if (ai) {
+      const qty = saneQty(ai.qty) ? ai.qty : item.qty;
+      const sub = num(c.line_total || 0);
+      // Angka di nota sering kali JUMLAH BARIS. Bila balasan AI sama dengan jumlah baris yang dikenali OCR dan
+      // habis dibagi qty, angka itu dibagi dulu supaya harga tidak dobel (mis. 12.000 untuk qty 2 -> 6.000/unit).
+      const asLine = sub > 0 && qty > 1 && ai.buy_price === sub && sub % qty === 0 && sub / qty >= 500;
       const near = !item.buy_price || (ai.buy_price >= item.buy_price * 0.4 && ai.buy_price <= item.buy_price * 2.5);
-      if (!c.verified && ai.buy_price >= 1000 && near) item.buy_price = ai.buy_price;
-      if (!c.verified && saneQty(ai.qty)) item.qty = ai.qty;
+      if (asLine) {
+        item.buy_price = sub / qty; item.price_unsure = true;
+        warnings.push(`${label}: baris ${i + 1} angka ${sub} sama dengan jumlah baris nota, dipakai harga satuan ${sub / qty}; cek dengan foto.`);
+      } else if (!c.verified && ai.buy_price >= 1000 && near) { item.buy_price = ai.buy_price; item.price_unsure = false; }
+      else if (!item.buy_price && !ai.buy_price) item.price_unsure = true;
+      if (!c.verified && saneQty(ai.qty)) item.qty = qty;
       if (c.verified && (ai.buy_price !== item.buy_price || ai.qty !== item.qty)) warnings.push(`${label}: baris ${i + 1} berbeda antara OCR dan AI (OCR lolos cek hitung, dipakai OCR).`);
       item.line_total = item.buy_price * item.qty;
+      if (item.price_unsure && !item.buy_price) warnings.push(`${label}: baris ${i + 1} harganya belum terbaca; isi manual atau cek foto.`);
     }
     out.push(item);
   });
@@ -569,6 +594,37 @@ const gemmsg = e => e instanceof GeminiError
     : "") + e.message
   : String(e?.message || e);
 
+// ---------------------------------------------------------------- baris kembar antar foto (foto bertumpuk)
+// Foto nota yang bertumpuk (bagian bawah ikut terfoto di foto berikutnya) membuat baris yang sama terbaca dua kali
+// sehingga total nota jadi dobel. Hanya baris dari foto TEPAT SEBELUMNYA dalam nota yang sama yang dibandingkan
+// (nota dipisah oleh foto yang memuat "Total"), dan jatah jumlah baris dihitung supaya baris sah tidak hilang.
+const rowKeyOf = it => [
+  String((it && it.name) || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(),
+  Math.max(1, Number(it && it.qty) || 1),
+  Math.max(0, Number(it && it.buy_price) || 0),
+  Math.max(0, Number(it && it.line_total) || 0)
+].join("|");
+const rowsQty = rows => (rows || []).reduce((s, it) => s + Math.max(1, Number(it && it.qty) || 1), 0);
+function dedupeOverlappingRows(photos) {
+  const dropped = [];
+  let prev = null;
+  const kept = (Array.isArray(photos) ? photos : []).map(p => {
+    const rows = Array.isArray(p && p.items) ? p.items : [];
+    const budget = new Map();
+    if (prev) prev.forEach(k => budget.set(k, (budget.get(k) || 0) + 1));
+    const mine = [];
+    rows.forEach(it => {
+      const key = rowKeyOf(it), left = budget.get(key) || 0;
+      if (left > 0) { budget.set(key, left - 1); dropped.push({ foto: num(p && p.index) + 1, name: clip((it && it.name) || "", 60) }); return; }
+      mine.push(it);
+    });
+    prev = mine.map(rowKeyOf);
+    if (num(p && p.printedTotal) > 0) prev = null;        // "Total" tercetak: nota ini selesai, foto berikutnya nota baru
+    return mine;
+  });
+  return { items: kept.reduce((all, mine) => all.concat(mine), []), dropped };
+}
+
 async function handle(request, env) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (env.APP_TOKEN && request.headers.get("X-App-Token") !== env.APP_TOKEN) return reply({ ok: false, error: "Token akses Worker salah atau belum diisi. Samakan nilai APP_TOKEN di Worker dengan AI_APP_TOKEN di www/js/01-config.js, lalu bangun ulang APK." }, 401);
@@ -644,7 +700,16 @@ async function handle(request, env) {
     const note = keys.length > 1 ? `Kunci Gemini: ${s.ready} dari ${s.total} siap; ${s.cooling.length ? s.cooling.map(k => `${k.label} cooldown ~${k.retryInSec} detik`).join(", ") : "kunci lain sedang cooldown"}. ` : "";
     return reply({ ok: false, error: clip(note + warnings.join(" "), 400) || "Semua foto gagal dibaca.", warnings }, 502);
   }
-  const items = photos.flatMap(p => p.items).map((it, n) => ({ ...it, sku: `AI-${String(n + 1).padStart(3, "0")}` }));
+  let rows = photos.flatMap(p => p.items);
+  const dedupe = dedupeOverlappingRows(photos);
+  if (dedupe.dropped.length) {
+    // Pengaman: bila hasil apa adanya sudah cocok dengan "Total Kuantitas" nota, baris tidak dibuang.
+    const printedQty = photos.reduce((s, p) => s + Math.max(0, num(p && p.printedQty)), 0);
+    const undone = printedQty > 0 && rowsQty(rows) === printedQty && rowsQty(dedupe.items) !== printedQty;
+    if (undone) warnings.push(`${dedupe.dropped.length} baris kembar antar foto TIDAK dibuang karena jumlahnya sudah cocok dengan jumlah item di nota; periksa foto.`);
+    else { rows = dedupe.items; warnings.push(`${dedupe.dropped.length} baris dobel dari foto yang bertumpuk dibuang otomatis (total tidak dobel).`); }
+  }
+  const items = rows.map((it, n) => ({ ...it, sku: `AI-${String(n + 1).padStart(3, "0")}` }));
   return reply({ ok: true, totalImages: images.length, totalItems: items.length, items, photos, warnings, keys: keysSummary(keys) });
 }
 
