@@ -22,7 +22,7 @@
 - Instalasi fisik pada Xiaomi belum dilakukan.
 - **Penting saat mengganti v1.5:** sertifikat debug APK v1.6 berbeda dari v1.5, jadi Android tidak dapat memasangnya sebagai pembaruan langsung. Ekspor backup JSON terlebih dahulu, uninstall versi lama, instal APK v1.6, lalu impor backup. Log aktivitas tidak ikut backup JSON (ambang global ikut sejak perbaikan backup).
 
-Lihat `docs-saran-sparepart.md` untuk sumber, tanggal tinjau 21 Desember 2026 dan batas metodologi.
+Lihat `docs/saran-sparepart.md` untuk sumber, tanggal tinjau 21 Desember 2026 dan batas metodologi.
 
 ## Perbaikan Backup/Restore JSON (v1.6)
 

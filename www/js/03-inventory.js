@@ -226,7 +226,7 @@
         $('logList').innerHTML = list.map(l => `<div class="list-row"><span class="dot ${esc(l.dot)}"></span><div style="min-width:0;flex:1"><div class="item-name-wrap" style="font-weight:600">${esc(l.text)}</div><div class="mono" style="font-size:11px;color:var(--muted)">${esc(l.ts)} &bull; ${esc(l.kind)}</div></div></div>`).join('');
       };
 
-      const renderAll = () => { save(); renderInventory(); renderCart(); renderAnalytics(); renderLogs(); };
+      const renderAll = () => { save(); renderInventory(); renderCart(); renderAnalytics(); renderLogs(); if (typeof renderSmartStockHealth === 'function') renderSmartStockHealth(); };
 
       // Perubahan pada tab/aplikasi lain disinkronkan otomatis, terutama saat layar Kasir sedang terbuka.
       window.addEventListener('storage', (event) => {

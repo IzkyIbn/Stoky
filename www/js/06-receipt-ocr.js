@@ -1,6 +1,23 @@
 // Foto nota: OCR Tesseract, parser nota, pemeriksaan total
 // Dimuat berurutan oleh index.html (skrip biasa, bukan modul, agar bisa dibuka langsung dari berkas).
-      const renderPreview = () => { $('previewBox').classList.toggle('show', prevItems.length > 0); $('commitImportBtn').disabled = prevItems.length === 0 || prevItems.some(it => it.stock_match_ambiguous); $('prevBody').innerHTML = prevItems.map((it, i) => `<tr class="${it.flag ? 'pv-flag' : ''}" title="${esc(it.flag || '')}"><td><input class="input" data-pi="${i}" data-f="name" value="${esc(it.name)}" />${it.stock_match_ambiguous ? `<select class="select pv-stock-select" data-pi="${i}" data-f="stock_match" aria-label="Pilih barang Stok yang cocok"><option value="">Pilih barang yang benar di Stok…</option>${(it.stock_match_candidates || []).map((candidate, ci) => `<option value="${ci}">${esc(candidate.name)}${candidate.sku ? ` · SKU ${esc(candidate.sku)}` : ` · ID ${esc(candidate.id ?? '—')}`}</option>`).join('')}</select>` : ''}${it.flag ? `<div class="pv-why">${esc(it.flag)}</div>` : ''}</td><td><select class="select" data-pi="${i}" data-f="category">${CATS.map(c => `<option ${it.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></td><td><input class="input" data-pi="${i}" data-f="phone_brand" value="${esc(it.phone_brand || it.brand || '')}" placeholder="Oppo / Realme" /></td><td><input class="input" data-pi="${i}" data-f="part_brand" value="${esc(it.part_brand || '')}" placeholder="Black Meetoo" /></td><td><input class="input num" type="number" min="0" data-pi="${i}" data-f="qty" value="${it.qty}" /></td><td><input class="input num" type="number" min="0" data-pi="${i}" data-f="min_qty" value="${it.min_qty ?? stockSettings.low}" /></td><td><input class="input num" type="number" min="1" data-pi="${i}" data-f="safe_qty" value="${it.safe_qty ?? stockSettings.safe}" /></td><td><input class="input num" type="number" min="0" data-pi="${i}" data-f="buy_price" value="${it.buy_price}" /></td><td><input class="input num" type="number" min="0" data-pi="${i}" data-f="sell_price" value="${it.sell_price}" /></td><td><button class="ico-btn del" type="button" data-pdel="${i}">&times;</button></td></tr>`).join(''); };
+      // Peringatan SKU di pratinjau impor: nomor kembar dan nomor yang akan dilanjutkan otomatis.
+      const renderPreviewSkuWarning = () => {
+        const box = $('previewSkuWarning'); if (!box) return;
+        if (!prevItems.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+        const provided = prevItems.map(p => String(p.sku ?? '').trim()).filter(value => value && !isPreviewSku(value));
+        const seen = new Set(), doubled = [];
+        provided.forEach(value => { const key = skuKey(value); if (seen.has(key) && !doubled.includes(value)) doubled.push(value); seen.add(key); });
+        const clash = [...new Set(provided.filter(value => skuTaken(items, value)))];
+        const auto = prevItems.filter(p => { const value = String(p.sku ?? '').trim(); return !value || isPreviewSku(value) || skuTaken(items, value); }).length;
+        const lines = [];
+        if (auto) lines.push(`${auto} baris akan diberi nomor lanjutan otomatis mulai <b class="mono">${esc(formatSku(nextSkuNumber(items)))}</b>. Tidak ada nomor yang diulang dari nota sebelumnya.`);
+        if (clash.length) lines.push(`SKU dari berkas sudah dipakai di Stok: <b class="mono">${esc(clash.join(', '))}</b> — baris ini otomatis memakai nomor berikutnya.`);
+        if (doubled.length) lines.push(`SKU kembar di dalam berkas: <b class="mono">${esc(doubled.join(', '))}</b> — hanya baris pertama yang dipertahankan, sisanya digeser.`);
+        box.classList.toggle('hidden', lines.length === 0);
+        box.classList.toggle('warn', clash.length > 0 || doubled.length > 0);
+        box.innerHTML = lines.length ? `<strong>Penomoran SKU</strong><span>${lines.join(' ')}</span>` : '';
+      };
+      const renderPreview = () => { $('previewBox').classList.toggle('show', prevItems.length > 0); $('commitImportBtn').disabled = prevItems.length === 0 || prevItems.some(it => it.stock_match_ambiguous); renderPreviewSkuWarning(); $('prevBody').innerHTML = prevItems.map((it, i) => `<tr class="${it.flag ? 'pv-flag' : ''}" title="${esc(it.flag || '')}"><td><input class="input" data-pi="${i}" data-f="name" value="${esc(it.name)}" />${it.stock_match_ambiguous ? `<select class="select pv-stock-select" data-pi="${i}" data-f="stock_match" aria-label="Pilih barang Stok yang cocok"><option value="">Pilih barang yang benar di Stok…</option>${(it.stock_match_candidates || []).map((candidate, ci) => `<option value="${ci}">${esc(candidate.name)}${candidate.sku ? ` · SKU ${esc(candidate.sku)}` : ` · ID ${esc(candidate.id ?? '—')}`}</option>`).join('')}</select>` : ''}${it.flag ? `<div class="pv-why">${esc(it.flag)}</div>` : ''}</td><td><select class="select" data-pi="${i}" data-f="category">${CATS.map(c => `<option ${it.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></td><td><input class="input" data-pi="${i}" data-f="phone_brand" value="${esc(it.phone_brand || it.brand || '')}" placeholder="Oppo / Realme" /></td><td><input class="input" data-pi="${i}" data-f="part_brand" value="${esc(it.part_brand || '')}" placeholder="Black Meetoo" /></td><td><input class="input num" type="number" min="0" data-pi="${i}" data-f="qty" value="${it.qty}" /></td><td><input class="input num" type="number" min="0" data-pi="${i}" data-f="min_qty" value="${it.min_qty ?? stockSettings.low}" /></td><td><input class="input num" type="number" min="1" data-pi="${i}" data-f="safe_qty" value="${it.safe_qty ?? stockSettings.safe}" /></td><td><input class="input num" type="number" min="0" data-pi="${i}" data-f="buy_price" value="${it.buy_price}" /></td><td><input class="input num" type="number" min="0" data-pi="${i}" data-f="sell_price" value="${it.sell_price}" /></td><td><button class="ico-btn del" type="button" data-pdel="${i}">&times;</button></td></tr>`).join(''); };
       $('prevBody').onchange = (e) => { const el = e.target, i = Number(el.dataset.pi), f = el.dataset.f, item = prevItems[i]; if (Number.isNaN(i) || !item) return;
         if (f === 'stock_match') { const candidate = (item.stock_match_candidates || [])[Number(el.value)]; if (!candidate) return; item.name = candidate.name; if (candidate.id != null) item.stock_match_id = candidate.id; item.stock_match_name = candidate.name; item.stock_match_ambiguous = false; delete item.stock_match_candidates; if (item.stock_match_flag) item.flag = String(item.flag || '').split('; ').filter(flag => flag && flag !== item.stock_match_flag).join('; '); delete item.stock_match_flag; renderPreview(); return; }
         item[f] = ['qty','min_qty','safe_qty','buy_price','sell_price'].includes(f) ? Math.max(0, Number(el.value) || 0) : el.value.trim();
@@ -9,8 +26,10 @@
       };
       $('prevBody').onclick = (e) => { const b = e.target.closest('button[data-pdel]'); if (!b) return; prevItems.splice(Number(b.dataset.pdel), 1); renderPreview(); };
       $('commitImportBtn').onclick = () => {
-        const mode = $('conflictMode').value; let added = 0, merged = 0, skipped = 0;
+        const mode = $('conflictMode').value; let added = 0, merged = 0, skipped = 0, renumbered = 0;
         if (prevItems.some(p => p.stock_match_ambiguous)) { toast('Pilih barang Stok yang cocok untuk setiap nama ambigu'); return; }
+        // Kebijakan SKU: nomor selalu lanjut dari SKU terakhir di Stok, tidak pernah mulai lagi dari SKU-001.
+        const skuAllocator = makeSkuAllocator(items);
         prevItems.forEach((p, idx) => {
           if (!p.name) return;
           const stockById = p.stock_match_id != null ? items.find(x => String(x.id) === String(p.stock_match_id)) : null;
@@ -23,11 +42,14 @@
             else { ex.qty += Number(p.qty) || 0; if (p.buy_price) ex.buy_price = p.buy_price; if (p.sell_price) ex.sell_price = p.sell_price; }
             merged++;
           } else {
-            items.unshift({ id: String(Date.now() + idx), sku: p.sku || ('SKU-' + String(Date.now() + idx).slice(-4)), name: p.name, category: CATS.includes(p.category) ? p.category : 'Lainnya', min_qty: Math.max(0, Number(p.min_qty ?? stockSettings.low) || 0), safe_qty: Math.max(Math.max(0, Number(p.min_qty ?? stockSettings.low) || 0) + 1, Number(p.safe_qty ?? stockSettings.safe) || 0), brand: p.phone_brand || p.brand || '', phone_brand: p.phone_brand || p.brand || '', part_brand: p.part_brand || '', qty: Number(p.qty) || 0, buy_price: Number(p.buy_price) || 0, sell_price: Number(p.sell_price) || 0, notes: 'Impor' });
+            const providedSku = String(p.sku ?? '').trim();
+            const sku = resolveImportedSku(providedSku, skuAllocator);
+            if (skuKey(sku) !== skuKey(providedSku)) renumbered += 1;
+            items.unshift({ id: String(Date.now() + idx), sku, name: p.name, category: CATS.includes(p.category) ? p.category : 'Lainnya', min_qty: Math.max(0, Number(p.min_qty ?? stockSettings.low) || 0), safe_qty: Math.max(Math.max(0, Number(p.min_qty ?? stockSettings.low) || 0) + 1, Number(p.safe_qty ?? stockSettings.safe) || 0), brand: p.phone_brand || p.brand || '', phone_brand: p.phone_brand || p.brand || '', part_brand: p.part_brand || '', qty: Number(p.qty) || 0, buy_price: Number(p.buy_price) || 0, sell_price: Number(p.sell_price) || 0, notes: 'Impor' });
             added++;
           }
         });
-        renderAll(); closeModal('importModal'); addLog(`Impor +${added}, konflik ${merged} (${mode}), lewati ${skipped}`, 'IMPORT'); toast(`Impor selesai · ${added} baru, ${merged} digabung${skipped ? `, ${skipped} dilewati` : ''}`);
+        renderAll(); closeModal('importModal'); addLog(`Impor +${added}, konflik ${merged} (${mode}), lewati ${skipped}${renumbered ? `, ${renumbered} SKU dilanjutkan otomatis` : ''}`, 'IMPORT'); toast(`Impor selesai · ${added} baru, ${merged} digabung${skipped ? `, ${skipped} dilewati` : ''}${renumbered ? `, ${renumbered} SKU lanjut otomatis` : ''}`);
       };
       const setReceiptFiles = (e) => {
         const files = Array.from(e.target.files || []).filter(file => file.type.startsWith('image/'));
