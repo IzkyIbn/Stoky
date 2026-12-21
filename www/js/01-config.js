@@ -30,6 +30,17 @@
         ['Black Meetoo', /black\s*meetoo|\bmeetoo\b/i], ['ORI Super', /\bori\s*super\b/i], ['ORI 120%', /\bori\s*120\s*%/i]
       ];
       const BRANDS = PHONE_BRAND_ALIASES.map(([brand]) => brand);
+      // Pencocokan merek tidak boleh peduli huruf besar/kecil. Pengguna wajar menulis "itel", "Itel", atau
+      // "ITEL", dan filter merek tetap harus menemukan barangnya. Ejaan yang ditampilkan selalu mengikuti
+      // daftar resmi di atas, sedangkan merek di luar daftar dibiarkan apa adanya.
+      const brandKey = value => String(value == null ? '' : value).trim().toLocaleLowerCase('id-ID');
+      const BRAND_LOOKUP = new Map(PHONE_BRAND_ALIASES.map(([brand]) => [brandKey(brand), brand]));
+      const PART_BRAND_LOOKUP = new Map(PART_BRAND_ALIASES.map(([brand]) => [brandKey(brand), brand]));
+      const canonicalBrand = (value, part) => {
+        const raw = String(value == null ? '' : value).trim();
+        if (!raw) return '';
+        return (part ? PART_BRAND_LOOKUP : BRAND_LOOKUP).get(brandKey(raw)) || raw;
+      };
       const SEED = [
         { id: '1', sku: 'LCD-101', name: 'LCD Oppo A57 / A17 / A77s', category: 'LCD', brand: 'Oppo', qty: 8, min_qty: 3, buy_price: 135000, sell_price: 220000, notes: 'OG' },
         { id: '2', sku: 'LCD-102', name: 'LCD Vivo Y03 / Y17s / Y18', category: 'LCD', brand: 'Vivo', qty: 2, min_qty: 3, buy_price: 120000, sell_price: 200000, notes: 'Incell' },
