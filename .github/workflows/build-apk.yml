@@ -26,15 +26,14 @@ jobs:
         id: version
         env:
           RUN_NUMBER: ${{ github.run_number }}
-          RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
         shell: bash
         run: |
           set -euo pipefail
           VERSION_CODE=$((100005 + RUN_NUMBER))
-          VERSION_NAME="1.6-release.${RUN_NUMBER}.${RUN_ATTEMPT}"
-          APK_FILENAME="StokHP-release-${RUN_NUMBER}-${RUN_ATTEMPT}.apk"
-          RELEASE_TAG="release-${RUN_ID}-${RUN_ATTEMPT}"
+          VERSION_NAME="1.6.${RUN_NUMBER}.${RUN_ATTEMPT}"
+          APK_FILENAME="StokHP-${VERSION_NAME}.apk"
+          RELEASE_TAG="v${VERSION_NAME}"
           {
             echo "code=${VERSION_CODE}"
             echo "name=${VERSION_NAME}"
@@ -327,7 +326,7 @@ jobs:
       - name: Upload Artifact APK release installable
         uses: actions/upload-artifact@v7.0.0
         with:
-          name: StokHP-release-${{ github.run_number }}-${{ github.run_attempt }}
+          name: StokHP-${{ steps.version.outputs.name }}
           path: ${{ steps.version.outputs.apk_file }}
           if-no-files-found: error
           retention-days: 14

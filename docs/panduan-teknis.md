@@ -22,9 +22,9 @@ Jika sebelumnya menyimpan keystore Base64 sebagai `STOKY_RELEASE_KEYSTORE_BASE64
 
 1. Push isi proyek ke branch `main`/`master`, atau buka **Actions → Build Release APK → Run workflow**.
 2. Workflow menjalankan `npm test`, mengecek secrets dan keystore, membangun `assembleRelease`, lalu memverifikasi signature APK terhadap sertifikat keystore, package `com.stoky.kyy`, versi, izin, dan ikon.
-3. Setelah run hijau, buka **Releases** dan unduh `StokHP-release-<nomor-run>-<percobaan>.apk` dari Assets pada rilis Stoky terbaru. APK juga tersedia sebagai artifact Actions selama 14 hari (unduh ZIP artifact lalu ekstrak `.apk`). Body/deskripsi Release langsung memuat ringkasan singkat Bahasa Indonesia tentang perubahan yang terdeteksi dari berkas sumber sejak tag sebelumnya; bukan hanya tautan Full Changelog. Jika riwayat tidak tersedia, body memakai ringkasan fallback yang tidak mengarang fitur.
+3. Setelah run hijau, buka **Releases** dan unduh `StokHP-<versi>.apk` (mis. `StokHP-1.6.16.1.apk`) dari Assets pada rilis Stoky terbaru; tag rilis memakai format `v<versi>` (mis. `v1.6.16.1`). APK juga tersedia sebagai artifact Actions selama 14 hari (unduh ZIP artifact lalu ekstrak `.apk`). Body/deskripsi Release langsung memuat ringkasan singkat Bahasa Indonesia tentang perubahan yang terdeteksi dari berkas sumber sejak tag sebelumnya; bukan hanya tautan Full Changelog. Jika riwayat tidak tersedia, body memakai ringkasan fallback yang tidak mengarang fitur.
 
-Setiap run memakai versionCode dan tag unik. GitHub Release dibuat sebagai rilis biasa (bukan prerelease) setelah verifikasi signing berhasil. Jika GitHub Secrets belum lengkap, workflow sengaja gagal sebelum build/publish; tidak ada fallback debug. GitHub Actions membutuhkan `contents: write` untuk menerbitkan Release.
+Setiap run memakai versionCode dan tag unik berformat `v<versi>`, dengan `<versi>` sama seperti versionName APK, sehingga tag, judul rilis, versi aplikasi, dan nama berkas APK selalu sejalan. GitHub Release dibuat sebagai rilis biasa (bukan prerelease) setelah verifikasi signing berhasil. Jika GitHub Secrets belum lengkap, workflow sengaja gagal sebelum build/publish; tidak ada fallback debug. GitHub Actions membutuhkan `contents: write` untuk menerbitkan Release.
 
 ## Tanda tangan dan pembaruan
 

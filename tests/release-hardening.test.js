@@ -37,7 +37,7 @@ assert.match(workflow, /assembleRelease/);
 assert.doesNotMatch(workflow, /assembleDebug|apk\/debug\/app-debug\.apk|StokHP-debug/);
 assert.match(workflow, /applicationId proyek berubah/);
 assert.match(workflow, /uses: actions\/upload-artifact@v7\.0\.0/);
-assert.match(workflow, /name: StokHP-release-\$\{\{ github\.run_number \}\}-\$\{\{ github\.run_attempt \}\}/);
+assert.match(workflow, /name: StokHP-\$\{\{ steps\.version\.outputs\.name \}\}/);
 assert.match(workflow, /retention-days: 14/);
 assert.match(workflow, /verify --verbose --print-certs/);
 assert.match(workflow, /keytool -exportcert/);
@@ -50,7 +50,9 @@ assert.match(workflow, /STOKY_KEY_PASSWORD/);
 assert.match(workflow, /Siapkan signing key release dari GitHub Secrets/);
 assert.match(signingSource, /Tidak ada APK debug yang akan dipublikasikan sebagai Release/);
 assert.match(workflow, /uses: softprops\/action-gh-release@v3\.1\.0/);
-assert.match(workflow, /release-\$\{RUN_ID\}-\$\{RUN_ATTEMPT\}/);
+assert.match(workflow, /RELEASE_TAG="v\$\{VERSION_NAME\}"/);
+assert.match(workflow, /VERSION_NAME="1\.6\.\$\{RUN_NUMBER\}\.\$\{RUN_ATTEMPT\}"/);
+assert.doesNotMatch(workflow, /release-\$\{RUN_ID\}|debug-build/);
 assert.match(workflow, /files: \$\{\{ steps\.version\.outputs\.apk_file \}\}/);
 assert.match(workflow, /prerelease: false/);
 assert.match(workflow, /body_path: release-notes\.md/);
@@ -92,8 +94,8 @@ function runNotes(repo, version) {
   const result = spawnSync('bash', [notesScript], {
     cwd: repo,
     encoding: 'utf8',
-    env: { ...process.env, RELEASE_TAG: `release-${version}`, TARGET_COMMIT: target,
-      VERSION_NAME: version, APK_FILE: `StokHP-release-${version}.apk`, RELEASE_NOTES_FILE: 'release-notes.md' }
+    env: { ...process.env, RELEASE_TAG: `v${version}`, TARGET_COMMIT: target,
+      VERSION_NAME: version, APK_FILE: `StokHP-${version}.apk`, RELEASE_NOTES_FILE: 'release-notes.md' }
   });
   assert.equal(result.status, 0, result.stderr);
   return fs.readFileSync(path.join(repo, 'release-notes.md'), 'utf8');
@@ -108,11 +110,11 @@ try {
     const dest = path.join(repo, f); fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, '// changed');
   }
   git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'Update app sources');
-  const generated = runNotes(repo, '1.6-release.6.1');
+  const generated = runNotes(repo, '1.6.6.1');
   assert.match(generated, /Impor nota kini mencocokkan barang dengan Stok/);
   assert.match(generated, /Pintasan layar utama diminta lewat launcher Android/);
   assert.match(generated, /Tampilan Home dan Pengaturan dirapikan/);
-  assert.match(generated, /StokHP-release-1\.6-release\.6\.1\.apk/);
+  assert.match(generated, /StokHP-1\.6\.6\.1\.apk/);
   assert.match(generated, /Tanda tangan: release/);
   assert.doesNotMatch(generated, /Full Changelog|github\.com\/.*compare|^\s*\[[^\]]+\]\(/m);
 

@@ -2,7 +2,7 @@
 
 - Android package: `com.stoky.kyy`
 - Launcher label: `Stoky`
-- Version: `1.6` (`versionCode` 7)
+- Version: `1.6`. Workflow menulis `versionCode` `100005 + nomor run` dan `versionName` `1.6.<nomor-run>.<percobaan>`; nilai di `build.gradle` hanya cadangan untuk build lokal.
 - Catatan historis: build APK v1.6 awal pernah memakai debug signing. Workflow debug otomatis yang dijelaskan pada catatan versi lama telah digantikan; konfigurasi terbaru membangun Release setelah signing key release tersedia.
 
 ## Perubahan
@@ -108,7 +108,7 @@ Lihat `docs/saran-sparepart.md` untuk sumber, tanggal tinjau 21 Desember 2026 da
 - Workflow tidak lagi menerbitkan APK debug sebagai Release. Ia membangun `assembleRelease`, memverifikasi tanda tangan terhadap sertifikat keystore release, lalu membuat Release biasa (bukan prerelease) dengan file `StokHP-release-<run>-<attempt>.apk`.
 - Kunci release dibaca dari GitHub Actions Secrets, tidak ditaruh di repo. Jika signing secrets tidak lengkap atau sertifikat tidak cocok, workflow berhenti dan tidak mengunggah APK.
 - Body halaman GitHub Release sekarang berisi ringkasan perubahan sederhana dalam Bahasa Indonesia berdasarkan berkas sumber yang berubah sejak tag sebelumnya; tidak mengandalkan tautan `Full Changelog`. Jika sumber tidak cukup, digunakan fallback yang jujur.
-- APK mempertahankan package `com.stoky.kyy`, menggunakan versionCode `100005` dan versionName `1.6-release.5.1` pada sumber kerja; workflow memakai versi unik per run.
+- APK mempertahankan package `com.stoky.kyy`, menggunakan versionCode `100005` dan versionName `1.6-release.5.1` pada sumber kerja; workflow memakai versi unik per run dengan format `1.6.<nomor-run>.<percobaan>`.
 - APK Release bertanda tangan release belum dapat dibangun di lingkungan ini karena keystore/secrets dan akses ke pengaturan repository GitHub tidak tersedia. Workflow harus dijalankan setelah secrets yang diperlukan tersedia.
 
 
@@ -117,3 +117,9 @@ Lihat `docs/saran-sparepart.md` untuk sumber, tanggal tinjau 21 Desember 2026 da
 - AAPT memaketkan adaptive icon sebagai compiled resource, sehingga workflow tidak lagi meminta `res/mipmap-anydpi-v26/ic_launcher.xml` atau foreground vector sebagai file XML asli di dalam APK.
 - Pemeriksaan sekarang memastikan resource table APK benar-benar memuat launcher adaptive/round, foreground, monochrome, dan background, serta memeriksa ikon sumber kustom sebelum build.
 - Signing APK, kecocokan SHA-256 sertifikat keystore, package, versionCode/versionName, dan urutan upload sesudah semua verifikasi tetap diwajibkan. Perubahan ini memperbaiki langkah validasi yang gagal pada run sebelumnya; belum membuktikan APK release baru telah diterbitkan.
+
+
+## Penamaan rilis seragam (21 Desember 2026)
+
+- Tag, judul rilis, versionName, dan nama berkas APK kini memakai versi yang sama: tag `v<versi>` (mis. `v1.6.16.1`), judul rilis `Stoky <versi>`, dan berkas `StokHP-<versi>.apk`. Pola lama `release-<run-id>-<percobaan>` dan `debug-build-*` tidak dipakai lagi, sehingga halaman Releases tidak lagi menumpuk tag acak.
+- Artifact Actions memakai nama yang sama dengan berkas APK (`StokHP-1.6.<nomor-run>.<percobaan>`).
