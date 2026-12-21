@@ -21,10 +21,10 @@
       // Merek HP kompatibilitas dipisahkan dari merek/pabrikan sparepart.
       const PHONE_BRAND_ALIASES = [
         ['Oppo', /\boppo\b/i], ['Vivo', /\bvivo\b/i], ['Realme', /real\s*me|relme|relmer/i],
-        ['Xiaomi', /xiaomi|redmi|poco/i], ['Samsung', /samsung|galaxy/i], ['Infinix', /infinix/i],
-        ['iPhone', /iphone|apple/i], ['Tecno', /\btecno\b/i], ['itel', /\bitel\b/i],
-        ['Huawei', /huawei|honor/i], ['Asus', /\basus\b|zenfone|rog phone/i], ['Lenovo', /lenovo|legion phone/i],
-        ['Motorola', /motorola|moto\s*[gex]/i], ['Nokia', /\bnokia\b/i], ['Sony', /sony|xperia/i], ['Google Pixel', /google pixel|pixel\s*[0-9]/i]
+        ['Xiaomi', /xiaomi|redmi|\bpoco\b|pocophone/i], ['Samsung', /samsung|galaxy/i], ['Infinix', /infinix/i],
+        ['iPhone', /iphone|\bapple\b/i], ['Tecno', /\btecno\b/i], ['itel', /\bitel\b/i],
+        ['Huawei', /huawei|honor/i], ['Asus', /\basus\b|zenfone|rog phone/i], ['Lenovo', /lenovo|\blegion\b|legion duel/i],
+        ['Motorola', /motorola|\bmoto\b|moto\s*[gexz]\s*\d/i], ['Nokia', /\bnokia\b/i], ['Sony', /sony|xperia/i], ['Google Pixel', /google pixel|pixel\s*[0-9]/i]
       ];
       const PART_BRAND_ALIASES = [
         ['Black Meetoo', /black\s*meetoo|\bmeetoo\b/i], ['ORI Super', /\bori\s*super\b/i], ['ORI 120%', /\bori\s*120\s*%/i]
