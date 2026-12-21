@@ -57,7 +57,7 @@ Lihat `docs/saran-sparepart.md` untuk sumber, tanggal tinjau 21 Desember 2026 da
 - Manifest aplikasi hanya mendeklarasikan `INTERNET`; APK hasil merge juga membawa `ACCESS_NETWORK_STATE` dan izin internal AndroidX dari dependensi. Tidak ada izin `CAMERA`/storage/media luas; foto dibuka lewat system camera/file picker, backup/ekspor lewat Storage Access Framework.
 - Build lokal terverifikasi: `assembleDebug` berhasil dengan JDK 17 / Android SDK API 34; APK `com.stoky.kyy`, `1.6-debug.1.1`, signature debug valid. Package ID tetap sama dengan ZIP sumber asli.
 - Validasi: `npm test` 111 lulus, 0 gagal; YAML dan seluruh blok bash workflow lolos syntax check. Uji lokal ini tidak membuat atau mengunggah GitHub Release; unggahan Release dijalankan saat workflow dipush/dijalankan di GitHub.
-- Lihat README untuk langkah menjalankan workflow, mengunduh APK dari tab Releases (atau Actions artifact), membuat Backup JSON, serta batasan signature debug dan pembaruan.
+- Lihat `docs/panduan-teknis.md` untuk langkah menjalankan workflow, mengunduh APK dari tab Releases (atau Actions artifact), membuat Backup JSON, serta batasan signature debug dan pembaruan.
 
 
 ## UI Home dan Pengaturan (21 Desember 2026)
@@ -75,7 +75,7 @@ Lihat `docs/saran-sparepart.md` untuk sumber, tanggal tinjau 21 Desember 2026 da
 - Workflow mengambil histori penuh dan meminta GitHub membuat catatan perubahan dari commit/PR sejak Release sebelumnya.
 - Halaman Release menyebut nama file APK, versi aplikasi, identitas package, serta catatan signature debug dan risiko uninstall.
 - Jika API GitHub tidak tersedia atau belum ada histori Release, workflow fallback ke ringkasan commit sejak tag terbaru atau 20 commit terbaru; tanpa histori pun Release tetap memiliki catatan fallback yang jelas.
-- README menjelaskan perilaku catatan otomatis. Tidak ada credential/secrets tambahan; memakai token bawaan workflow yang sudah diperlukan untuk membuat Release.
+- `docs/panduan-teknis.md` menjelaskan perilaku catatan otomatis. Tidak ada credential/secrets tambahan; memakai token bawaan workflow yang sudah diperlukan untuk membuat Release.
 
 
 ## Runtime GitHub Actions Node.js 24 (21 Desember 2026)
