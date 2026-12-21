@@ -1,0 +1,10 @@
+node_modules/
+android/
+node_modules/
+.env
+.env.*
+*.log
+node_modules/
+.env
+.env.*
+*.log

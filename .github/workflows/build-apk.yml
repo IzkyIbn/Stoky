@@ -1,0 +1,345 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Tipe kenaikan versi otomatis (jika custom_version kosong)'
+        required: false
+        default: 'patch'
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+      custom_version:
+        description: 'Versi manual opsional (contoh: v1.2.0)'
+        required: false
+        default: ''
+        type: string
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Hitung versi SemVer otomatis
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --tags --force || true
+
+          CUSTOM="${{ github.event.inputs.custom_version }}"
+          BUMP_INPUT="${{ github.event.inputs.bump }}"
+
+          if [ -n "$CUSTOM" ]; then
+            RAW_VER="${CUSTOM#v}"
+            if ! echo "$RAW_VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "Format custom_version tidak valid: $CUSTOM (gunakan v1.0.0 atau 1.0.0)"
+              exit 1
+            fi
+            NEW_TAG="v${RAW_VER}"
+            VERSION_NAME="$RAW_VER"
+          else
+            LATEST_TAG="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1 || true)"
+
+            if [ -z "$LATEST_TAG" ]; then
+              NEW_TAG="v1.0.0"
+              VERSION_NAME="1.0.0"
+            else
+              BASE="${LATEST_TAG#v}"
+              IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE"
+              COMMIT_MSG="$(git log -1 --pretty=%B)"
+
+              if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ -n "$BUMP_INPUT" ]; then
+                BUMP="$BUMP_INPUT"
+              elif echo "$COMMIT_MSG" | grep -Eqi '(BREAKING CHANGE|\[major\])'; then
+                BUMP="major"
+              elif echo "$COMMIT_MSG" | grep -Eqi '(^feat(\(.+\))?:|\[minor\])'; then
+                BUMP="minor"
+              else
+                BUMP="patch"
+              fi
+
+              case "$BUMP" in
+                major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
+                minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
+                *) PATCH=$((PATCH + 1)) ;;
+              esac
+
+              VERSION_NAME="${MAJOR}.${MINOR}.${PATCH}"
+              NEW_TAG="v${VERSION_NAME}"
+            fi
+          fi
+
+          if git rev-parse "$NEW_TAG" >/dev/null 2>&1; then
+            echo "Tag $NEW_TAG sudah ada."
+            exit 1
+          fi
+
+          VERSION_CODE="${{ github.run_number }}"
+          APK_FILENAME="StokHP-${NEW_TAG}.apk"
+
+          {
+            echo "tag=${NEW_TAG}"
+            echo "name=${VERSION_NAME}"
+            echo "code=${VERSION_CODE}"
+            echo "apk_file=${APK_FILENAME}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          if [ -f "package-lock.json" ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Rekonstruksi struktur folder www & android-native dari root
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p www/css www/js www/worker
+
+          if [ -f "index.html" ] && [ ! -f "www/index.html" ]; then
+            cp "index.html" "www/index.html"
+          fi
+
+          if [ -f "styles.css" ] && [ ! -f "www/css/styles.css" ]; then
+            cp "styles.css" "www/css/styles.css"
+          fi
+
+          if [ -f "worker.js" ] && [ ! -f "www/worker/worker.js" ]; then
+            cp "worker.js" "www/worker/worker.js"
+          fi
+
+          for f in [0-9][0-9]-*.js; do
+            if [ -e "$f" ] && [ ! -f "www/js/$f" ]; then
+              cp "$f" "www/js/$f"
+            fi
+          done
+
+          # Terima layout lama (file Java di root) maupun layout proyek (android-native/).
+          for f in MainActivity.java MlOcrPlugin.java CsvExportPlugin.java; do
+            if [ -f "$f" ] && [ ! -f "android-native/$f" ]; then
+              mkdir -p android-native
+              cp "$f" "android-native/$f"
+            fi
+          done
+          if [ -d "res" ] && [ ! -d "android-native/res" ]; then
+            mkdir -p android-native
+            cp -R res android-native/res
+          fi
+
+          test -f "www/index.html"
+          test -f "www/css/styles.css"
+
+      - name: Normalisasi path relatif di www/index.html
+        shell: bash
+        run: |
+          set -euo pipefail
+          HTML="www/index.html"
+          test -f "$HTML"
+          sed -i -E 's#(href|src)="/(css|js|worker|assets)/#\1="./\2/#g' "$HTML"
+          sed -i -E 's#worker/worker\.js#./worker/worker.js#g' "$HTML"
+
+      - name: Validasi identitas aplikasi Stoky
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const c=require("./capacitor.config.json"); if(c.appId!=="com.stoky.kyy"||c.appName!=="Stoky"){console.error(`Identitas salah: appId=${c.appId}, appName=${c.appName}`);process.exit(1)}'
+          echo "PASS: Capacitor appId com.stoky.kyy dan label Stoky."
+
+      - name: Pastikan platform Android tersedia
+        run: |
+          set -euo pipefail
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+
+      - name: Salin semua plugin Android native
+        shell: bash
+        run: |
+          set -euo pipefail
+          MAIN_JAVA="$(find android/app/src/main/java -type f -name 'MainActivity.java' -print -quit)"
+          if [ -z "$MAIN_JAVA" ]; then
+            echo "Gagal: Capacitor tidak membuat MainActivity.java di android/app/src/main/java."
+            exit 1
+          fi
+          TARGET_DIR="$(dirname "$MAIN_JAVA")"
+          sed -i -E 's#namespace "[^"]+"#namespace "com.stoky.kyy"#; s#applicationId "[^"]+"#applicationId "com.stoky.kyy"#' android/app/build.gradle
+          grep -Fq 'namespace "com.stoky.kyy"' android/app/build.gradle || { echo "Gagal: namespace Gradle harus com.stoky.kyy."; exit 1; }
+          grep -Fq 'applicationId "com.stoky.kyy"' android/app/build.gradle || { echo "Gagal: applicationId Gradle harus com.stoky.kyy."; exit 1; }
+          test -f "android-native/MainActivity.java" || { echo "Gagal: android-native/MainActivity.java tidak ada."; exit 1; }
+          test -f "android-native/MlOcrPlugin.java" || { echo "Gagal: android-native/MlOcrPlugin.java tidak ada."; exit 1; }
+          MAIN_PACKAGE="$(sed -n 's/^package[[:space:]]\+\([^;]*\);.*/\1/p' android-native/MainActivity.java | head -n1)"
+          [ -n "$MAIN_PACKAGE" ] || { echo "Gagal: deklarasi package MainActivity tidak ditemukan."; exit 1; }
+          [ "$MAIN_PACKAGE" = "com.stoky.kyy" ] || { echo "Gagal: package native harus com.stoky.kyy, ditemukan $MAIN_PACKAGE."; exit 1; }
+          for src in android-native/*.java; do
+            [ -f "$src" ] || continue
+            SOURCE_PACKAGE="$(sed -n 's/^package[[:space:]]\+\([^;]*\);.*/\1/p' "$src" | head -n1)"
+            if [ -n "$SOURCE_PACKAGE" ] && [ "$SOURCE_PACKAGE" != "$MAIN_PACKAGE" ]; then
+              echo "Gagal: package $SOURCE_PACKAGE pada $src tidak sama dengan $MAIN_PACKAGE."
+              exit 1
+            fi
+            cp "$src" "$TARGET_DIR/"
+          done
+          if grep -q 'registerPlugin(CsvExportPlugin.class)' "$TARGET_DIR/MainActivity.java"; then
+            test -f "$TARGET_DIR/CsvExportPlugin.java" || { echo "Gagal: MainActivity mendaftarkan CsvExportPlugin, tetapi sumber plugin tidak tersalin."; exit 1; }
+            grep -q '@CapacitorPlugin(name = "CsvExport")' "$TARGET_DIR/CsvExportPlugin.java" || { echo 'Gagal: nama plugin harus cocok dengan CsvExport di JavaScript.'; exit 1; }
+            grep -q '^import androidx.activity.result.ActivityResult;' "$TARGET_DIR/CsvExportPlugin.java" || { echo 'Gagal: CsvExportPlugin harus memakai androidx.activity.result.ActivityResult (Capacitor 6).' ; exit 1; }
+          fi
+          if grep -q 'registerPlugin(AppThemePlugin.class)' "$TARGET_DIR/MainActivity.java"; then
+            test -f "$TARGET_DIR/AppThemePlugin.java" || { echo "Gagal: AppThemePlugin tidak tersalin."; exit 1; }
+            grep -q '@CapacitorPlugin(name = "AppTheme")' "$TARGET_DIR/AppThemePlugin.java" || { echo 'Gagal: nama plugin tema harus AppTheme.'; exit 1; }
+            grep -q 'void setTheme(PluginCall call)' "$TARGET_DIR/AppThemePlugin.java" || { echo 'Gagal: metode setTheme tidak ditemukan.'; exit 1; }
+          fi
+          test -f android-native/res/mipmap-anydpi-v26/ic_launcher.xml || { echo "Gagal: ikon launcher adaptif ic_launcher.xml tidak ada."; exit 1; }
+          test -f android-native/res/mipmap-anydpi-v26/ic_launcher_round.xml || { echo "Gagal: ikon launcher round tidak ada."; exit 1; }
+          for icon_xml in android-native/res/mipmap-anydpi-v26/ic_launcher.xml android-native/res/mipmap-anydpi-v26/ic_launcher_round.xml; do grep -q 'android:drawable="@drawable/ic_launcher_monochrome"' "$icon_xml" || { echo "Gagal: adaptive icon kehilangan layer monochrome di $icon_xml."; exit 1; }; done
+          test -f android-native/res/drawable/ic_launcher_foreground.xml || { echo "Gagal: foreground ikon tidak ada."; exit 1; }
+          test -f android-native/res/drawable/ic_launcher_monochrome.xml || { echo "Gagal: ikon monochrome Android 13+ tidak ada."; exit 1; }
+          test -f android-native/res/values/ic_launcher_background.xml || { echo "Gagal: warna latar ikon tidak ada."; exit 1; }
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do test -s "android-native/res/mipmap-${density}/ic_launcher.png" || { echo "Gagal: PNG launcher ${density} tidak ada."; exit 1; }; done
+          cp -R android-native/res/. android/app/src/main/res/
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          grep -q 'android:icon="@mipmap/ic_launcher"' "$MANIFEST" || { echo "Gagal: manifest tidak menunjuk ikon launcher."; exit 1; }
+          grep -q 'android:roundIcon="@mipmap/ic_launcher_round"' "$MANIFEST" || { echo "Gagal: manifest tidak menunjuk ikon round."; exit 1; }
+          STRINGS="android/app/src/main/res/values/strings.xml"
+          test -f "$STRINGS" || { echo "Gagal: strings.xml Android tidak ada."; exit 1; }
+          sed -i -E 's#(<string name="app_name">)[^<]*(</string>)#\1Stoky\2#; s#(<string name="title_activity_main">)[^<]*(</string>)#\1Stoky\2#; s#(<string name="package_name">)[^<]*(</string>)#\1com.stoky.kyy\2#; s#(<string name="custom_url_scheme">)[^<]*(</string>)#\1com.stoky.kyy\2#' "$STRINGS"
+          echo "Ikon adaptif dan fallback tervalidasi; label Stoky dan package com.stoky.kyy."
+          echo "Sumber Java yang akan dikompilasi:"
+          find "$TARGET_DIR" -maxdepth 1 -type f -name '*.java' -printf '%f\n' | sort
+
+      - name: Tambah izin kamera dan internet
+        run: |
+          set -euo pipefail
+          M="android/app/src/main/AndroidManifest.xml"
+          grep -q "android.permission.CAMERA" "$M" || sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <application#' "$M"
+          grep -q "android.permission.INTERNET" "$M" || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET" />\n    <application#' "$M"
+
+      - name: Tambah dependensi ML Kit OCR ke build.gradle
+        run: |
+          set -euo pipefail
+          G="android/app/build.gradle"
+          if ! grep -q "com.google.mlkit:text-recognition" "$G"; then
+            sed -i '/dependencies {/a \    implementation "com.google.mlkit:text-recognition:16.0.1"' "$G"
+          fi
+
+      - name: Update versionName & versionCode
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          set -euo pipefail
+          G="android/app/build.gradle"
+          sed -i -E "s/versionCode[[:space:]]+[0-9]+/versionCode ${VERSION_CODE}/" "$G"
+          sed -i -E "s/versionName[[:space:]]+\"[^\"]+\"/versionName \"${VERSION_NAME}\"/" "$G"
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Pastikan foreground ikon kustom menang atas ikon default Capacitor
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE="android-native/res/drawable-v24/ic_launcher_foreground.xml"
+          TARGET="android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml"
+          test -s "$SOURCE" || { echo "Gagal: foreground drawable-v24 yang menimpa ikon Android default tidak ada."; exit 1; }
+          grep -Fq 'M43,27 L65,27' "$SOURCE" || { echo "Gagal: foreground drawable-v24 bukan logo Toko Sparepart."; exit 1; }
+          if grep -Fq 'M66.94,46.02' "$SOURCE"; then echo "Gagal: foreground masih berisi maskot Android bawaan Capacitor."; exit 1; fi
+          mkdir -p "$(dirname "$TARGET")"
+          cp "$SOURCE" "$TARGET"
+          cmp -s "$SOURCE" "$TARGET" || { echo "Gagal: foreground kustom tidak tersalin setelah cap sync."; exit 1; }
+          echo "PASS: mengganti foreground Android v24 bawaan (maskot) dengan ikon Toko Sparepart."
+
+      - name: Audit aset ter-bundle di APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSETS_DIR="android/app/src/main/assets/public"
+          test -f "${ASSETS_DIR}/index.html"
+          test -f "${ASSETS_DIR}/css/styles.css"
+          test -f "${ASSETS_DIR}/js/00-errors.js"
+          test -f "${ASSETS_DIR}/worker/worker.js"
+
+      - name: Bangun APK
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew assembleDebug
+
+      - name: Verifikasi ikon launcher di APK hasil kompilasi
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK" || { echo "Gagal: APK debug tidak dibuat."; exit 1; }
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -n1)"
+          test -n "$AAPT" || { echo "Gagal: aapt tidak ditemukan."; exit 1; }
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > /tmp/stokhp-apk-manifest.txt
+          "$AAPT" dump resources "$APK" > /tmp/stokhp-apk-resources.txt
+          "$AAPT" dump badging "$APK" > /tmp/stokhp-apk-badging.txt
+          grep -q "package: name='com.stoky.kyy'" /tmp/stokhp-apk-badging.txt || { echo "Gagal: application ID APK bukan com.stoky.kyy."; exit 1; }
+          grep -q 'android:icon' /tmp/stokhp-apk-manifest.txt || { echo "Gagal: APK tidak menyetel android:icon."; exit 1; }
+          grep -q 'android:roundIcon' /tmp/stokhp-apk-manifest.txt || { echo "Gagal: APK tidak menyetel android:roundIcon."; exit 1; }
+          grep -Fq 'mipmap/ic_launcher:' /tmp/stokhp-apk-resources.txt || { echo "Gagal: resource ikon launcher tidak terpaket."; exit 1; }
+          grep -Fq 'mipmap/ic_launcher_round:' /tmp/stokhp-apk-resources.txt || { echo "Gagal: resource ikon round tidak terpaket."; exit 1; }
+          grep -Fq 'drawable/ic_launcher_monochrome:' /tmp/stokhp-apk-resources.txt || { echo "Gagal: resource monochrome tidak terpaket."; exit 1; }
+          "$AAPT" dump xmltree "$APK" res/mipmap-anydpi-v26/ic_launcher.xml > /tmp/stokhp-apk-adaptive-icon.txt
+          grep -q 'E: foreground' /tmp/stokhp-apk-adaptive-icon.txt || { echo "Gagal: ikon adaptif APK tidak memiliki foreground."; exit 1; }
+          grep -q 'E: monochrome' /tmp/stokhp-apk-adaptive-icon.txt || { echo "Gagal: ikon adaptif APK tidak memiliki layer monochrome."; exit 1; }
+          ICON_ID="$(grep -A2 'E: foreground' /tmp/stokhp-apk-adaptive-icon.txt | sed -n 's/.*=@0x\([0-9a-fA-F]*\).*/\1/p' | head -n1)"
+          test -n "$ICON_ID" || { echo "Gagal: referensi foreground ikon adaptif tidak dapat dibaca."; exit 1; }
+          grep -Fq "resource 0x${ICON_ID} com.stoky.kyy:drawable/ic_launcher_foreground:" /tmp/stokhp-apk-resources.txt || { echo "Gagal: adaptive icon tidak mereferensikan foreground resource yang terpaket."; exit 1; }
+          "$AAPT" dump xmltree "$APK" res/drawable-v24/ic_launcher_foreground.xml > /tmp/stokhp-apk-effective-foreground.txt
+          grep -Fq 'M43,27 L65,27' /tmp/stokhp-apk-effective-foreground.txt || { echo "Gagal: foreground efektif di APK bukan ikon Toko Sparepart."; exit 1; }
+          if grep -Fq 'M66.94,46.02' /tmp/stokhp-apk-effective-foreground.txt; then echo "Gagal: APK masih memakai maskot Android default."; exit 1; fi
+          grep -q "application-label:'Stoky'" /tmp/stokhp-apk-badging.txt || { echo "Gagal: label APK bukan Stoky."; exit 1; }
+          echo "PASS: APK terverifikasi ber-package com.stoky.kyy, berlabel Stoky, dan membawa ikon launcher kustom."
+
+      - name: Ganti nama APK sesuai versi
+        env:
+          APK_FILE: ${{ steps.version.outputs.apk_file }}
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "$APK_FILE"
+
+      - name: Upload Artifact APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: StokHP-${{ steps.version.outputs.tag }}
+          path: ${{ steps.version.outputs.apk_file }}
+
+      - name: Terbitkan GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: StokHP ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+          files: ${{ steps.version.outputs.apk_file }}
