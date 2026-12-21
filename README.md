@@ -129,14 +129,14 @@ Jika error menyebut `cannot find symbol ActivityResult` di `CsvExportPlugin.java
 
 ## Saran Sparepart (fitur baru)
 
-Fitur Saran Sparepart memisahkan LCD/Display dari sparepart lain, menampilkan alasan, tingkat keyakinan kualitatif, tautan sumber, tanggal riset (21 Desember 2026), dan peringatan kompatibilitas. Ini shortlist dari katalog publik, bukan ranking penjualan nasional. “A18K” diperlakukan sebagai istilah listing yang belum tervalidasi, bukan kompatibilitas universal. Simpan kandidat restock memerlukan konfirmasi dan hanya membuat daftar pengingat lokal, tidak mengubah stok/SKU. Rincian sumber dan logika ada di `docs-saran-sparepart.md`.
+Fitur Saran Sparepart memisahkan LCD/Display dari sparepart lain, menampilkan alasan, tingkat keyakinan kualitatif, tautan sumber, tanggal riset (21 Desember 2026), dan peringatan kompatibilitas. Ini shortlist dari katalog publik, bukan ranking penjualan nasional. “A18K” diperlakukan sebagai istilah listing yang belum tervalidasi, bukan kompatibilitas universal. Simpan kandidat restock memerlukan konfirmasi dan hanya membuat daftar pengingat lokal, tidak mengubah stok/SKU. Rincian sumber dan logika ada di `docs/saran-sparepart.md`.
 
 
 ## Saran Sparepart v1.6: identitas HP dan model baterai
 
 Kartu rekomendasi kini memisahkan merek/nama HP, seri, kode model perangkat, komponen, dan kode model baterai. Ada empat kartu baterai dengan kode referensi EB-BA156ABY (Galaxy A15), EB-BA166ABY (Galaxy A16), BLPA21 (OPPO A18), dan BN59 (Redmi Note 10); kode serta batas kompatibilitas ditampilkan bersama sumber dan catatan pemeriksaan fisik. LCD, baterai, dan komponen lain memiliki kelompok terpisah.
 
-Urutan memanfaatkan SKU kategori/model yang cocok dan di bawah ambang stok lokal, lalu jumlah sumber yang langsung menyebut kode/model. Ini bukan prediksi penjualan. Kandidat restock tetap memerlukan konfirmasi dan tidak mengubah stok. Lihat `docs-saran-sparepart.md` untuk sumber, batas bukti, dan metode ranking.
+Urutan memanfaatkan SKU kategori/model yang cocok dan di bawah ambang stok lokal, lalu jumlah sumber yang langsung menyebut kode/model. Ini bukan prediksi penjualan. Kandidat restock tetap memerlukan konfirmasi dan tidak mengubah stok. Lihat `docs/saran-sparepart.md` untuk sumber, batas bukti, dan metode ranking.
 
 
 **Catatan update APK release:** jika sertifikat signing tidak sama dengan APK terpasang, Android dapat menolak pembaruan. Ekspor Backup JSON sebelum uninstall karena uninstall menghapus data lokal; setelah memasang APK baru, impor kembali backup. Gunakan keystore release yang sama untuk menghindari kondisi ini.
@@ -154,3 +154,22 @@ Urutan memanfaatkan SKU kategori/model yang cocok dan di bawah ambang stok lokal
 - Pada Xiaomi 2201117TG yang terhubung saat revisi, perangkat melaporkan Android 16 / API 36 dan launcher default **Infinity-X Launcher** (`com.android.launcher3`). API pin shortcut tersedia di Android modern, tetapi dialog launcher dan penambahan pintasan belum bisa diuji langsung di perangkat ini; kompatibilitas aktual diperiksa saat tombol ditekan.
 - Tidak ada izin Android baru yang ditambahkan; manifest app tetap hanya meminta `INTERNET`.
 - Versi sumber APK: `1.6-release.5.1` (versionCode `100005`). APK Release final baru dapat diterbitkan setelah GitHub Actions memvalidasi signing key release.
+
+## Kebijakan SKU & Data Bersih
+
+- **Nomor SKU lanjut, tidak reset.** Impor nota/CSV dan tambah barang selalu memakai nomor lanjutan dari SKU
+  tertinggi yang ada (stok terakhir `SKU-045` → nota baru `SKU-046`, `SKU-047`, ...). Kode sementara hasil OCR/AI
+  (`OCR-`, `AI-`, `NOTA-`, `CSV-`, `FOTO-`) selalu diganti nomor seri saat disimpan, dan SKU dari berkas yang
+  sudah terpakai dialihkan otomatis lalu dilaporkan.
+- **Peringatan SKU kembar.** Pratinjau impor menampilkan penomoran yang akan dipakai, dan panel **Kesehatan Data**
+  di Dashboard menunjukkan jumlah SKU kembar serta barang tanpa SKU lengkap dengan tombol perbaikan
+  (`Rapikan SKU`, `Isi SKU Otomatis`).
+- **Saran penggabungan baris kembar.** Barang dengan nama + model sama (mis. `Fleksibel Vivo Y91`, `Fleksibel
+  Redmi 10`) dideteksi dan bisa digabung: stok dijumlahkan, modal/jual jadi rata-rata berbobot stok, ambang
+  paling konservatif, SKU terkecil dipertahankan. Modal `0` dianggap belum tercatat sehingga tidak menurunkan
+  modal barang yang sudah ada.
+- **CSV bersih.** Tombol **Ekspor CSV Bersih** pada panel Kesehatan Data menulis `stok-hp-bersih.csv` sesuai
+  format `template-stokhp.csv` v1. Di komputer, jalankan
+  `node scripts/rapikan-stok-csv.mjs stok-masuk.csv stok-hp-bersih.csv` (atau `npm run rapikan-csv -- …`).
+- Rincian teknis dan aturan perhitungan ada di `docs/sku-dan-data.md`; logika SKU di `www/js/sku-utils.js` diuji
+  oleh `tests/sku-utils.test.js`.

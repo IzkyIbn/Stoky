@@ -9,6 +9,7 @@
     "@capacitor/core": "^6.2.0"
   },
   "scripts": {
-    "test": "node tests/run-tests.js && node tests/release-hardening.test.js && node tests/permissions.test.js"
+    "test": "node tests/run-tests.js && node tests/sku-utils.test.js && node tests/release-hardening.test.js && node tests/permissions.test.js",
+    "rapikan-csv": "node scripts/rapikan-stok-csv.mjs"
   }
 }
