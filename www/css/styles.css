@@ -372,3 +372,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(max-width:380px){.brand{gap:7px}.brand-mark{flex-basis:46px;width:46px;height:46px}.brand-name{max-width:52vw;font-size:16px}.offline-chip{font-size:7px}}
 
 @media(prefers-reduced-motion:reduce){.settings-gear-icon{transition:none!important}.settings-gear-btn:hover .settings-gear-icon,.settings-tab:hover .settings-gear-icon{transform:none!important;filter:none!important}}
+
+/* Geser antar tab: animasi singkat pada kolom utama. Elemen berposisi fixed (navigasi bawah, modal, toast)
+   berada di luar .main-col, jadi transformasi di sini tidak menggeser navigasi. */
+.main-col.swipe-next{animation:swipe-in-right .26s cubic-bezier(.22,.61,.36,1) both}
+.main-col.swipe-prev{animation:swipe-in-left .26s cubic-bezier(.22,.61,.36,1) both}
+.main-col.swipe-dragging{transition:none}
+@keyframes swipe-in-right{from{transform:translateX(22px);opacity:.62}to{transform:translateX(0);opacity:1}}
+@keyframes swipe-in-left{from{transform:translateX(-22px);opacity:.62}to{transform:translateX(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.main-col.swipe-next,.main-col.swipe-prev{animation:none}}
+@media print{.main-col.swipe-next,.main-col.swipe-prev{animation:none}}
