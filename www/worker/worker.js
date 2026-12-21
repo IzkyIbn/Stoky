@@ -10,6 +10,8 @@
 // cooldown sementara lalu dilewati, dan permintaan otomatis pindah ke kunci berikutnya. Bila satu permintaan memuat beberapa foto,
 // foto-foto itu dibagi ke beberapa kunci sekaligus (paralel) dengan batas jumlah yang wajar. Bila semua kunci habis, Worker membalas
 // error yang menjelaskannya (kunci mana yang cooldown dan berapa lama).
+// Perbaikan v9: seluruh bidang error (kind, status, retryAfterMs) ditulis di constructor dan saran Retry-After dibaca lewat
+// satu fungsi berpengaman, jadi tidak ada lagi pembacaan bidang yang belum pernah diisi.
 //
 // Pengaturan di dashboard Worker (Settings > Variables and Secrets):
 //   GEMINI_API_KEY   (Secret) satu kunci (cara lama); tetap didukung.
@@ -18,7 +20,8 @@
 //   GEMINI_MODEL     (opsional) satu atau beberapa nama model dipisah koma; bila kosong, model dipilih otomatis dari
 //                    daftar model yang tersedia untuk kunci Anda (nama model Google sering berganti).
 //   AI_PARALLEL_KEYS (opsional) jumlah foto yang boleh diproses sekaligus pada kunci berbeda; "auto" (bawaan) = min(4, jumlah kunci sehat).
-//   AI_KEY_COOLDOWN_MS / AI_KEY_INVALID_COOLDOWN_MS (opsional) lama cooldown kunci kena limit / ditolak Google (bawaan 60 detik / 10 menit).
+//   AI_KEY_COOLDOWN_MS / AI_KEY_INVALID_COOLDOWN_MS (opsional) lama cooldown kunci kena limit / ditolak Google (bawaan 60 detik / 10 menit);
+//                    bila Google menyebut sendiri waktu tunggu yang lebih lama (header Retry-After), saran itu yang dipakai.
 //   APP_TOKEN        (opsional, Secret) bila diisi, aplikasi wajib mengirim token yang sama (cegah orang lain memakai kuota Anda).
 //   AI               (opsional) binding Workers AI untuk cadangan Llama; AI_MODEL (opsional) mengganti model Llama.
 const VERSION = "9";
@@ -137,11 +140,16 @@ function collectApiKeys(env) {
 const cooldowns = new Map();                               // id kunci -> { until, kind }; bertahan selama isolate Worker hidup
 const coolingLeft = (key, now = Date.now()) => Math.max(0, ((cooldowns.get(key.id) || {}).until || 0) - now);
 const isCooling = (key, now) => coolingLeft(key, now) > 0;
+// Lama cooldown satu kunci: ambil yang paling lama antara saran Google (Retry-After, bila ada) dan nilai bawaan,
+// jadi saran Google hanya bisa memperpanjang tunggu, tidak pernah mempersingkat di bawah nilai bawaan.
+// Pembacaan nilai memakai pengaman: retryAfterMs selalu angka (0 berarti Google tidak menyebut), dan hasil akhirnya
+// selalu angka supaya perhitungan waktu cooldown tidak pernah menerima NaN atau undefined.
 function cooldownMsFor(kind, e, env) {
-  if (e && Number.isFinite(e.retryAfterMs) && e.retryAfterMs > 0) return Math.min(e.retryAfterMs, COOLDOWN_MAX_MS); // hormati Retry-After Google
   const override = Number(kind === "key" ? env?.AI_KEY_INVALID_COOLDOWN_MS : env?.AI_KEY_COOLDOWN_MS);
-  if (Number.isFinite(override) && override >= 0) return Math.min(override, COOLDOWN_MAX_MS);
-  return Math.min(kind === "key" ? COOLDOWN_INVALID_MS : kind === "quota" ? COOLDOWN_QUOTA_MS : 0, COOLDOWN_MAX_MS);
+  const base = Number.isFinite(override) && override >= 0 ? override : (kind === "key" ? COOLDOWN_INVALID_MS : kind === "quota" ? COOLDOWN_QUOTA_MS : 0);
+  const retry = Number(e?.retryAfterMs);
+  const wait = Number.isFinite(retry) && retry > 0 ? Math.max(retry, base) : base;
+  return Math.max(0, Math.min(wait, COOLDOWN_MAX_MS));
 }
 function coolKey(key, e, env) {
   const ms = cooldownMsFor(e?.kind, e, env);
@@ -235,8 +243,16 @@ async function resolveModels(env, keys, warnings, tally) {
 }
 
 // ---------------------------------------------------------------- Gemini
+// Bidang yang dipakai dari luar (kind, status, retryAfterMs) diisi di constructor, bukan ditempelkan setelah error dibuat:
+// dengan begitu pemeriksa tipe di editor Worker mengenalnya (bidang yang tidak pernah dideklarasikan ditandai sebagai error),
+// dan pembacaan bidang itu tidak pernah bertemu undefined.
 class GeminiError extends Error {
-  constructor(message, kind, status) { super(message); this.kind = kind; this.status = status || 0; }
+  constructor(message, kind, status = 0) {
+    super(message);
+    this.kind = kind || "other";
+    this.status = Number(status) || 0;
+    this.retryAfterMs = 0;                                 // 0 = Google tidak menyebut kapan permintaan boleh dicoba lagi
+  }
 }
 // kind: key (kunci salah/diblokir), quota (kuota habis), missing (model tidak ada), overload (sibuk), bad (permintaan ditolak), net, other
 function classify(status, bodyText) {
@@ -250,6 +266,20 @@ function classify(status, bodyText) {
   return "other";
 }
 const apiMessage = bodyText => { try { return clip(JSON.parse(bodyText)?.error?.message || bodyText, 220); } catch (_) { return clip(bodyText, 220); } };
+// Google kadang menyebut sendiri kapan permintaan boleh dicoba lagi lewat header Retry-After, dalam detik ("26")
+// maupun tanggal HTTP ("Tue, 22 Dec 2026 01:00:00 GMT"). Pembacaan dibungkus pengaman: header yang tidak ada,
+// kosong, atau berisi nilai aneh menghasilkan 0 (bukan NaN), dan hasilnya dipotong agar tidak melebihi batas atas.
+function retryAfterMsOf(res) {
+  try {
+    const raw = String(res?.headers?.get?.("retry-after") ?? "").trim();
+    if (!raw) return 0;
+    const secs = Number(raw);
+    if (Number.isFinite(secs) && secs > 0) return Math.min(Math.ceil(secs * 1000), COOLDOWN_MAX_MS);
+    const at = Date.parse(raw);
+    if (Number.isFinite(at)) return Math.max(0, Math.min(at - Date.now(), COOLDOWN_MAX_MS));
+  } catch (_) { }
+  return 0;
+}
 
 async function geminiFetch(env, key, path, init = {}, tally) {
   if (tally && tally.n >= tally.max) throw new GeminiError(`Batas ${tally.max} panggilan AI per permintaan tercapai.`, "budget");
@@ -264,8 +294,7 @@ async function geminiFetch(env, key, path, init = {}, tally) {
   } finally { clearTimeout(timer); }
   if (!res.ok) {
     const err = new GeminiError(`Gemini HTTP ${res.status}: ${apiMessage(bodyText)}`, classify(res.status, bodyText), res.status);
-    const after = Number(res.headers?.get?.("retry-after"));                    // Google kadang menyebut sendiri kapan boleh dicoba lagi
-    if (Number.isFinite(after) && after > 0) err.retryAfterMs = Math.min(after * 1000, COOLDOWN_MAX_MS);
+    err.retryAfterMs = retryAfterMsOf(res);                                    // saran Google disimpan sebagai angka pada error
     throw err;
   }
   try { return JSON.parse(bodyText); }
