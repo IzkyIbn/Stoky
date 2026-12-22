@@ -113,7 +113,9 @@ const blok = (sel) => {
   });
   await test('skrip skenario emulator memakai klien CDP sendiri dan tidak punya jalan pintas SKIP', () => {
     assert.match(smoke, /STOKY_CDP/);
-    assert.match(smoke, /from cdp_ws import GalatCdp, KlienCdp/);
+    // Daftar kelas yang diimpor boleh bertambah (mis. GalatSambungan untuk galat transport);
+    // yang dijaga adalah kliennya tetap dari cdp_ws, bukan pustaka luar.
+    assert.match(smoke, /from cdp_ws import [A-Za-z, ]*KlienCdp/);
     assert.match(smoke, /screencap|tangkapan_layar/);
     // Komentar boleh menjelaskan alasan historisnya, jadi yang diperiksa hanya baris kode.
     const kodeSmoke = smoke.split('\n').filter((baris) => !baris.trim().startsWith('#')).join('\n');
@@ -122,6 +124,17 @@ const blok = (sel) => {
     assert.match(smoke, /daftar saran tidak menutupi chip filter/);
     assert.match(smoke, /minimal 44 px/);
     assert.match(smoke, /if __name__ == '__main__':/);
+  });
+  await test('pengulangan skenario emulator hanya untuk galat transport, bukan kegagalan aplikasi', () => {
+    // Jembatan DevTools di emulator bisa putus sendiri; itu bukan tanda aplikasinya salah. Fakta
+    // putus ditandai di bukti, dan hanya penanda itulah yang boleh memicu percobaan kedua.
+    assert.match(smoke, /'galat_transport': TRANSPORT\[0\]/);
+    assert.match(smoke, /TRANSPORT\[0\] = True/);
+    const tahap = workflowEmulator.split('uji-emulator:')[1].split('ringkas:')[0];
+    assert.match(tahap, /"galat_transport": true/);
+    assert.match(tahap, /percobaan 2/);
+    assert.match(tahap, /ram-size: 4096M/);
+    assert.match(tahap, /pm disable-user --user 0 com\.google\.android\.gms/);
   });
   await test('klien CDP emulator hanya memakai modul bawaan Python', () => {
     assert.match(cdp, /class KlienCdp/);
@@ -152,6 +165,37 @@ const blok = (sel) => {
     const lain = read('android/app/src/main/java/com/stoky/kyy/MainActivity.java');
     assert.equal(mainNative, lain, 'android-native/MainActivity.java harus sama dengan salinan di android/');
     assert.equal((mainNative.match(/{/g) || []).length, (mainNative.match(/}/g) || []).length);
+  });
+
+  console.log('\nDaftar Stok gaya folder & kolom angka otomatis');
+  await test('tab Stok punya tombol Folder/Tabel, wadah folder, dan penanda baris yang sama di kedua tampilan', () => {
+    const html = read('www/index.html');
+    for (const id of ['stockViewFolder', 'stockViewTable', 'folderToggleAll', 'stockTableWrap', 'stockFolders']) {
+      assert.ok(html.includes(`id="${id}"`), `#${id} hilang dari www/index.html`);
+    }
+    const inv = read('www/js/03-inventory.js');
+    assert.ok(inv.includes('data-row-id'), 'baris barang wajib memakai penanda data-row-id di mode folder maupun tabel');
+    // Mode folder membawa penanda yang sama, jadi hitungan baris & sorotan tujuan tidak boleh
+    // bergantung pada #tbody. Ini yang membuat tab Stok tidak lagi terlihat "nyangkut" di mode folder.
+    const e2e = read('tests/e2e/tab_nyangkut.py');
+    assert.match(e2e, /#stockFolders \[data-row-id\]/, 'uji tab harus menghitung baris di kedua tampilan');
+    assert.ok(!/querySelectorAll\('#tbody tr'\)/.test(e2e), 'uji tab tidak boleh menghitung hanya #tbody');
+  });
+  await test('kolom angka: 0 dikosongkan saat ditekan dan kembali ke 0 kalau ditinggal kosong', () => {
+    const core = read('www/js/02-core.js');
+    assert.match(core, /nilaiKolomSaatFokus/);
+    assert.match(core, /nilaiKolomSaatBlur/, 'aturan blur wajib ada supaya kolom yang ditinggal kosong tidak jadi kosong/NaN');
+    assert.match(core, /aktifkanKolomAngkaOtomatis/);
+    const init = read('www/js/09-init.js');
+    assert.match(init, /aktifkanKolomAngkaOtomatis\(document\.querySelectorAll\('input\.num\[type="number"\]'\)\)/,
+      'pemasangan kolom angka otomatis wajib terjadi saat aplikasi dibuka');
+    const html = read('www/index.html');
+    assert.match(html, /id="cBuy" class="input num" type="number"[^>]*value="0"/);
+  });
+  await test('skenario emulator menguji folder kategori dan kolom harga kosong', () => {
+    assert.match(smoke, /layar-folder-stok\.png/, 'bukti gambar folder wajib diambil');
+    assert.match(smoke, /angka 0 bawaan langsung hilang/, 'skenario kolom Modal wajib diuji di emulator');
+    assert.match(smoke, /kembali ke 0/, 'skenario kolom ditinggal kosong wajib diuji di emulator');
   });
 
   console.log(`\n${pass} lulus, ${fail} gagal`);

@@ -6,6 +6,9 @@
       let photoOcrTexts = [];
       let items = [], logs = [], cart = [], cartMode = 'OUT', prevItems = [], recentQ = [];
       let expScope = 'ALL', confirmFn = null, toastTimer = null, invIdx = -1, cartIdx = -1;
+      // Cara membaca daftar Stok: 'folder' mengelompokkan barang per kategori, 'tabel' menampilkan
+      // daftar datar seperti sebelumnya. Pilihan terakhir diingat di localStorage (K_STOCK_VIEW).
+      let stockViewMode = 'folder';
       // Kunci bersama: OCR dan AI membaca nota memakai variabel yang sama (foto, teks OCR, pratinjau),
       // jadi keduanya tidak boleh berjalan bersamaan. Satu proses nota pada satu waktu.
       let receiptJobBusy = false;
@@ -14,6 +17,24 @@
       const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
       const rp = (n) => 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
       const slugify = (s) => String(s || 'toko').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'toko';
+
+      // Kolom angka (mis. Modal dan Jual) sering dibuka dengan isi bawaan "0". Isi itu dikosongkan
+      // begitu kolom difokus supaya harga bisa langsung diketik, lalu dikembalikan ke isi bawaannya
+      // bila kolom ditinggal kosong agar penyimpanan tetap menerima nilai 0 tanpa error.
+      const nilaiKolomSaatFokus = (nilai) => {
+        const teks = String(nilai ?? '').trim();
+        if (teks === '') return String(nilai ?? '');
+        return Number(teks) === 0 ? '' : String(nilai);
+      };
+      // Ditinggal kosong: kembalikan ke 0. Jadi nilai yang tersimpan tidak pernah kosong/tak terbaca.
+      const nilaiKolomSaatBlur = (nilai) => (String(nilai ?? '').trim() === '' ? '0' : String(nilai));
+      const aktifkanKolomAngkaOtomatis = (kolom) => {
+        (kolom || []).forEach((el) => {
+          if (!el || typeof el.addEventListener !== 'function') return;
+          el.addEventListener('focus', () => { el.value = nilaiKolomSaatFokus(el.value); });
+          el.addEventListener('blur', () => { el.value = nilaiKolomSaatBlur(el.value); });
+        });
+      };
 
       // Di WebView Android, ketukan bisa hilang kalau isi daftar digambar ulang tepat setelah jari
       // menekan: peristiwa "click" tidak pernah sampai ke tombol yang ditekan, sehingga tombolnya

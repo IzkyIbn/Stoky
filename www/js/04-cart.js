@@ -108,7 +108,7 @@
       };
       // "Kelola Stok": kata kunci barang dipertahankan sebagai fokus kerja, dan tab Stok menampilkan
       // penjelas bahwa daftarnya sedang disaring kriteria dari tab Cari (lihat #stockFilterNote).
-      $('searchResults').onclick = (e) => { const btn = e.target.closest('[data-search-manage]'); if (!btn) return; const it = items.find(x => x.id === btn.dataset.searchManage); if (!it) return; $('qInput').value = it.name; renderInventory(); switchView('viewStock'); requestAnimationFrame(() => focusStockRow(it.id)); };
+      $('searchResults').onclick = (e) => { const btn = e.target.closest('[data-search-manage]'); if (!btn) return; const it = items.find(x => x.id === btn.dataset.searchManage); if (!it) return; $('qInput').value = it.name; bukaFolderKategori(it.category); renderInventory(); switchView('viewStock'); requestAnimationFrame(() => focusStockRow(it.id)); };
       document.querySelectorAll('[data-stock-filter]').forEach(btn => { btn.onclick = () => { $('fStatus').value = btn.dataset.stockFilter; $('qInput').value = ''; $('fCat').value = $('fBrand').value = 'ALL'; renderInventory(); }; });
 
       /* Dashboard & Quick Triggers */

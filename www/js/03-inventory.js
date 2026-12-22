@@ -12,6 +12,70 @@ function stockFilterNoteText(q, cat, brand) {
   if (brand && brand !== 'ALL') parts.push(`merek ${brand}`);
   return parts.join(' · ');
 }
+
+// Folder kategori pada tab Stok. Foldernya dibentuk dari field `category` yang sudah ada, jadi
+// kategori baru otomatis jadi folder sendiri tanpa mengubah struktur data yang tersimpan.
+// Fungsi murni (tanpa DOM) supaya aturannya bisa diuji tanpa peramban.
+function folderKategoriBarang(list, urutanKategori) {
+  const resmi = Array.isArray(urutanKategori) ? urutanKategori : [];
+  const peta = new Map();
+  (Array.isArray(list) ? list : []).forEach(it => {
+    if (!it || typeof it !== 'object') return;
+    const nama = String(it.category == null ? '' : it.category).trim() || FOLDER_LAINNYA;
+    if (!peta.has(nama)) peta.set(nama, []);
+    peta.get(nama).push(it);
+  });
+  const semuaNama = [...peta.keys()];
+  const urutResmi = resmi.filter(c => peta.has(c));
+  const urutBaru = semuaNama.filter(c => !resmi.includes(c)).sort((a, b) => a.localeCompare(b, 'id'));
+  return [...urutResmi, ...urutBaru].map(nama => ({ nama, barang: peta.get(nama), jumlah: peta.get(nama).length }));
+}
+
+// Jenis gambar kecil di dalam folder mengikuti nama kategorinya supaya isi folder langsung dikenali.
+function jenisIkonKategori(nama) {
+  const k = String(nama == null ? '' : nama).trim().toLowerCase();
+  if (/lcd|layar|screen|display/.test(k)) return 'layar';
+  if (/baterai|battery|\bbat\b/.test(k)) return 'baterai';
+  if (/fleks|flex/.test(k)) return 'fleksibel';
+  if (/papan|cas\b|charger|pcb|\bic\b/.test(k)) return 'papan';
+  if (/tombol|button|\bkey\b/.test(k)) return 'tombol';
+  if (/akses|accessor|casing|tempered|pelindung/.test(k)) return 'aksesoris';
+  return 'folder';
+}
+
+// Ikon folder dua warna sebagai SVG (bukan emoji) supaya tetap tajam di semua kerapatan layar Android.
+function ikonFolderSvg(nama) {
+  const glif = {
+    layar: '<rect class="glif" x="9" y="14.4" width="9.2" height="6" rx="1.3"/><path class="glif" d="M11.2 17.4h4.8"/>',
+    baterai: '<rect class="glif" x="9.4" y="14.6" width="9.6" height="5.8" rx="1.6"/><path class="glif" d="M19.6 16.6v1.8"/>',
+    fleksibel: '<path class="glif" d="M9.4 20.2c2.2 0 2.9-5.1 5.2-5.1s3 5.1 5.2 5.1"/>',
+    papan: '<rect class="glif" x="10.6" y="14.8" width="7.2" height="5.6" rx="1.2"/><path class="glif" d="M10.6 16.4H9.2M10.6 18.8H9.2M17.8 16.4h1.4M17.8 18.8h1.4"/>',
+    tombol: '<path class="glif" d="M14.2 14.4v2.6"/><path class="glif" d="M11.6 15.8a3 3 0 1 0 5.2 0"/>',
+    aksesoris: '<path class="glif" d="M11 14.8h6.4a1.4 1.4 0 0 1 1.4 1.4v2.6a1.4 1.4 0 0 1-1.4 1.4H11z"/><path class="glif" d="M11 17.5h8.8"/>',
+    folder: '<path class="glif" d="M11.2 20.2h6.6"/>'
+  }[jenisIkonKategori(nama)];
+  return '<svg class="folder-ico" viewBox="0 0 28 28" aria-hidden="true" focusable="false">'
+    + '<path class="badan" d="M3 8.6a2.8 2.8 0 0 1 2.8-2.8h4.9c.82 0 1.6.36 2.13.98l.92 1.08c.37.44.92.7 1.5.7h7.05A2.8 2.8 0 0 1 25 11.36v9.44A2.8 2.8 0 0 1 22.2 23.6H5.8A2.8 2.8 0 0 1 3 20.8z"/>'
+    + '<path class="depan" d="M3 13.5h22v7.3a2.8 2.8 0 0 1-2.8 2.8H5.8A2.8 2.8 0 0 1 3 20.8z"/>'
+    + glif + '</svg>';
+}
+
+// Bawaannya semua folder terbuka supaya isi stok langsung terlihat; yang disimpan hanya nama folder
+// yang sedang ditutup. Fungsi murni ini yang dipakai penguji maupun klik pengguna.
+let folderTertutup = new Set();
+function toggleFolderTertutup(daftarTertutup, nama) {
+  const set = new Set(daftarTertutup || []);
+  const key = String(nama == null ? '' : nama).trim() || FOLDER_LAINNYA;
+  if (set.has(key)) set.delete(key); else set.add(key);
+  return [...set];
+}
+// Dipakai saat "Kelola Stok" dari tab Cari atau saat barang baru disimpan: foldernya dibuka supaya
+// barang yang dituju benar-benar terlihat, bukan tersembunyi di balik folder yang tertutup.
+function bukaFolderKategori(nama) {
+  folderTertutup.delete(String(nama == null ? '' : nama).trim() || FOLDER_LAINNYA);
+  return folderTertutup;
+}
+
       const thresholdLow = it => Math.max(0, Math.floor(Number(it?.min_qty ?? stockSettings.low) || 0));
       const thresholdSafe = it => Math.max(thresholdLow(it) + 1, Math.floor(Number(it?.safe_qty ?? stockSettings.safe) || 0));
       const statusOf = it => {
@@ -158,7 +222,9 @@ function stockFilterNoteText(q, cat, brand) {
           const s = statusOf(it);
           return `<article class="search-result-card"><div class="search-result-top"><div class="item-name-wrap"><h3>${hl(it.name, qRaw)}</h3><span class="search-result-sku mono">${hl(it.sku, qRaw)}</span></div><span class="badge ${statusBadgeClass(s)}">${statusLabel(s)} · ${it.qty} pcs</span></div><div class="search-result-tags"><span class="pill">${esc(it.category)}</span>${[...getItemBrands(it), ...getPartBrands(it)].map(b => `<span class="pill">${esc(b)}</span>`).join('')}</div><div class="search-result-foot"><div class="search-prices"><div><span>Harga modal</span><strong class="num">${rp(it.buy_price)}</strong></div><div><span>Harga jual</span><strong class="num">${rp(it.sell_price)}</strong></div></div><button class="btn btn-sm btn-soft" type="button" data-search-manage="${esc(it.id)}">Kelola Stok</button></div></article>`;
         }).join('') : '';
-        $('tbody').innerHTML = filtered.map(it => {
+        // Baris tabel dan kartu folder memakai penanda yang sama (data-row-id) supaya hitungan baris,
+        // sorotan "Kelola Stok", dan uji yang sudah ada tetap bekerja di kedua mode.
+        const barisBarang = (it) => {
           const s = statusOf(it);
           return `<tr data-row-id="${esc(it.id)}">
             <td class="td-name"><div class="item-title item-name-wrap">${hl(it.name, qRaw)}</div><div class="item-sub mono item-name-wrap">${hl(it.sku, qRaw)}${it.notes ? ' &bull; ' + esc(it.notes) : ''}</div></td>
@@ -173,7 +239,47 @@ function stockFilterNoteText(q, cat, brand) {
               <button class="ico-btn del" type="button" data-act="del" data-id="${esc(it.id)}" title="Hapus">&#128465;</button>
             </div></td>
           </tr>`;
-        }).join('');
+        };
+        const kartuBarangFolder = (it) => {
+          const s = statusOf(it);
+          return `<article class="folder-item" data-folder-item data-row-id="${esc(it.id)}">
+            <div class="folder-item-head"><div class="item-name-wrap"><div class="folder-item-nama">${hl(it.name, qRaw)}</div><span class="folder-item-sku mono">${hl(it.sku, qRaw)}</span></div><span class="badge ${statusBadgeClass(s)}">${statusLabel(s)}</span></div>
+            <div class="folder-item-meta"><span class="pill">Modal ${rp(it.buy_price)}</span><span class="pill pill-accent">Jual ${rp(it.sell_price)}</span>${[...getItemBrands(it), ...getPartBrands(it)].map(b => `<span class="pill">${esc(b)}</span>`).join('')}<span class="item-sub">${Number(it.qty) || 0} pcs &bull; aman ≥${thresholdSafe(it)} &bull; tipis ≤${thresholdLow(it)}</span></div>
+            <div class="folder-item-foot"><div class="stepper"><button class="step-btn" type="button" data-act="dec" data-id="${esc(it.id)}">&minus;</button><span class="step-val num">${it.qty}</span><button class="step-btn" type="button" data-act="inc" data-id="${esc(it.id)}">+</button></div><div class="row-acts">
+              <button class="ico-btn" type="button" data-act="cart" data-id="${esc(it.id)}" title="Kasir">+</button>
+              <button class="ico-btn" type="button" data-act="edit" data-id="${esc(it.id)}" title="Edit">&#9998;</button>
+              <button class="ico-btn del" type="button" data-act="del" data-id="${esc(it.id)}" title="Hapus">&#128465;</button>
+            </div></div>
+          </article>`;
+        };
+        // Dua cara membaca daftar yang sama: folder per kategori (bawaan) atau tabel datar.
+        const modeFolder = stockViewMode !== 'tabel';
+        const grupFolder = folderKategoriBarang(filtered, CATS);
+        $('stockFolders').innerHTML = modeFolder ? grupFolder.map((g, i) => {
+          const terbuka = !folderTertutup.has(g.nama);
+          const totalPcs = g.barang.reduce((a, x) => a + (Number(x.qty) || 0), 0);
+          return `<section class="folder-group${terbuka ? ' terbuka' : ''}" role="listitem">
+            <button class="folder-head" type="button" data-folder="${esc(g.nama)}" aria-expanded="${terbuka ? 'true' : 'false'}" aria-controls="folderIsi-${i}">
+              <svg class="folder-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+              ${ikonFolderSvg(g.nama)}
+              <span class="folder-teks"><span class="folder-nama">${esc(g.nama)}</span><span class="folder-rinci">${g.jumlah} barang &bull; ${totalPcs} pcs</span></span>
+              <span class="folder-jumlah num">${g.jumlah}</span>
+            </button>
+            <div class="folder-isi" id="folderIsi-${i}">${terbuka ? g.barang.map(kartuBarangFolder).join('') : ''}</div>
+          </section>`;
+        }).join('') : '';
+        $('tbody').innerHTML = modeFolder ? '' : filtered.map(barisBarang).join('');
+        // Telusuri pilihan tampilan: mana yang aktif jelas terlihat, dan tombol buka/tutup semua
+        // hanya berguna di mode folder sehingga ikut disembunyikan di mode tabel.
+        [['stockViewFolder', modeFolder], ['stockViewTable', !modeFolder]].forEach(([id, aktif]) => {
+          const btn = $(id);
+          btn.classList.toggle('active', aktif);
+          btn.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+        });
+        $('stockTableWrap').classList.toggle('hidden', modeFolder);
+        $('stockFolders').classList.toggle('hidden', !modeFolder || filtered.length === 0);
+        $('folderToggleAll').classList.toggle('hidden', !modeFolder || filtered.length === 0);
+        $('folderToggleAll').textContent = grupFolder.some(g => folderTertutup.has(g.nama)) ? 'Buka semua' : 'Tutup semua';
         renderChips();
       };
 
