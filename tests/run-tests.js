@@ -773,9 +773,9 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
     const logoCss = fs.readFileSync(path.join(root, 'www/css/styles.css'), 'utf8');
     const logoHtml = fs.readFileSync(path.join(root, 'www/index.html'), 'utf8');
     assert.match(logoCode, /file\.size > 5 \* 1024 \* 1024/); assert.match(logoCode, /width \* height > 16777216/); assert.match(logoCode, /canvas\.width = 512; canvas\.height = 512/);
-    assert.match(logoCss, /\.brand-mark\{[^}]*width:60px;height:60px[^}]*border-radius:50%/);
+    assert.match(logoCss, /\.brand-mark\{[^}]*width:var\(--ukuran-60px\);height:var\(--ukuran-60px\)[^}]*border-radius:50%/); // nilai sama, hanya diubah ke token putaran 14
     assert.match(logoCss, /\.brand-photo\{[^}]*border-radius:50%/);
-    assert.match(logoCss, /\.logo-preview-frame\{width:120px;height:120px[^}]*border-radius:50%/);
+    assert.match(logoCss, /\.logo-preview-frame\{width:var\(--ukuran-120px\);height:var\(--ukuran-120px\)[^}]*border-radius:50%/);
     assert.match(logoHtml, /ditampilkan bulat seperti foto profil/);
     assert.match(logoHtml, /id="settingsEditLogoBtn"/); assert.doesNotMatch(logoHtml, /id="brandLogoBtn"/);
     app.els.settingsEditLogoBtn.click(); assert.ok(app.els.storeLogoModal.classList.contains('open'));

@@ -1,7 +1,9 @@
 // Penjaga tampilan Stoky (lint-www): memastikan kesepakatan desain v1.7 tetap utuh.
 //
 // Yang dijaga berkas ini:
-//   1. token desain wajib ada (jarak, tipe, gerak, radius, sasaran sentuh, warna tombol utama),
+//   1. token desain wajib ada (jarak, tipe, gerak, radius, garis, ukuran, sasaran sentuh, warna tombol utama),
+//      termasuk skala halus putaran 14 (mis. --space-10px, --fs-9-5px, --radius-12px, --garis-hair,
+//      --ukuran-48px) yang membuat semua nilai lepas punya token.
 //   2. sasaran sentuh minimal 44 px dipakai satu sumber nilai (--tap-min),
 //   3. setiap var(--x) yang dipakai punya definisinya (menangkap salah ketik nama token),
 //   4. warna aksen lama yang gagal kontras tidak boleh kembali,
@@ -43,7 +45,10 @@ const tokenWajib = [
   '--tap-min', '--ring', '--accent-strong', '--btn-primary-bg', '--btn-primary-fg',
   '--space-1', '--space-2', '--space-3', '--space-4', '--space-5', '--space-6', '--space-7',
   '--fs-2xs', '--fs-xs', '--fs-sm', '--fs-md', '--fs-lg', '--fs-xl', '--fs-2xl',
-  '--dur-fast', '--dur', '--ease', '--radius-sm', '--radius-lg', '--radius-xl',
+  '--dur-fast', '--dur', '--ease', '--radius-sm', '--radius-lg', '--radius-xl', '--radius-full',
+  '--space-1px', '--space-10px', '--space-13px', '--space-53px',
+  '--fs-9px', '--fs-9-5px', '--fs-10-5px', '--fs-12-5px',
+  '--radius-12px', '--radius-99px', '--garis-hair', '--garis-3px', '--ukuran-48px',
 ];
 const hilang = tokenWajib.filter((t) => !new RegExp(`\\${t}\\s*:`).test(css));
 periksa('token desain lengkap', hilang.length === 0, hilang.join(', '));
