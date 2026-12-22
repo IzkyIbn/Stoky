@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from cdp_ws import GalatCdp, KlienCdp  # noqa: E402 - butuh sys.path di atas
+from cdp_ws import GalatCdp, GalatSambungan, KlienCdp  # noqa: E402 - butuh sys.path di atas
 
 CDP = os.environ.get('STOKY_CDP', 'http://127.0.0.1:9222')
 ARTIFACT = Path(os.environ.get('STOKY_ARTIFACT_DIR', 'artifacts/emulator'))
@@ -428,6 +428,9 @@ def jalankan(klien, versi, halaman_url):
     return terang
 
 
+TRANSPORT = [False]  # diisi True kalau skenario berhenti karena jembatan DevTools putus
+
+
 def simpan_pengumuman(klien, versi, halaman_url, terang):
     simpan_bukti({
         'status': 'GAGAL' if fails else 'LULUS',
@@ -442,6 +445,9 @@ def simpan_pengumuman(klien, versi, halaman_url, terang):
         'error_js': klien.galat_js(),
         'sambungan_dibangun_ulang': getattr(klien, 'sambungan_dibangun_ulang', 0),
         'target_berubah_sesudah_sambung_ulang': getattr(klien, 'target_berubah_sesudah_sambung_ulang', ''),
+        # Penanda untuk CI: gagal karena jalur transport (jembatan DevTools putus), bukan karena
+        # aplikasinya salah. Tahap emulator memakai penanda ini untuk boleh mengulang sekali.
+        'galat_transport': TRANSPORT[0],
     })
 
 
@@ -450,7 +456,8 @@ def main():
         klien = KlienCdp(CDP, waktu_tunggu=45.0)
         klien.pasang_jejak_ketuk()
     except (GalatCdp, OSError) as exc:  # noqa: BLE001 - jembatan CDP WebView belum siap
-        simpan_bukti({'status': 'GAGAL', 'penghubung': 'cdp_ws', 'alasan': f'jembatan CDP tidak bisa dihubungi: {exc}'[:300]})
+        simpan_bukti({'status': 'GAGAL', 'penghubung': 'cdp_ws', 'galat_transport': True,
+                     'alasan': f'jembatan CDP tidak bisa dihubungi: {exc}'[:300]})
         print('GAGAL: jembatan CDP WebView tidak bisa dihubungi:', exc)
         return 1
 
@@ -469,6 +476,11 @@ def main():
     terang = ''
     try:
         terang = jalankan(klien, versi, halaman_url)
+    except GalatSambungan as exc:  # noqa: BLE001 - jembatan putus, bukan aplikasi yang salah
+        TRANSPORT[0] = True
+        ok('skenario emulator berjalan sampai selesai', False, str(exc)[:300])
+        print('CATATAN: skenario berhenti karena jalur transport DevTools putus, bukan karena '
+              'pemeriksaan aplikasi gagal.')
     except (GalatCdp, OSError) as exc:  # noqa: BLE001 - hentikan dengan bukti, bukan tenggelam
         ok('skenario emulator berjalan sampai selesai', False, str(exc)[:300])
     except Exception:  # noqa: BLE001
