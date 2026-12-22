@@ -33,6 +33,10 @@ class GalatCdp(RuntimeError):
     """Kesalahan saat berbicara dengan jembatan DevTools."""
 
 
+def uraian_elemen(teks):
+    return teks or 'tidak diketahui'
+
+
 class KlienCdp:
     """Sambungan CDP sederhana: pilih target WebView, lalu tukar pesan JSON."""
 
@@ -232,6 +236,35 @@ class KlienCdp:
             '})()'
         )
 
+    def tunggu_tenang(self, pemilih: str, sampel: int = 4, jeda: int = 90) -> list:
+        """Tunggu sampai posisi elemen berhenti bergerak, lalu kembalikan ukurannya.
+
+        Di emulator, menutupnya papan tuts membuat modal bergeser selama beberapa ratus
+        milidetik. Koordinat yang diukur di tengah geseran itu sudah basi saat jari mendarat,
+        sehingga ketukan mendarat di elemen lain.
+        """
+        js = (
+            '(() => {'
+            f'  const el = document.querySelector({json.dumps(pemilih)});'
+            '  if (!el) return null;'
+            '  const b = el.getBoundingClientRect();'
+            '  return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)];'
+            '})()'
+        )
+        sebelumnya = None
+        tetap = 0
+        for _ in range(max(1, sampel) * 3):
+            ukuran = self.nilai(js)
+            if ukuran and ukuran == sebelumnya:
+                tetap += 1
+                if tetap >= max(1, sampel) - 1:
+                    return ukuran
+            else:
+                tetap = 0
+            sebelumnya = ukuran
+            self.tunggu(jeda)
+        return sebelumnya
+
     def klik_titik(self, x: float, y: float, periksa: bool = True) -> None:
         self.panggil('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': x, 'y': y, 'button': 'none'})
         self.panggil('Input.dispatchMouseEvent', {'type': 'mousePressed', 'x': x, 'y': y, 'button': 'left', 'buttons': 1, 'clickCount': 1})
@@ -239,7 +272,7 @@ class KlienCdp:
         if periksa:
             self.tunggu(120)
 
-    def klik(self, pemilih: str, periksa: bool = True) -> None:
+    def klik(self, pemilih: str, periksa: bool = True, cek=None, ulang: int = 2) -> None:
         """Ketuk elemen setelah memastikan titiknya benar-benar mengenai elemen itu.
 
         Di emulator, perpindahan tab dan daftar saran yang sedang terbuka bisa menggeser letak
@@ -249,6 +282,20 @@ class KlienCdp:
         """
         js = (
             '(() => {'
+            '  const uraian = (n) => !n ? "tidak ada" : ((n.id ? "#" + n.id : "") + (n.tagName ? n.tagName.toLowerCase() : "") '
+            '    + (n.className && typeof n.className === "string" ? "." + n.className.trim().split(/\\s+/).slice(0, 3).join(".") : ""));'
+            '  const cariTitikTampak = (el) => {'
+            '    const r = el.getBoundingClientRect();'
+            '    for (let py = 0.1; py <= 0.91; py += 0.2) {'
+            '      for (let px = 0.1; px <= 0.91; px += 0.2) {'
+            '        const x = r.left + r.width * px, y = r.top + r.height * py;'
+            '        const atas = document.elementFromPoint(x, y);'
+            '        if (atas && (atas === el || el.contains(atas) || atas.contains(el))) '
+            '          return {x: Math.round(x), y: Math.round(y), xr: px.toFixed(1), yr: py.toFixed(1)};'
+            '      }'
+            '    }'
+            '    return null;'
+            '  };'
             f'  const el = document.querySelector({json.dumps(pemilih)});'
             "  if (!el) return {galat: 'tidak ada di halaman'};"
             "  el.scrollIntoView({block: 'center'});"
@@ -258,18 +305,42 @@ class KlienCdp:
             '  const atas = document.elementFromPoint(x, y);'
             "  if (!atas) return {galat: 'titiknya di luar layar'};"
             '  const mengenai = atas === el || el.contains(atas) || atas.contains(el);'
-            '  return {x, y, mengenai};'
+            '  const titikTampak = mengenai ? null : cariTitikTampak(el);'
+            '  return {x, y, mengenai, penabrak: mengenai ? null : uraian(atas), titikTampak: titikTampak};'
             '})()'
         )
-        for percobaan in range(6):
-            titik = self.nilai(js)
-            if not titik or titik.get('galat'):
-                raise GalatCdp(f'elemen {pemilih} belum bisa diklik: {(titik or {}).get("galat") or "tidak ada di halaman"}')
-            if titik['mengenai']:
-                self.klik_titik(titik['x'], titik['y'], periksa)
+        penabrak = ''
+        titik_tampak_terakhir = None
+        for kesempatan in range(max(1, ulang + 1)):
+            # Tata letak ditunggu tenang lebih dulu: sesudah papan tuts menutup, modal masih
+            # bergeser beberapa ratus milidetik dan koordinat hasil ukur cepat jadi basi.
+            self.tunggu_tenang(pemilih)
+            for percobaan in range(6):
+                titik = self.nilai(js)
+                if not titik or titik.get('galat'):
+                    raise GalatCdp(f'elemen {pemilih} belum bisa diklik: {(titik or {}).get("galat") or "tidak ada di halaman"}')
+                if titik['mengenai']:
+                    self.klik_titik(titik['x'], titik['y'], periksa)
+                    break
+                penabrak = titik.get('penabrak') or penabrak
+                titik_tampak_terakhir = titik.get('titikTampak') or titik_tampak_terakhir
+                self.tunggu(150)
+            else:
+                continue
+            if cek is None:
                 return
-            self.tunggu(150)
-        raise GalatCdp(f'elemen {pemilih} selalu tertutup elemen lain di titik tengahnya; ketukan dibatalkan')
+            self.tunggu(400)
+            if self.nilai(cek):
+                return
+            if kesempatan < ulang:
+                print(f'CATATAN ketukan pada {pemilih} belum berefek, titik diukur ulang lalu diketuk lagi',
+                      flush=True)
+                periksa = True
+        raise GalatCdp(
+            f'elemen {pemilih} selalu tertutup elemen lain di titik tengahnya '
+            f'(penabrak terakhir: {uraian_elemen(penabrak)}; bagian elemen ini yang masih terlihat: '
+            f'{titik_tampak_terakhir or "tidak ada"}); ketukan dibatalkan'
+        )
 
     def isi(self, pemilih: str, teks: str) -> None:
         self.nilai(
@@ -282,6 +353,31 @@ class KlienCdp:
             '  return el.value;'
             '})()'
         )
+
+    def pasang_jejak_ketuk(self) -> None:
+        """Catat tujuan tiap peristiwa ketukan di halaman.
+
+        Dipakai sebagai bukti kalau sebuah ketukan "tertelan": di emulator, ketukan bisa mendarat
+        di elemen lain karena tata letak bergeser tepat setelah jari menekan (papan tuts menutup,
+        daftar digambar ulang). Jejak ini menunjukkan ke mana tiap peristiwa pergi.
+        """
+        self.nilai(
+            '(() => {'
+            '  if (window.__jejakKetuk) return "sudah";'
+            '  window.__jejakKetuk = [];'
+            '  const uraian = (n) => !n ? "tidak ada" : ((n.id ? "#" + n.id : "") + (n.tagName ? n.tagName.toLowerCase() : "")'
+            '    + (n.className && typeof n.className === "string" ? "." + n.className.trim().split(/\\s+/).slice(0, 3).join(".") : ""));'
+            "  ['pointerdown','pointerup','mousedown','mouseup','click','touchstart','touchend'].forEach((jenis) => {"
+            "    document.addEventListener(jenis, (e) => { window.__jejakKetuk.push(jenis + ' -> ' + uraian(e.target));"
+            "      if (window.__jejakKetuk.length > 80) window.__jejakKetuk.shift(); }, true);"
+            '  });'
+            "  return 'siap';"
+            '})()'
+        )
+
+    def jejak_ketuk(self, jumlah: int = 10) -> list[str]:
+        """Potongan terakhir dari jejak ketukan (lihat pasang_jejak_ketuk)."""
+        return self.nilai(f'(window.__jejakKetuk || []).slice(-{int(jumlah)})') or []
 
     def tekan(self, pemilih: str, tombol: str = 'Enter') -> None:
         self.nilai(f"document.querySelector({json.dumps(pemilih)}).focus()")

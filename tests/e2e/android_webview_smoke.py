@@ -132,7 +132,7 @@ def jalankan(klien, versi, halaman_url):
     ev("switchView('viewStock')")
     klien.tunggu(250)
     sebelum = ev("document.querySelectorAll('#tbody tr').length")
-    klien.klik('#openAddBtn')
+    klien.klik('#openAddBtn', cek="document.getElementById('crudModal').classList.contains('open')")
     klien.tunggu(300)
     klien.isi('#cName', 'Barang Emulator')
     klien.isi('#cSku', SKU_UJI)
@@ -141,7 +141,7 @@ def jalankan(klien, versi, halaman_url):
     klien.isi('#cSafeQty', '3')
     klien.isi('#cBuy', '11000')
     klien.isi('#cSell', '15000')
-    klien.klik('#crudForm button[type="submit"]')
+    klien.klik('#crudForm button[type="submit"]', cek=f"items.some(i => i.sku === '{SKU_UJI}')")
     klien.tunggu(500)
     tersimpan = ev(f"items.some(i => i.sku === '{SKU_UJI}')")
     ok('barang baru tersimpan dari formulir di WebView', tersimpan)
@@ -150,11 +150,15 @@ def jalankan(klien, versi, halaman_url):
     ok('baris baru ikut tersimpan di localStorage', ev(f"(localStorage.getItem('stok_hp_v4_items') || '').includes('{SKU_UJI}')"))
 
     # ---- Nama hanya spasi harus ditolak (regresi putaran 4) ----
-    klien.klik('#openAddBtn')
+    klien.klik('#openAddBtn', cek="document.getElementById('crudModal').classList.contains('open')")
     klien.tunggu(300)
     klien.isi('#cName', '     ')
-    klien.klik('#crudForm button[type="submit"]')
-    klien.tunggu(400)
+    # Ketukan Simpan harus benar-benar sampai: kalau ketukan meleset, penolakan nama kosong akan
+    # tampak "lulus" padahal aplikasinya tidak pernah menerima ketukan itu.
+    TOLAK_NAMA_KOSONG = "document.getElementById('toast').textContent.includes('wajib diisi')"
+    klien.klik('#crudForm button[type="submit"]', cek=TOLAK_NAMA_KOSONG)
+    klien.tunggu(300)
+    ok('ketukan Simpan diterima aplikasi walau nama hanya spasi', ev(TOLAK_NAMA_KOSONG))
     ok('nama hanya spasi ditolak dan modal tetap terbuka', ev("document.getElementById('crudModal').classList.contains('open')"))
     ok('tidak ada barang tanpa nama yang masuk daftar', ev("!items.some(i => !String(i.name).trim())"))
     ev("closeModal('crudModal')")
