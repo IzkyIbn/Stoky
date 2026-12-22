@@ -320,7 +320,7 @@
         else if (systemThemeQuery.addListener) systemThemeQuery.addListener(handleSystemThemeChange);
       }
       /* Store logo: local-only square crop, with validation and a built-in reset. */
-      const defaultLogoMarkup = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="2.5" width="13" height="19" rx="3"/><path d="M9 8h6M9 11.5h6M9 15h3.5" stroke="#74E3EA" stroke-width="1.7"/><path d="M10.5 18.3h3" stroke-width="1.4"/></svg>';
+      const defaultLogoMarkup = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.1 L20.8 7.6 L12 12.1 L3.2 7.6 Z" fill="#74E3EA" stroke="none"/><path d="M3.2 7.6 L12 12.1 L12 20.6 L3.2 16.1 Z" fill="currentColor" stroke="none"/><path d="M20.8 7.6 L12 12.1 L12 20.6 L20.8 16.1 Z" fill="currentColor" fill-opacity=".55" stroke="none"/></svg>';
       let savedLogo = '';
       try {
         const candidate = localStorage.getItem(K_STORE_LOGO) || '';
