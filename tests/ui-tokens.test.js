@@ -6,6 +6,10 @@
 //  - tanda fokus tombol tema tidak boleh dihapus lagi (dulu `outline:none` polos);
 //  - gulir halus global tidak boleh kembali karena merusak uji ketukan/gulir;
 //  - penjaga lint (scripts/lint-www.mjs) ikut npm test, dan penjaganya benar-benar bisa gagal.
+// Modernisasi v2.0 "Stoky Neo" menambah penjaga: lapisan neo-v2 dimuat sesudah styles.css,
+// token barunya terdefinisi, mark merek (kubus) sama persis di index.html dan skrip logo,
+// mark Android sejalan, tidak ada animasi tanpa akhir, tidak ada aset luar dari CSS,
+// dan animasi baru mati saat mencetak.
 const fs = require('fs'), path = require('path'), os = require('os'), assert = require('assert');
 const { execFileSync } = require('child_process');
 let pass = 0, fail = 0;
@@ -98,7 +102,39 @@ const html = read('www/index.html');
 
   await test('theme-color tetap sinkron dengan skrip tema', () => {
     assert.match(html, /id="themeColorMeta" name="theme-color" content="#f2f6fb"/);
-    assert.match(read('www/js/05-export-settings.js'), /meta\.content = dark \? '#08111e' : '#f2f6fb'/);
+    assert.match(read('www/js/05-export-settings.js'), /meta\.content = dark ? '#08111e' : '#f2f6fb'/);
+  });
+
+  await test('modernisasi v2.0: lapisan neo-v2 terdaftar, token lengkap, mark merek sinkron, dan gerak hemat', () => {
+    const neo = read('www/css/neo-v2.css');
+    assert.match(html, /<link rel="stylesheet" href="css\/neo-v2\.css">/, 'lapisan neo-v2 wajib dimuat sesudah styles.css');
+    const urutan = html.indexOf('css/styles.css');
+    assert.ok(urutan > -1 && html.indexOf('css/neo-v2.css') > urutan, 'neo-v2 harus dimuat setelah styles.css supaya menang');
+    for (const token of ['--grad-brand', '--hairline', '--frost', '--frost-strong', '--edge-light', '--elev-1', '--elev-2', '--sheen', '--glow-accent', '--ring-soft', '--dur-quick', '--dur-slow', '--ease-out', '--ease-spring', '--radius-pill', '--tap-comfort']) {
+      assert.match(neo, new RegExp(`\\${token}\\s*:`), `token ${token} wajib ada di neo-v2.css`);
+    }
+    assert.match(neo, /min-height:var\(--tap-comfort\)/, 'token --tap-comfort harus benar-benar dipakai');
+    const didefinisikan = new Set([...(css + neo).matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
+    const dipakai = [...neo.matchAll(/var\((--[a-z0-9-]+)([^)]*)\)/g)];
+    const tanpaDefinisi = dipakai.filter((m) => !didefinisikan.has(m[1]) && !m[2].includes(','));
+    assert.deepStrictEqual([...new Set(tanpaDefinisi.map((m) => m[1]))], [], 'setiap var() di neo-v2.css harus punya definisi');
+    const mark = /<path d="M12 3.1 L20.8 7.6 L12 12.1 L3.2 7.6 Z"[^>]*>[\s\S]*?fill-opacity=".55"/;
+    assert.match(html, mark, 'mark merek kubus wajib ada di index.html');
+    assert.match(read('www/js/05-export-settings.js'), mark, 'mark bawaan di skrip logo harus sama dengan index.html');
+    const berkasAndroid = [
+      'android-native/res/drawable/ic_launcher_foreground.xml',
+      'android-native/res/drawable-v24/ic_launcher_foreground.xml',
+      'android-native/res/drawable/ic_launcher_monochrome.xml',
+      'android/app/src/main/res/drawable/ic_launcher_foreground.xml',
+      'android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml',
+      'android/app/src/main/res/drawable/ic_launcher_monochrome.xml',
+    ];
+    for (const berkas of berkasAndroid) {
+      assert.match(read(berkas), /M54,38 L76,47 L54,56 L32,47 Z/, `${berkas} harus memakai mark kubus v2`);
+    }
+    assert.ok(!/animation[^;{}]*infinite/.test(neo), 'gerak hemat: tidak boleh ada animasi tanpa akhir');
+    assert.ok(!/url\(http|@import/.test(neo), 'tanpa aset luar atau permintaan jaringan baru dari CSS');
+    assert.match(neo, /@media print\{[\s\S]*\.toast\.show\{animation:none!important\}/, 'animasi baru harus mati saat mencetak');
   });
 
   console.log(`\n${pass} lulus, ${fail} gagal`);
