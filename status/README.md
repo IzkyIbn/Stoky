@@ -20,6 +20,9 @@ yang terbaru berlaku. Jangan menghapus catatan lama; kalau sebuah temuan sudah b
 
 ## Isi catatan
 
+- `2026-12-22-putaran-6-7-chip-dan-folder.md` — putaran 6–7: akar masalah ketukan chip filter
+  yang hilang di WebView Android, fitur folder kategori stok, kolom Modal/Jual auto-kosong,
+  penguatan harness uji emulator, dan sisa celah yang masih terbuka.
 - `2026-12-22-putaran-finishing-pr11.md` — putaran 4–6: kontras tema gelap, nama hanya spasi,
   konfirmasi Bersihkan riwayat, tata letak popover tab Cari, sasaran sentuh dasbor, workflow
   `android-emulator.yml` bertahap, dan penggantian Playwright dengan klien CDP sendiri.
