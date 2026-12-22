@@ -1,0 +1,25 @@
+# Catatan status pengerjaan Stoky
+
+Folder ini dipakai tahap **Finishing** di alur `ai-delivery-team` untuk meninggalkan jejak yang
+jujur tentang pekerjaan yang sedang berjalan: apa yang sudah selesai, apa yang belum, bug yang
+masih ada, dugaan bug yang belum terkonfirmasi, dan hal-hal penting lain yang perlu diketahui
+sebelum menyentuh kode lagi.
+
+Bacaan cepat, bukan pengganti dokumen utama:
+
+| Butuh apa | Lihat |
+|-----------|-------|
+| Rencana tahapan & rancangan workflow bertahap | `rencana-tahapan-stoky.html` (dokumen terpisah, di berkas simpanan Aku Kamu) |
+| Daftar bug lengkap beserta tingkatnya | `docs/laporan-bug-hunt.md` |
+| Panduan teknis aplikasi & CI | `docs/panduan-teknis.md` |
+| Catatan putaran terakhir | berkas per tanggal di folder ini |
+
+Aturan singkat: satu berkas per putaran finishing, diberi nama `YYYY-MM-DD-<ringkas>.md`, dan
+yang terbaru berlaku. Jangan menghapus catatan lama; kalau sebuah temuan sudah beres, tandai
+`beres` di berkas baru, jangan sunting riwayatnya.
+
+## Isi catatan
+
+- `2026-12-22-putaran-finishing-pr11.md` — putaran 4–6: kontras tema gelap, nama hanya spasi,
+  konfirmasi Bersihkan riwayat, tata letak popover tab Cari, sasaran sentuh dasbor, workflow
+  `android-emulator.yml` bertahap, dan penggantian Playwright dengan klien CDP sendiri.

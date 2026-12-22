@@ -63,6 +63,9 @@ html[data-theme="dark"] {
   --danger-soft: rgba(255,120,145,.13);
   --shadow-1: 0 2px 8px rgba(0,0,0,.18), 0 14px 36px rgba(0,0,0,.12);
   --shadow-2: 0 18px 56px rgba(0,0,0,.42);
+
+  /* Tema gelap eksplisit: teks di atas warna aksen dan tombol hapus harus gelap agar kontras tetap tinggi. */
+  --danger-contrast: #08111e;
 }
 @media (prefers-color-scheme: dark) {
   html[data-theme="system"] {
@@ -91,6 +94,8 @@ html[data-theme="dark"] {
     --danger-soft: rgba(255,120,145,.13);
     --shadow-1: 0 2px 8px rgba(0,0,0,.18), 0 14px 36px rgba(0,0,0,.12);
     --shadow-2: 0 18px 56px rgba(0,0,0,.42);
+    /* Mode otomatis saat sistem gelap harus memakai pasangan warna yang sama dengan tema gelap eksplisit. */
+    --accent-contrast: #08111e;
   }
 }
 *,*::before,*::after { box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent; }
@@ -147,6 +152,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .dash-head{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px}
 .dash-title{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:800;letter-spacing:-.015em}.dash-title::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent-2);box-shadow:0 0 13px var(--accent-2)}
 .dash-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px}
+/* Tombol aksi dasbor dipakai dengan jempol di HP, jadi tingginya dinaikkan ke sasaran sentuh 44 px. */
+.dash-actions .btn{min-height:44px;padding-left:12px;padding-right:12px}
 .kpi-grid{position:relative;z-index:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media(min-width:760px){.kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .kpi-tile{position:relative;min-width:0;min-height:105px;padding:15px;border:1px solid var(--border);border-radius:16px;background:var(--surface);text-align:left;box-shadow:0 4px 13px rgba(25,52,91,.025);transition:transform .17s ease,border-color .17s ease,box-shadow .17s ease}
@@ -169,6 +176,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* Inventory search and filters */
 .card-open.pad{display:flex;flex-direction:column;gap:14px}.search-wrap{position:relative;z-index:5;min-width:0}.search-pill{min-height:49px;display:flex;align-items:center;gap:10px;padding:0 13px;border:1px solid var(--border-strong);border-radius:15px;background:var(--surface);box-shadow:0 3px 12px rgba(25,52,91,.035);transition:border-color .15s ease,box-shadow .15s ease}.search-pill:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(65,105,245,.09)}.search-pill>svg{color:var(--muted)!important}.search-pill input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font-size:12px}.search-pill input::placeholder{color:var(--muted)}.kbd-tag{border:1px solid var(--border);border-radius:6px;padding:1px 5px;background:var(--surface-2);color:var(--muted);font:10px var(--mono)}
 .clear-btn{width:25px;height:25px;flex:0 0 auto;border:0;border-radius:50%;background:var(--surface-3);color:var(--muted);font-size:18px;line-height:1}.popover{position:absolute;top:calc(100% + 7px);left:0;right:0;display:none;max-height:min(60vh,390px);overflow:auto;border:1px solid var(--border);border-radius:15px;background:var(--surface);box-shadow:var(--shadow-2)}.popover.open{display:block}.pop-head{position:sticky;top:0;display:flex;justify-content:space-between;gap:8px;padding:10px 13px;border-bottom:1px solid var(--border);background:var(--surface-2);color:var(--muted);font-size:10px;font-weight:800}.pop-item{width:100%;padding:11px 13px;border:0;border-bottom:1px solid var(--border);background:var(--surface);text-align:left}.pop-item:last-child{border:0}.pop-item:hover,.pop-item.active{background:var(--accent-soft)}.pop-top,.pop-meta{display:flex;align-items:center;justify-content:space-between;gap:10px}.pop-top{font-size:12px;font-weight:750}.pop-meta{margin-top:6px;color:var(--muted);font-size:10px}.pop-meta strong{color:var(--text)!important}
+/* Tab Cari: daftar saran ditampilkan menyatu di bawah kolom pencarian. Dulu ia melayang
+   menutupi baris chip dan filter kategori/merek/status stok, sehingga ketukan pertama pada chip
+   justru mengenai saran dan tertelan. Karena mengalir di dalam kolom, filter selalu bisa disentuh. */
+#viewSearch .popover{position:static;margin-top:7px;max-height:none;box-shadow:var(--shadow-1)}
 .chips-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.recent-head{display:flex;align-items:center;gap:9px;width:100%;color:var(--muted);font-size:9px}.recent-clear-btn{border:0;background:transparent;color:var(--accent);font-size:9px}.recent-chip{display:inline-flex;overflow:hidden;border:1px solid var(--border);border-radius:999px;background:var(--surface-2)}.recent-query,.recent-remove{border:0;background:transparent;color:var(--text-2);font-size:10px}.recent-query{padding:4px 9px}.recent-remove{padding:0 8px;color:var(--muted)}.recent-chip button:hover{background:var(--accent-soft);color:var(--accent)}
 .filter-grid{display:grid;grid-template-columns:1fr;gap:12px}.tap-filter-group{display:flex;flex-direction:column;gap:7px;min-width:0}.filter-heading{color:var(--muted);font-size:9px;font-weight:850;letter-spacing:.11em;text-transform:uppercase}.filter-buttons{display:flex;gap:6px;overflow:auto;scrollbar-width:none;padding-bottom:2px}.filter-buttons::-webkit-scrollbar{display:none;width:0;height:0}.filter-option{flex:0 0 auto;min-height:31px;padding:0 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text-2);font-size:10px;font-weight:700;white-space:nowrap}.filter-option:hover{border-color:var(--accent-border);color:var(--accent)}.filter-option.active{border-color:var(--accent);background:var(--accent);color:var(--accent-contrast);box-shadow:0 3px 10px rgba(65,105,245,.2)}
 @media(min-width:780px){.filter-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1.15fr) minmax(145px,.65fr);align-items:end}.tap-filter-group{min-width:0}.filter-buttons{flex-wrap:wrap;overflow:visible}.filter-grid .select{min-height:34px;padding-top:5px;padding-bottom:5px}}

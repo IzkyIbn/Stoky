@@ -115,7 +115,7 @@ with sync_playwright() as pw:
     go('viewLogs'); E("window.Capacitor={isNativePlatform:()=>true,Plugins:{CsvExport:{save:async a=>{window.__lg=a;return {saved:true}}}}};0")
     click('#exportLogsBtn'); p.wait_for_timeout(150); ok('Ekspor log -> CSV tersimpan',E("window.__lg&&window.__lg.filename.endsWith('.csv')"),E("window.__lg"))
     E("window.Capacitor=undefined")
-    click('#clearLogsBtn'); ok('Hapus log',E("logs.length")==0)
+    click('#clearLogsBtn'); ok('Bersihkan riwayat -> konfirmasi',openm()==['confirmModal']); click('#confirmModal .btn:has-text("Batal")'); ok('batal bersihkan: riwayat utuh',E("logs.length")>0); click('#clearLogsBtn'); click('#cfOk'); ok('konfirmasi bersihkan: riwayat kosong',E("logs.length")==0)
     click('#exportLogsBtn'); ok('Ekspor log kosong -> toast',tx()=='Log kosong',tx())
     # --- Kosongkan stok (terakhir) ---
     go('viewStock'); click('#clearAllBtn'); ok('Kosongkan -> konfirmasi',openm()==['confirmModal']); click('#confirmModal .btn:has-text("Batal")'); ok('batal: stok utuh',E("items.length")>0)

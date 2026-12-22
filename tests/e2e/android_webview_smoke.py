@@ -1,0 +1,329 @@
+# Skenario uji di emulator Android: aplikasi dipasang sebagai APK debug, lalu WebView-nya
+# diperiksa lewat jembatan Chrome DevTools (CDP) supaya bug yang hanya muncul di Android
+# ikut tertangkap, bukan cuma di peramban headless.
+#
+# Dijalankan di dalam emulator-runner CI (atau di komputer sendiri yang punya emulator):
+#   1) adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof com.stoky.kyy)
+#   2) STOKY_CDP=http://127.0.0.1:9222 python3 tests/e2e/android_webview_smoke.py
+#
+# Penghubungnya klien CDP sendiri (tests/e2e/cdp_ws.py, hanya modul bawaan Python). Playwright
+# `connect_over_cdp` tidak dipakai karena endpoint WebView Android menolak pengelolaan konteks
+# peramban: "Browser.setDownloadBehavior: Browser context management is not supported". Karena
+# itu pula tahap ini tidak lagi punya jalan pintas SKIP: seluruh pemeriksaan wajib benar-benar
+# jalan, dan kegagalan apa pun membuat tahap ini gagal.
+#
+# Catatan kejujuran:
+#   - Gagal (exit 1) hanya untuk kerusakan nyata: WebView tidak bisa diperiksa, error JS,
+#     tab tidak berpindah, data uji tidak tersimpan, atau kontras tema gelap kembali rendah.
+#   - Temuan tampilan yang sudah diketahui (sasaran sentuh 32 px, popover saran menutupi chip
+#     filter) dicetak sebagai "CATATAN" dan masuk berkas JSON bukti, bukan menggagalkan tahap.
+import json
+import os
+import sys
+import traceback
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from cdp_ws import GalatCdp, KlienCdp  # noqa: E402 - butuh sys.path di atas
+
+CDP = os.environ.get('STOKY_CDP', 'http://127.0.0.1:9222')
+ARTIFACT = Path(os.environ.get('STOKY_ARTIFACT_DIR', 'artifacts/emulator'))
+SKU_UJI = 'EMU-001'
+
+fails = 0
+catatan = []
+hasil = []
+
+
+def ok(name, cond, info=''):
+    global fails
+    hasil.append({'pemeriksaan': name, 'lulus': bool(cond), 'info': str(info)[:400]})
+    if not cond:
+        fails += 1
+    print(('PASS' if cond else 'FAIL'), name, '' if cond else info)
+
+
+def masalah(name, info=''):
+    catatan.append({'temuan': name, 'info': str(info)[:400]})
+    print('CATATAN', name, info)
+
+
+def lewat(name, info=''):
+    print('CATATAN', name, info)
+
+
+def simpan_bukti(data):
+    ARTIFACT.mkdir(parents=True, exist_ok=True)
+    (ARTIFACT / 'hasil-skenario.json').write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
+
+
+def komponen(warna):
+    warna = (warna or '').strip().lower().replace('#', '')
+    if len(warna) == 3:
+        warna = ''.join(c * 2 for c in warna)
+    if len(warna) != 6:
+        return None
+    try:
+        return [int(warna[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    except ValueError:
+        return None
+
+
+def kilau(warna):
+    rgb = komponen(warna)
+    if not rgb:
+        return None
+    lini = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+    return 0.2126 * lini[0] + 0.7152 * lini[1] + 0.0722 * lini[2]
+
+
+def rasio(depan, belakang):
+    a, b = kilau(depan), kilau(belakang)
+    if a is None or b is None:
+        return None
+    terang, gelap = max(a, b), min(a, b)
+    return round((terang + 0.05) / (gelap + 0.05), 2)
+
+
+def jalankan(klien, versi, halaman_url):
+    """Seluruh pemeriksaan skenario; dipisah supaya kegagalan tetap menyimpan bukti."""
+    global fails
+    ev = klien.nilai
+
+    # WebView Android menyajikan berkas aplikasi sebagai https://localhost/, bukan file:// dengan
+    # nama index.html, jadi keduanya diterima selama bukan target perangkat DevTools itu sendiri.
+    alamat_dikenal = halaman_url.endswith('index.html') or halaman_url.rstrip('/') in (
+        'https://localhost', 'http://localhost', 'file:///android_asset/www')
+    ok('WebView aplikasi dapat diperiksa lewat CDP',
+       alamat_dikenal and 'devtools://' not in halaman_url, halaman_url)
+    ok('aplikasi Stoky benar-benar terbuka di WebView', 'manajemen stok hp' in str(ev('document.title')).lower(), ev('document.title'))
+    ok('data aplikasi siap dipakai skenario', ev("typeof switchView === 'function' && Array.isArray(items)"), ev("typeof switchView"))
+
+    # ---- Tema: warna kontras tidak boleh kembali rendah di Android (regresi bug hunt putaran 4) ----
+    terang = ev("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()")
+    for mode, tombol in (('dark', 'themeDarkBtn'), ('light', 'themeLightBtn'), ('system', 'themeSystemBtn')):
+        ev(f"document.getElementById('{tombol}').click()")
+        klien.tunggu(350)
+        nilai = ev("""(() => { const s = getComputedStyle(document.documentElement);
+          return { mode: document.documentElement.dataset.theme, efektif: document.documentElement.dataset.themeEffective,
+                   accent: s.getPropertyValue('--accent').trim(), accentTeks: s.getPropertyValue('--accent-contrast').trim(),
+                   danger: s.getPropertyValue('--danger').trim(), dangerTeks: s.getPropertyValue('--danger-contrast').trim() }; })()""")
+        if nilai['efektif'] == 'dark':
+            r_aksen, r_hapus = rasio(nilai['accentTeks'], nilai['accent']), rasio(nilai['dangerTeks'], nilai['danger'])
+            ok(f"kontras teks di atas aksen tetap tinggi pada mode {mode} ({r_aksen}:1)",
+               r_aksen is not None and r_aksen >= 4.5, nilai)
+            ok(f"kontras teks tombol hapus tetap tinggi pada mode {mode} ({r_hapus}:1)",
+               r_hapus is not None and r_hapus >= 4.5, nilai)
+        else:
+            ok(f"mode {mode} memakai tema terang dengan kontras aman",
+               (rasio(nilai['accentTeks'], nilai['accent']) or 0) >= 4.5 and (rasio(nilai['dangerTeks'], nilai['danger']) or 0) >= 4.5, nilai)
+    ev("document.getElementById('themeDarkBtn').click()")
+    klien.tunggu(300)
+
+    # ---- Navigasi lima tab ----
+    for view, nama in (('viewDashboard', 'Dasbor'), ('viewStock', 'Stok'), ('viewCart', 'Kasir'), ('viewSearch', 'Cari'), ('viewSettings', 'Pengaturan')):
+        ev(f"switchView('{view}')")
+        klien.tunggu(250)
+        aktif = ev("(() => { const v = document.querySelector('.view.active'); return v ? v.id : ''; })()")
+        ok(f"tab {nama} berpindah tanpa macet", aktif == view, aktif)
+
+    # ---- Tambah barang lewat formulir di WebView ----
+    ev("switchView('viewStock')")
+    klien.tunggu(250)
+    sebelum = ev("document.querySelectorAll('#tbody tr').length")
+    klien.klik('#openAddBtn')
+    klien.tunggu(300)
+    klien.isi('#cName', 'Barang Emulator')
+    klien.isi('#cSku', SKU_UJI)
+    klien.isi('#cQty', '4')
+    klien.isi('#cMinQty', '1')
+    klien.isi('#cSafeQty', '3')
+    klien.isi('#cBuy', '11000')
+    klien.isi('#cSell', '15000')
+    klien.klik('#crudForm button[type="submit"]')
+    klien.tunggu(500)
+    tersimpan = ev(f"items.some(i => i.sku === '{SKU_UJI}')")
+    ok('barang baru tersimpan dari formulir di WebView', tersimpan)
+    ok('daftar Stok bertambah satu baris', ev("document.querySelectorAll('#tbody tr').length") == sebelum + 1,
+       (sebelum, ev("document.querySelectorAll('#tbody tr').length")))
+    ok('baris baru ikut tersimpan di localStorage', ev(f"(localStorage.getItem('stok_hp_v4_items') || '').includes('{SKU_UJI}')"))
+
+    # ---- Nama hanya spasi harus ditolak (regresi putaran 4) ----
+    klien.klik('#openAddBtn')
+    klien.tunggu(300)
+    klien.isi('#cName', '     ')
+    klien.klik('#crudForm button[type="submit"]')
+    klien.tunggu(400)
+    ok('nama hanya spasi ditolak dan modal tetap terbuka', ev("document.getElementById('crudModal').classList.contains('open')"))
+    ok('tidak ada barang tanpa nama yang masuk daftar', ev("!items.some(i => !String(i.name).trim())"))
+    ev("closeModal('crudModal')")
+
+    # ---- Cari sparepart & penanda filter stok ----
+    ev("switchView('viewSearch')")
+    klien.tunggu(250)
+    klien.isi('#qInput', 'Barang Emulator')
+    klien.tunggu(500)
+    ok('hasil pencarian muncul di WebView', ev("document.querySelectorAll('#searchResults .search-result-card').length") >= 1)
+    # Chip riwayat pencarian hanya terlihat kalau ada riwayat; catat satu supaya tumpang tindih
+    # dengan daftar saran benar-benar bisa diukur (kalau tidak, barisnya setinggi 0 piksel).
+    ev("pushRecent('Barang Emulator'); renderChips(); renderPopover('invPopover', $('qInput').value, invIdx, 'INV');")
+    klien.tunggu(300)
+    tumpang = ev("""(() => {
+      const pop = document.getElementById('invPopover');
+      const chip = document.querySelector('#chipsRow') || document.querySelector('.chip');
+      if (!pop || !chip || getComputedStyle(pop).display === 'none') return null;
+      const a = pop.getBoundingClientRect(), b = chip.getBoundingClientRect();
+      if (!b.height) return null;
+      return { popBawah: Math.round(a.bottom), chipAtas: Math.round(b.top), tumpang: a.bottom > b.top && a.top < b.bottom };
+    })()""")
+    ok('chip riwayat pencarian terlihat sehingga tumpang tindih bisa diukur', tumpang is not None, tumpang)
+    ok('daftar saran tidak menutupi chip filter di tab Cari',
+       tumpang is None or not tumpang['tumpang'], tumpang)
+    ev("""(() => {
+      window.__jejakChip = [];
+      const c = document.querySelector('#viewSearch .filter-option:not(.active)');
+      if (c) ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(t =>
+        c.addEventListener(t, () => window.__jejakChip.push(t)));
+    })()""")
+    klien.tunggu(150)
+    chip = ev("""(() => {
+      const c = [...document.querySelectorAll('#viewSearch .filter-option')].find(x => !x.classList.contains('active'));
+      if (!c) return null;
+      c.scrollIntoView({ block: 'center' });
+      const r = c.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { teks: c.textContent.trim(), x: r.left + r.width / 2, y: r.top + r.height / 2,
+               penabrak: hit ? String(hit.className) : '',
+               aktif: [...document.querySelectorAll('#viewSearch .filter-option.active')].map(b => b.textContent.trim()) };
+    })()""")
+    if chip:
+        ok('titik tengah chip filter mengenai chip itu sendiri, bukan daftar saran',
+           'filter-option' in chip['penabrak'], chip)
+        # Ketuk dengan koordinat yang baru saja diukur supaya daftar saran yang sedang terbuka
+        # tidak sempat menggeser letak chip di antara pengukuran dan ketukan.
+        klien.klik_titik(chip['x'], chip['y'], periksa=False)
+        klien.tunggu(450)
+        aktif = ev("[...document.querySelectorAll('#viewSearch .filter-option.active')].map(b => b.textContent.trim())")
+        jejak = ev("window.__jejakChip")
+        penabrak = ev(f"(() => {{ const h = document.elementFromPoint({chip['x']}, {chip['y']}); return h ? String(h.className) : ''; }})()")
+        ok(f"ketukan pertama pada chip '{chip['teks']}' langsung mengaktifkannya",
+           chip['teks'] in aktif and chip['teks'] not in chip['aktif'],
+           f"sebelum={chip['aktif']} sesudah={aktif} peristiwa={jejak} di titik itu={penabrak}")
+    else:
+        ok('chip filter kategori tersedia untuk diuji ketukan', False, 'tidak ada tombol .filter-option di tab Cari')
+    ev("document.querySelector('[data-search-manage]') && document.querySelector('[data-search-manage]').click()")
+    klien.tunggu(400)
+    ok('tombol Kelola Stok membuka tab Stok', ev("document.querySelector('.view.active').id") == 'viewStock')
+    nota = ev("(() => { const n = document.getElementById('stockFilterNote'); return !!n && !n.classList.contains('hidden'); })()")
+    ok('nota filter stok menjelaskan daftar yang tersaring', nota)
+    ev("document.getElementById('stockFilterNoteClear').click()")
+    klien.tunggu(300)
+
+    # ---- Kasir: mode keluar, keranjang, simpan transaksi ----
+    ev("switchView('viewCart')")
+    klien.tunggu(300)
+    klien.klik('#modeOutBtn')
+    klien.tunggu(250)
+    klien.isi('#scanInput', 'Barang Emulator')
+    klien.tunggu(500)
+    klien.tekan('#scanInput', 'Enter')
+    klien.tunggu(400)
+    ok('barang masuk ke keranjang kasir', ev("cart.length") >= 1, ev("JSON.stringify(cart)"))
+    klien.klik('#checkoutBtn')
+    klien.tunggu(600)
+    ok('transaksi tersimpan sebagai riwayat', ev("logs.some(l => /Keluar|Jual|Transaksi/i.test(l.text))"), ev("JSON.stringify(logs.slice(0, 2))"))
+
+    # ---- Bersihkan riwayat wajib konfirmasi (regresi putaran 4) ----
+    ev("switchView('viewLogs')")
+    klien.tunggu(300)
+    jumlah_log = ev("logs.length")
+    if jumlah_log:
+        klien.klik('#clearLogsBtn')
+        klien.tunggu(400)
+        konfirmasi = ev("document.getElementById('confirmModal').classList.contains('open')")
+        ok('membersihkan riwayat meminta konfirmasi lebih dulu', konfirmasi, f'log={jumlah_log}')
+        if konfirmasi:
+            ev("closeModal('confirmModal')")
+            klien.tunggu(300)
+            ok('membatalkan konfirmasi tidak menghapus riwayat', ev("logs.length") == jumlah_log)
+
+    # ---- Sasaran sentuh tombol aksi dasbor ----
+    ev("switchView('viewDashboard')")
+    klien.tunggu(300)
+    kecil_ukur = ev("""(() => ['dashCriticalBtn', 'openImportBtn', 'dashKasirBtn', 'openSuggestionsDash']
+      .map(id => document.getElementById(id))
+      .filter(el => el)
+      .map(el => ({ id: el.id, tinggi: Math.round(el.getBoundingClientRect().height), lebar: Math.round(el.getBoundingClientRect().width) })))()""")
+    kecil = [t for t in kecil_ukur if t['tinggi'] < 44]
+    ok('empat tombol aksi dasbor memakai sasaran sentuh minimal 44 px',
+       len(kecil_ukur) == 4 and not kecil, kecil_ukur)
+
+    # ---- Rapikan data uji ----
+    ev(f"items = items.filter(i => i.sku !== '{SKU_UJI}'); cart = []; save(); renderAll();")
+    ok('data uji dibersihkan kembali', not ev(f"items.some(i => i.sku === '{SKU_UJI}')"))
+    errs = klien.galat_js()
+    ok('tidak ada error JS sepanjang skenario WebView', not errs, errs[:3])
+
+    try:
+        klien.tangkapan_layar(ARTIFACT / 'layar-webview.png')
+        print('Screenshot WebView disimpan:', ARTIFACT / 'layar-webview.png')
+    except (GalatCdp, OSError) as exc:  # noqa: BLE001 - bukti tambahan saja
+        lewat('screenshot WebView gagal diambil', exc)
+    return terang
+
+
+def simpan_pengumuman(klien, versi, halaman_url, terang):
+    simpan_bukti({
+        'status': 'GAGAL' if fails else 'LULUS',
+        'penghubung': 'cdp_ws (WebSocket DevTools langsung, tanpa pustaka luar)',
+        'perangkat': versi.get('userAgent', ''),
+        'target': halaman_url,
+        'warna_latar_terang': terang,
+        'jumlah_pemeriksaan': len(hasil),
+        'jumlah_gagal': fails,
+        'pemeriksaan': hasil,
+        'catatan': catatan,
+        'error_js': klien.galat_js(),
+    })
+
+
+def main():
+    try:
+        klien = KlienCdp(CDP, waktu_tunggu=45.0)
+    except (GalatCdp, OSError) as exc:  # noqa: BLE001 - jembatan CDP WebView belum siap
+        simpan_bukti({'status': 'GAGAL', 'penghubung': 'cdp_ws', 'alasan': f'jembatan CDP tidak bisa dihubungi: {exc}'[:300]})
+        print('GAGAL: jembatan CDP WebView tidak bisa dihubungi:', exc)
+        return 1
+
+    halaman_url = klien.info_target.get('url', '')
+    versi = {}
+    try:
+        versi = klien.panggil('Browser.getVersion', batas=10)
+    except (GalatCdp, OSError):
+        try:
+            versi = {'userAgent': klien.nilai('navigator.userAgent')}
+        except GalatCdp:
+            versi = {}
+    print('Perangkat WebView:', versi.get('product', '-'), '|', versi.get('userAgent', '-'))
+    print('Target CDP:', halaman_url)
+
+    terang = ''
+    try:
+        terang = jalankan(klien, versi, halaman_url)
+    except (GalatCdp, OSError) as exc:  # noqa: BLE001 - hentikan dengan bukti, bukan tenggelam
+        ok('skenario emulator berjalan sampai selesai', False, str(exc)[:300])
+    except Exception:  # noqa: BLE001
+        ok('skenario emulator berjalan sampai selesai', False, traceback.format_exc()[-300:])
+
+    try:
+        simpan_pengumuman(klien, versi, halaman_url, terang)
+    except Exception:  # noqa: BLE001 - bukti tetap harus tersimpan
+        traceback.print_exc()
+    print(f'Ringkasan: {len(hasil)} pemeriksaan, {fails} gagal, {len(catatan)} catatan.')
+    klien.tutup()
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

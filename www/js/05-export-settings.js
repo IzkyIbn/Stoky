@@ -105,6 +105,10 @@
       $('openAddBtn').onclick = () => { $('crudTitle').textContent = 'Tambah Barang'; $('crudForm').reset(); $('cId').value = ''; $('cQty').value = 1; $('cMinQty').value = stockSettings.low; $('cSafeQty').value = stockSettings.safe; openModal('crudModal'); };
       $('crudForm').onsubmit = (e) => {
         e.preventDefault(); const id = $('cId').value;
+        // Nama hanya berisi spasi dulu lolos karena atribut required menghitungnya sebagai terisi,
+        // lalu trim membuat baris tanpa nama masuk ke daftar. Impor CSV pun melewati baris tanpa nama.
+        const name = $('cName').value.trim();
+        if (!name) { toast('Nama barang wajib diisi, tidak boleh hanya spasi.'); $('cName').focus(); return; }
         const lowRaw = $('cMinQty').value, safeRaw = $('cSafeQty').value;
         const low = Number(lowRaw), safe = Number(safeRaw);
         if (!Number.isInteger(low) || low < 0 || !Number.isInteger(safe) || safe <= low) { toast('Batas aman harus bilangan bulat dan lebih tinggi dari batas menipis.'); $('cSafeQty').focus(); return; }
@@ -122,7 +126,7 @@
           toast(`SKU ${typedSku} sudah dipakai barang lain. Dipakai nomor bebas berikutnya: ${suggested}`);
           return;
         }
-        const rec = { id: id || String(Date.now()), sku: (!typedSku || isPreviewSku(typedSku)) ? nextSkuFrom(others) : typedSku, name: $('cName').value.trim(), category: $('cCat').value, phone_brand: $('cPhoneBrand').value.trim(), part_brand: $('cBrand').value.trim(), brand: $('cPhoneBrand').value.trim(), qty: Math.max(0, Number($('cQty').value) || 0), min_qty: low, safe_qty: safe, buy_price: Math.max(0, Number($('cBuy').value) || 0), sell_price: Math.max(0, Number($('cSell').value) || 0), notes: $('cNotes').value.trim() };
+        const rec = { id: id || String(Date.now()), sku: (!typedSku || isPreviewSku(typedSku)) ? nextSkuFrom(others) : typedSku, name, category: $('cCat').value, phone_brand: $('cPhoneBrand').value.trim(), part_brand: $('cBrand').value.trim(), brand: $('cPhoneBrand').value.trim(), qty: Math.max(0, Number($('cQty').value) || 0), min_qty: low, safe_qty: safe, buy_price: Math.max(0, Number($('cBuy').value) || 0), sell_price: Math.max(0, Number($('cSell').value) || 0), notes: $('cNotes').value.trim() };
         if (id) { const i = items.findIndex(x => x.id === id); if (i !== -1) items[i] = rec; addLog(`Edit ${rec.name}`, 'EDIT'); }
         else { items.unshift(rec); addLog(`Tambah ${rec.name}`, 'RESTOCK'); }
         renderAll(); closeModal('crudModal'); toast('Tersimpan');
@@ -146,7 +150,14 @@
         const csv = '\uFEFF' + serializeCsv([['Waktu','Jenis','Pesan'], ...rows.map(l => [l.ts, l.kind, l.text])], ';');
         saveCsvFile(`log-${slugify(storeName)}.csv`, csv).catch(() => toast('CSV log gagal disimpan.'));
       };
-      $('clearLogsBtn').onclick = () => { logs = []; try { localStorage.removeItem(K_LOGS); } catch (_) {} renderLogs(); renderAnalytics(); };
+      // Menghapus riwayat bersifat permanen, jadi minta konfirmasi seperti tombol "Kosongkan stok".
+      $('clearLogsBtn').onclick = () => {
+        if (!logs.length) return toast('Riwayat masih kosong');
+        openConfirm('Bersihkan riwayat?', 'Semua catatan aktivitas di perangkat ini akan dihapus dan tidak bisa dikembalikan.', () => {
+          logs = []; try { localStorage.removeItem(K_LOGS); } catch (_) {}
+          renderLogs(); renderAnalytics(); toast('Riwayat dibersihkan.');
+        });
+      };
 
       /* JSON & Label Print */
       const saveBackupFile = async (filename, content) => {

@@ -37,6 +37,30 @@ Setiap run memakai versionCode dan tag unik berformat `v<versi>`, dengan `<versi
 
 Workflow ini hanya memeriksa. APK bertanda tangan tetap dibangun dan diterbitkan oleh `Build Release APK` (`build-apk.yml`) setelah perubahan masuk ke `main`, jadi tidak ada rilis ganda.
 
+## Uji bertahap di emulator Android
+
+`.github/workflows/android-emulator.yml` menjalankan bentuk yang sama untuk Android sungguhan:
+
+1. **Tahap 1 — persiapan:** memastikan berkas workflow sah dan alat dasar tersedia.
+2. **Tahap 2 — dua jalur paralel:** `npm test` (jalur A) dan kesesuaian salinan native serta aset (jalur B).
+3. **Tahap 3 — build APK debug:** `npx cap sync android` lalu `./gradlew assembleDebug`, diteruskan sebagai artefak `StokHP-debug-apk`.
+4. **Tahap 4 — skenario di emulator:** APK dipasang di emulator, WebView-nya diperiksa lewat Chrome DevTools Protocol, dan bukti (JSON hasil, logcat, aktivitas, tangkapan layar) diunggah sebagai `bukti-emulator-android`.
+5. **Tahap 5 — gerbang hasil:** merangkum semua tahap; PR hanya hijau bila tahap wajib lulus.
+
+Tahap 4 memakai `tests/e2e/cdp_ws.py`, klien CDP buatan sendiri yang hanya memakai modul bawaan
+Python, karena Playwright `connect_over_cdp` selalu ditolak endpoint WebView Android
+(`Browser.setDownloadBehavior: Browser context management is not supported`). Tidak ada variabel
+`STOKY_ALLOW_SKIP`: kegagalan jembatan CDP berarti tahap gagal, jadi warna hijau di sana berarti
+pemeriksaan benar-benar berjalan. Cara menjalankannya sendiri ada di `tests/e2e/README.md`.
+
+## Catatan status pengerjaan
+
+Folder `status/` menyimpan catatan tahap **Finishing**: status pengerjaan, bug yang masih ada,
+dugaan bug yang belum terkonfirmasi, dan hal-hal penting lain sebelum menyentuh kode lagi.
+Berkasnya diberi nama per tanggal, mis. `status/2026-12-22-putaran-finishing-pr11.md`, dan yang
+terbaru berlaku. Daftar bug yang sudah baku tetap di `docs/laporan-bug-hunt.md`; catatan status
+boleh menunjuk ke sana, bukan menyalinnya.
+
 ### Menulis catatan rilis yang benar
 
 Body GitHub Release disusun `scripts/generate-release-notes.sh`. Bila badan pesan commit (atau pesan merge pull request) memuat penanda `Catatan rilis:` diikuti baris berawalan `-`, baris itulah yang dipakai apa adanya, contoh:

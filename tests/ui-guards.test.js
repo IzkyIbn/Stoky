@@ -1,0 +1,159 @@
+// Jalankan: node tests/ui-guards.test.js   (butuh Node 18+, tanpa dependensi)
+// Penjaga regresi bug hunt putaran 4:
+//  - pasangan warna kontras tema gelap (teks di atas aksen & tombol hapus) harus lengkap di kedua blok gelap;
+//  - formulir barang menolak nama yang hanya berisi spasi (dulu tersimpan sebagai baris tanpa nama);
+//  - tombol bersihkan riwayat wajib melewati dialog konfirmasi, seperti "Kosongkan stok";
+//  - tahapan uji emulator Android tersedia dan tidak menyentuh build-apk.yml;
+//  - jembatan Chrome DevTools hanya dibuka pada build debug dan kedua salinan MainActivity tetap sama.
+const fs = require('fs'), path = require('path'), assert = require('assert');
+let pass = 0, fail = 0;
+const test = async (name, fn) => { try { await fn(); pass++; console.log('  ✓', name); } catch (e) { fail++; console.log('  ✗', name, '\n    ', e.message); } };
+
+const root = path.join(__dirname, '..');
+const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+const css = read('www/css/styles.css');
+const settings = read('www/js/05-export-settings.js');
+const mainNative = read('android-native/MainActivity.java');
+const workflowEmulator = read('.github/workflows/android-emulator.yml');
+const smoke = read('tests/e2e/android_webview_smoke.py');
+  const cdp = read('tests/e2e/cdp_ws.py');
+
+const blok = (sel) => {
+  const mulai = css.indexOf(sel);
+  assert.ok(mulai !== -1, `blok CSS ${sel} tidak ditemukan`);
+  return css.slice(mulai, css.indexOf('}', mulai));
+};
+
+(async () => {
+  console.log('Kontras tema gelap');
+  await test('tema gelap eksplisit menetapkan --accent-contrast dan --danger-contrast sekaligus', () => {
+    const d = blok('html[data-theme="dark"]');
+    assert.match(d, /--accent-contrast:\s*#08111e/i);
+    assert.match(d, /--danger-contrast:\s*#08111e/i);
+  });
+  await test('mode otomatis saat sistem gelap memakai pasangan warna yang sama', () => {
+    const s = css.slice(css.indexOf('@media (prefers-color-scheme: dark)'));
+    const isi = s.slice(0, s.indexOf('}', s.indexOf('html[data-theme="system"]')));
+    assert.match(isi, /--accent-contrast:\s*#08111e/i);
+    assert.match(isi, /--danger-contrast:\s*#08111e/i);
+    assert.doesNotMatch(isi, /--accent-contrast:\s*#fff/i);
+    assert.doesNotMatch(isi, /--danger-contrast:\s*#fff/i);
+  });
+  await test('di tema gelap tidak ada teks putih di atas aksen gelap-terang (kontras rendah)', () => {
+    for (const sel of ['html[data-theme="dark"]', 'html[data-theme="system"]']) {
+      const isi = blok(sel).replace(/\s/g, '');
+      assert.ok(!/--accent-contrast:#fff/i.test(isi) && !/--danger-contrast:#fff/i.test(isi), `${sel} masih memaksa teks putih`);
+    }
+  });
+
+  console.log('\nFormulir barang');
+  await test('nama hanya spasi ditolak sebelum barang disimpan', () => {
+    assert.match(settings, /const name = \$\('cName'\)\.value\.trim\(\);/);
+    assert.match(settings, /if \(!name\) \{ toast\('Nama barang wajib diisi[^']*'\); \$\('cName'\)\.focus\(\); return; \}/);
+    assert.match(settings, /name, category: \$\('cCat'\)\.value/, 'record barang harus memakai nama yang sudah di-trim');
+    assert.ok(!/name: \$\('cName'\)\.value\.trim\(\), category/.test(settings), 'pembacaan nama lama tanpa penjaga masih ada');
+  });
+  await test('tombol bersihkan riwayat memakai dialog konfirmasi', () => {
+    const mulai = settings.indexOf("$('clearLogsBtn').onclick");
+    assert.ok(mulai !== -1);
+    const isi = settings.slice(mulai, mulai + 500);
+    assert.match(isi, /openConfirm\(/);
+    assert.match(isi, /localStorage\.removeItem\(K_LOGS\)/);
+    assert.match(isi, /Riwayat dibersihkan/);
+  });
+
+  console.log('\nTata letak tab Cari & sasaran sentuh');
+  await test('daftar saran di tab Cari mengalir di kolom, tidak melayang menutupi chip filter', () => {
+    const isi = css.slice(css.indexOf('#viewSearch .popover'), css.indexOf('}', css.indexOf('#viewSearch .popover')));
+    assert.match(isi, /position:\s*static/, 'daftar saran harus ikut alur kolom supaya chip filter tetap bisa disentuh');
+    assert.match(isi, /max-height:\s*none/, 'daftar saran tidak boleh dipotong agar saran tetap terjangkau');
+    assert.match(css, /^#viewSearch \.popover\{/m, 'aturan khusus tab Cari harus ada');
+    assert.doesNotMatch(isi, /z-index/, 'tidak perlu menumpuk di atas chip filter lagi');
+  });
+  await test('empat tombol aksi dasbor memakai sasaran sentuh minimal 44 px', () => {
+    assert.match(css, /\.dash-actions \.btn\{min-height:44px/);
+  });
+
+  console.log('\nTahapan uji emulator Android');
+  await test('workflow emulator bertahap: satu rantai tahap dengan dua jalur paralel di tengah', () => {
+    assert.match(workflowEmulator, /name: Uji Emulator Android/);
+    assert.match(workflowEmulator, /Tahap 1 · /);
+    assert.match(workflowEmulator, /Tahap 2 · /);
+    assert.match(workflowEmulator, /Tahap 3 · /);
+    assert.match(workflowEmulator, /Tahap 4 · /);
+    assert.match(workflowEmulator, /Tahap 5 · /);
+    assert.match(workflowEmulator, /needs: siapkan/);
+    assert.match(workflowEmulator, /needs: \[uji-node, uji-drift-native\]/);
+    assert.match(workflowEmulator, /needs: build-apk-debug/);
+    assert.match(workflowEmulator, /if: always\(\)/);
+  });
+  await test('workflow emulator memakai runner emulator, akselerasi KVM, dan CDP', () => {
+    assert.match(workflowEmulator, /reactivecircus\/android-emulator-runner@v2\.38\.0/);
+    assert.match(workflowEmulator, /api-level: 34/);
+    assert.match(workflowEmulator, /kvm/);
+    assert.match(workflowEmulator, /localabstract:webview_devtools_remote_/);
+    assert.match(workflowEmulator, /tests\/e2e\/android_webview_smoke\.py/);
+    assert.match(workflowEmulator, /adb exec-out screencap -p/);
+    assert.match(workflowEmulator, /logcat -d/);
+    assert.match(workflowEmulator, /actions\/upload-artifact@v7\.0\.0/);
+  });
+  await test('skrip runner emulator ditulis satu baris agar variabel dan if/fi bertahan', () => {
+    const blok = workflowEmulator.split('script: |')[1].split('\n\n')[0];
+    const baris = blok.split('\n').map((b) => b.trim()).filter((b) => b && !b.startsWith('#'));
+    assert.equal(baris.length, 1, 'runner menjalankan tiap baris terpisah, jadi seluruh rangkaian harus satu baris');
+    assert.match(blok, /if \[ -n "\$PID" \]; then .*; fi;/);
+    assert.match(blok, /exit "\$STATUS"/);
+  });
+  await test('workflow emulator tidak mengurus rilis dan tetap read-only untuk isi repo', () => {
+    assert.match(workflowEmulator, /permissions:\n  contents: read/);
+    assert.doesNotMatch(workflowEmulator, /assembleRelease|generate-release-notes|gh release create/);
+    assert.match(workflowEmulator, /Berkas ini tidak menyentuh build-apk\.yml/);
+    assert.match(read('.github/workflows/build-apk.yml'), /name: Build Release APK/);
+    assert.doesNotMatch(read('.github/workflows/build-apk.yml'), /assembleDebug/);
+  });
+  await test('skrip skenario emulator memakai klien CDP sendiri dan tidak punya jalan pintas SKIP', () => {
+    assert.match(smoke, /STOKY_CDP/);
+    assert.match(smoke, /from cdp_ws import GalatCdp, KlienCdp/);
+    assert.match(smoke, /screencap|tangkapan_layar/);
+    // Komentar boleh menjelaskan alasan historisnya, jadi yang diperiksa hanya baris kode.
+    const kodeSmoke = smoke.split('\n').filter((baris) => !baris.trim().startsWith('#')).join('\n');
+    assert.doesNotMatch(kodeSmoke, /playwright|connect_over_cdp|STOKY_ALLOW_SKIP/,
+      'Playwright connect_over_cdp ditolak endpoint WebView Android dan SKIP menutupi kegagalan nyata');
+    assert.match(smoke, /daftar saran tidak menutupi chip filter/);
+    assert.match(smoke, /minimal 44 px/);
+    assert.match(smoke, /if __name__ == '__main__':/);
+  });
+  await test('klien CDP emulator hanya memakai modul bawaan Python', () => {
+    assert.match(cdp, /class KlienCdp/);
+    assert.match(cdp, /Sec-WebSocket-Accept/);
+    assert.match(cdp, /OPCODE_PONG/);
+    for (const pustaka of ['playwright', 'websockets', 'requests', 'selenium', 'websocket-client']) {
+      assert.doesNotMatch(cdp, new RegExp(`^\\s*(import|from)\\s+${pustaka}\\b`, 'm'), `klien CDP tidak boleh bergantung pada ${pustaka}`);
+    }
+    assert.doesNotMatch(workflowEmulator, /STOKY_ALLOW_SKIP/,
+      'tahap emulator harus benar-benar menjalankan pemeriksaan, bukan melewatinya');
+    const tahapEmulator = workflowEmulator.split('uji-emulator:')[1].split('ringkas:')[0];
+    assert.doesNotMatch(tahapEmulator, /pip install/,
+      'klien CDP hanya memakai modul bawaan Python, jadi tidak perlu memasang pustaka tambahan');
+    assert.match(tahapEmulator, /import cdp_ws/);
+  });
+
+  console.log('\nJembatan DevTools dan salinan native');
+  await test('jembatan Chrome DevTools hanya dibuka untuk build debug', () => {
+    assert.match(mainNative, /import android\.webkit\.WebView;/);
+    assert.match(mainNative, /import android\.content\.pm\.ApplicationInfo;/);
+    assert.match(mainNative, /if \(\(getApplicationInfo\(\)\.flags & ApplicationInfo\.FLAG_DEBUGGABLE\) != 0\) \{\s*WebView\.setWebContentsDebuggingEnabled\(true\);\s*\}/);
+    // Kelas BuildConfig tidak dibangkitkan modul app; memakainya menggagalkan build debug (tertangkap CI).
+    // Komentar boleh menyebut namanya, jadi yang diperiksa hanya baris kode.
+    const kodeNative = mainNative.split('\n').filter((baris) => !baris.trim().startsWith('//')).join('\n');
+    assert.equal(/BuildConfig/.test(kodeNative), false, 'MainActivity tidak boleh memakai BuildConfig di kode');
+  });
+  await test('dua salinan MainActivity tetap identik dan kurung kurawalnya seimbang', () => {
+    const lain = read('android/app/src/main/java/com/stoky/kyy/MainActivity.java');
+    assert.equal(mainNative, lain, 'android-native/MainActivity.java harus sama dengan salinan di android/');
+    assert.equal((mainNative.match(/{/g) || []).length, (mainNative.match(/}/g) || []).length);
+  });
+
+  console.log(`\n${pass} lulus, ${fail} gagal`);
+  if (fail) process.exit(1);
+})();
