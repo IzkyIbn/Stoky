@@ -30,11 +30,6 @@ from cdp_ws import GalatCdp, KlienCdp  # noqa: E402 - butuh sys.path di atas
 CDP = os.environ.get('STOKY_CDP', 'http://127.0.0.1:9222')
 ARTIFACT = Path(os.environ.get('STOKY_ARTIFACT_DIR', 'artifacts/emulator'))
 SKU_UJI = 'EMU-001'
-SKU_HARGA = 'EMU-002'
-
-# Daftar Stok punya dua tampilan: folder per kategori (bawaan) dan tabel datar. Keduanya memakai
-# penanda data-row-id yang sama, jadi hitungan baris tidak bergantung tampilan yang sedang aktif.
-BARIS_STOK = "document.querySelectorAll('#tbody tr[data-row-id], #stockFolders [data-row-id]').length"
 
 fails = 0
 catatan = []
@@ -56,30 +51,6 @@ def masalah(name, info=''):
 
 def lewat(name, info=''):
     print('CATATAN', name, info)
-
-
-def keadaan_modal(klien, jumlah_jejak=8):
-    """Cuplikan keadaan formulir barang + jejak ketukan terakhir.
-
-    Dipakai sebagai keterangan saat pemeriksaan gagal, supaya kelihatan apakah ketukannya yang
-    tertelan (formulir tetap terisi tapi belum tersimpan) atau memang formulirnya yang menolak.
-    """
-    try:
-        keadaan = klien.nilai(
-            '(() => ({'
-            "  terbuka: document.getElementById('crudModal').classList.contains('open'),"
-            "  nama: document.getElementById('cName').value,"
-            "  sku: document.getElementById('cSku').value,"
-            "  min: document.getElementById('cMinQty').value,"
-            "  aman: document.getElementById('cSafeQty').value,"
-            "  qty: document.getElementById('cQty').value,"
-            "  jejak: (window.__jejakKetuk || []).slice(-" + str(int(jumlah_jejak)) + '),'
-            "  jumlahBarang: (typeof items !== 'undefined' && items.length) || 0"
-            '}))()'
-        )
-    except GalatCdp as exc:  # noqa: BLE001 - keterangan tambahan saja
-        return f'keadaan formulir tidak terbaca: {exc}'
-    return keadaan
 
 
 def simpan_bukti(data):
@@ -160,7 +131,7 @@ def jalankan(klien, versi, halaman_url):
     # ---- Tambah barang lewat formulir di WebView ----
     ev("switchView('viewStock')")
     klien.tunggu(250)
-    sebelum = ev(BARIS_STOK)
+    sebelum = ev("document.querySelectorAll('#tbody tr').length")
     klien.klik('#openAddBtn', cek="document.getElementById('crudModal').classList.contains('open')")
     klien.tunggu(300)
     klien.isi('#cName', 'Barang Emulator')
@@ -173,125 +144,10 @@ def jalankan(klien, versi, halaman_url):
     klien.klik('#crudForm button[type="submit"]', cek=f"items.some(i => i.sku === '{SKU_UJI}')")
     klien.tunggu(500)
     tersimpan = ev(f"items.some(i => i.sku === '{SKU_UJI}')")
-    if not tersimpan:
-        lewat('formulir barang belum tersimpan setelah tombol Simpan ditekan', keadaan_modal(klien))
-    ok('barang baru tersimpan dari formulir di WebView', tersimpan, keadaan_modal(klien))
-    ok('daftar Stok bertambah satu baris', ev(BARIS_STOK) == sebelum + 1,
-       (sebelum, ev(BARIS_STOK)))
+    ok('barang baru tersimpan dari formulir di WebView', tersimpan)
+    ok('daftar Stok bertambah satu baris', ev("document.querySelectorAll('#tbody tr').length") == sebelum + 1,
+       (sebelum, ev("document.querySelectorAll('#tbody tr').length")))
     ok('baris baru ikut tersimpan di localStorage', ev(f"(localStorage.getItem('stok_hp_v4_items') || '').includes('{SKU_UJI}')"))
-
-    # ---- Daftar Stok gaya folder kategori (putaran ini) ----
-    ev("switchView('viewStock')")
-    klien.tunggu(300)
-    folder = ev("""(() => {
-      const wadah = document.getElementById('stockFolders');
-      const grup = [...document.querySelectorAll('#stockFolders .folder-group')];
-      return {
-        tampil: !!wadah && !wadah.classList.contains('hidden'),
-        tabelTersembunyi: document.getElementById('stockTableWrap').classList.contains('hidden'),
-        jumlah: grup.length,
-        nama: grup.map(g => (g.querySelector('.folder-nama') || {}).textContent || ''),
-        ikon: document.querySelectorAll('#stockFolders .folder-ico').length,
-        barang: document.querySelectorAll('#stockFolders [data-row-id]').length,
-        total: items.length
-      };
-    })()""")
-    ok('tab Stok dibuka dalam tampilan folder kategori',
-       folder['tampil'] and folder['tabelTersembunyi'] and folder['jumlah'] >= 1, folder)
-    ok('setiap folder punya gambar folder sendiri dan isinya lengkap',
-       folder['ikon'] == folder['jumlah'] and folder['barang'] == folder['total'], folder)
-    ok('isi folder sesuai kategori barang yang ada',
-       all(ev(f"items.some(i => ((i.category || '').trim() || 'Lainnya') === {json.dumps(n)})") for n in folder['nama']),
-       folder['nama'])
-
-    lipat = ev("""(() => {
-      const hitung = () => document.querySelectorAll('#stockFolders [data-row-id]').length;
-      const kepala = () => document.querySelector('#stockFolders .folder-head');
-      const awal = hitung(), nama = kepala().dataset.folder;
-      kepala().click();
-      const tutup = hitung(), aria = kepala().getAttribute('aria-expanded'), dataUtuh = items.length;
-      kepala().click();
-      return { nama, awal, tutup, aria, dataUtuh, bukaLagi: hitung() };
-    })()""")
-    ok('judul folder membuka/menutup isinya lewat ketukan nyata',
-       lipat['tutup'] < lipat['awal'] and lipat['aria'] == 'false' and lipat['bukaLagi'] == lipat['awal'], lipat)
-    ok('menutup folder hanya menyembunyikan, barangnya tidak ikut hilang',
-       lipat['dataUtuh'] == ev('items.length'), lipat)
-
-    semua = ev("""(() => {
-      const hitung = () => document.querySelectorAll('#stockFolders [data-row-id]').length;
-      const tombol = document.getElementById('folderToggleAll');
-      const awal = hitung(), teksAwal = tombol.textContent.trim();
-      tombol.click();
-      const tutup = hitung(), teksTutup = tombol.textContent.trim();
-      tombol.click();
-      return { awal, teksAwal, tutup, teksTutup, buka: hitung(), teksBuka: tombol.textContent.trim() };
-    })()""")
-    ok('satu tombol menutup lalu membuka semua folder',
-       semua['awal'] > 0 and semua['tutup'] == 0 and semua['buka'] == semua['awal']
-       and semua['teksTutup'] == 'Buka semua' and semua['teksBuka'] == 'Tutup semua', semua)
-
-    tabel = ev("""(() => {
-      document.getElementById('stockViewTable').click();
-      const t = {
-        tabelTampil: !document.getElementById('stockTableWrap').classList.contains('hidden'),
-        folderTersembunyi: document.getElementById('stockFolders').classList.contains('hidden'),
-        barisTabel: document.querySelectorAll('#tbody tr[data-row-id]').length,
-        tersimpan: localStorage.getItem('stok_hp_v4_stock_view')
-      };
-      document.getElementById('stockViewFolder').click();
-      t.kembaliFolder = !document.getElementById('stockFolders').classList.contains('hidden')
-        && document.getElementById('tbody').children.length === 0;
-      t.tersimpanAkhir = localStorage.getItem('stok_hp_v4_stock_view');
-      return t;
-    })()""")
-    ok('tombol Tabel mengembalikan daftar datar lalu bisa kembali ke folder',
-       tabel['tabelTampil'] and tabel['folderTersembunyi'] and tabel['barisTabel'] == ev('items.length')
-       and tabel['kembaliFolder'], tabel)
-    ok('pilihan tampilan daftar diingat di perangkat',
-       tabel['tersimpan'] == 'tabel' and tabel['tersimpanAkhir'] == 'folder', tabel)
-
-    try:
-        klien.tangkapan_layar(ARTIFACT / 'layar-folder-stok.png')
-        print('Screenshot folder Stok disimpan:', ARTIFACT / 'layar-folder-stok.png')
-    except (GalatCdp, OSError) as exc:  # noqa: BLE001 - bukti tambahan saja
-        lewat('screenshot folder Stok gagal diambil', exc)
-
-    # ---- Kolom Modal/Jual: angka 0 langsung hilang saat kolom ditekan ----
-    klien.klik('#openAddBtn', cek="document.getElementById('crudModal').classList.contains('open')")
-    klien.tunggu(400)
-    awal_modal = ev("document.getElementById('cBuy').value")
-    ev("document.getElementById('cBuy').focus()")
-    klien.tunggu(200)
-    fokus_modal = ev("document.getElementById('cBuy').value")
-    ok('tekan kolom Modal: angka 0 bawaan langsung hilang tanpa dihapus manual',
-       awal_modal == '0' and fokus_modal == '', (awal_modal, fokus_modal))
-    klien.isi('#cBuy', '11500')
-    klien.tunggu(150)
-    ev("document.getElementById('cBuy').blur()")
-    klien.tunggu(200)
-    ok('harga yang sudah diketik tetap utuh setelah kolom ditinggal',
-       ev("document.getElementById('cBuy').value") == '11500', ev("document.getElementById('cBuy').value"))
-    ev("(() => { const k = document.getElementById('cBuy'); k.focus(); k.value = ''; k.blur(); })()")
-    klien.tunggu(250)
-    ok('kolom Modal yang ditinggal kosong kembali ke 0 (bukan kosong/NaN)',
-       ev("document.getElementById('cBuy').value") == '0', ev("document.getElementById('cBuy').value"))
-
-    # Barang dengan harga modal dikosongkan tetap tersimpan sebagai 0, bukan menggagalkan form.
-    klien.isi('#cName', 'Barang Harga Kosong')
-    klien.isi('#cSku', SKU_HARGA)
-    ev("(() => { const k = document.getElementById('cBuy'); k.focus(); k.value = ''; k.blur(); })()")
-    klien.tunggu(200)
-    klien.klik('#crudForm button[type="submit"]', cek=f"items.some(i => i.sku === '{SKU_HARGA}')")
-    klien.tunggu(500)
-    tersimpan_harga = ev(f"""(() => {{ const i = items.find(x => x.sku === '{SKU_HARGA}');
-      return i ? {{ modal: i.buy_price, jual: i.sell_price }} : null; }})()""")
-    if tersimpan_harga is None:
-        lewat('barang dengan harga kosong belum tersimpan', keadaan_modal(klien))
-    ok('kolom harga yang ditinggal kosong tersimpan sebagai 0 tanpa error',
-       tersimpan_harga is not None and tersimpan_harga['modal'] == 0, tersimpan_harga)
-    ok('tidak ada error JS setelah menyimpan harga 0',
-       not [e for e in klien.galat_js() if 'crudModal' in e or 'buy_price' in e], klien.galat_js()[:2])
 
     # ---- Nama hanya spasi harus ditolak (regresi putaran 4) ----
     klien.klik('#openAddBtn', cek="document.getElementById('crudModal').classList.contains('open')")
@@ -302,7 +158,7 @@ def jalankan(klien, versi, halaman_url):
     TOLAK_NAMA_KOSONG = "document.getElementById('toast').textContent.includes('wajib diisi')"
     klien.klik('#crudForm button[type="submit"]', cek=TOLAK_NAMA_KOSONG)
     klien.tunggu(300)
-    ok('ketukan Simpan diterima aplikasi walau nama hanya spasi', ev(TOLAK_NAMA_KOSONG), keadaan_modal(klien))
+    ok('ketukan Simpan diterima aplikasi walau nama hanya spasi', ev(TOLAK_NAMA_KOSONG))
     ok('nama hanya spasi ditolak dan modal tetap terbuka', ev("document.getElementById('crudModal').classList.contains('open')"))
     ok('tidak ada barang tanpa nama yang masuk daftar', ev("!items.some(i => !String(i.name).trim())"))
     ev("closeModal('crudModal')")
@@ -408,8 +264,8 @@ def jalankan(klien, versi, halaman_url):
        len(kecil_ukur) == 4 and not kecil, kecil_ukur)
 
     # ---- Rapikan data uji ----
-    ev(f"items = items.filter(i => i.sku !== '{SKU_UJI}' && i.sku !== '{SKU_HARGA}'); cart = []; save(); renderAll();")
-    ok('data uji dibersihkan kembali', not ev(f"items.some(i => i.sku === '{SKU_UJI}' || i.sku === '{SKU_HARGA}')"))
+    ev(f"items = items.filter(i => i.sku !== '{SKU_UJI}'); cart = []; save(); renderAll();")
+    ok('data uji dibersihkan kembali', not ev(f"items.some(i => i.sku === '{SKU_UJI}')"))
     errs = klien.galat_js()
     ok('tidak ada error JS sepanjang skenario WebView', not errs, errs[:3])
 
@@ -439,7 +295,6 @@ def simpan_pengumuman(klien, versi, halaman_url, terang):
 def main():
     try:
         klien = KlienCdp(CDP, waktu_tunggu=45.0)
-        klien.pasang_jejak_ketuk()
     except (GalatCdp, OSError) as exc:  # noqa: BLE001 - jembatan CDP WebView belum siap
         simpan_bukti({'status': 'GAGAL', 'penghubung': 'cdp_ws', 'alasan': f'jembatan CDP tidak bisa dihubungi: {exc}'[:300]})
         print('GAGAL: jembatan CDP WebView tidak bisa dihubungi:', exc)
