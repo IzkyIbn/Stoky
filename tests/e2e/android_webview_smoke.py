@@ -413,6 +413,13 @@ def jalankan(klien, versi, halaman_url):
     errs = klien.galat_js()
     ok('tidak ada error JS sepanjang skenario WebView', not errs, errs[:3])
 
+    if getattr(klien, 'sambungan_dibangun_ulang', 0):
+        lewat('sambungan DevTools sempat putus dan dibangun ulang',
+              f"{klien.sambungan_dibangun_ulang}x; hasil pemeriksaan tetap diambil dari aplikasi")
+    if getattr(klien, 'target_berubah_sesudah_sambung_ulang', ''):
+        lewat('target WebView berganti sesudah sambung ulang',
+              klien.target_berubah_sesudah_sambung_ulang)
+
     try:
         klien.tangkapan_layar(ARTIFACT / 'layar-webview.png')
         print('Screenshot WebView disimpan:', ARTIFACT / 'layar-webview.png')
@@ -433,6 +440,8 @@ def simpan_pengumuman(klien, versi, halaman_url, terang):
         'pemeriksaan': hasil,
         'catatan': catatan,
         'error_js': klien.galat_js(),
+        'sambungan_dibangun_ulang': getattr(klien, 'sambungan_dibangun_ulang', 0),
+        'target_berubah_sesudah_sambung_ulang': getattr(klien, 'target_berubah_sesudah_sambung_ulang', ''),
     })
 
 
