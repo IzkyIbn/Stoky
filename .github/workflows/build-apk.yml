@@ -1,9 +1,19 @@
 name: Build Release APK
 
+# Rilis APK hanya terbit kalau ada berkas aplikasi/build yang benar-benar berubah.
+# Perubahan dokumen, catatan status, uji, dan workflow uji lain tidak lagi memakai
+# nomor versi baru ataupun membuat tag rilis (celah S5 / isu #18).
 on:
   workflow_dispatch:
   push:
     branches: [main, master]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'status/**'
+      - 'tests/**'
+      - '.github/workflows/android-emulator.yml'
+      - '.github/workflows/ci-stages.yml'
 
 concurrency:
   group: build-release-apk-${{ github.ref }}

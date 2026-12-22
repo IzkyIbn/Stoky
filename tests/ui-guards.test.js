@@ -111,6 +111,18 @@ const blok = (sel) => {
     assert.match(read('.github/workflows/build-apk.yml'), /name: Build Release APK/);
     assert.doesNotMatch(read('.github/workflows/build-apk.yml'), /assembleDebug/);
   });
+  await test('rilis APK tidak terbit hanya karena perubahan dokumen, status, atau uji', () => {
+    // Dulu setiap push ke main menerbitkan rilis baru, termasuk PR yang hanya menambah catatan
+    // status, sehingga rilis terbaru berbunyi soal dokumen dan menutupi update aplikasi sebelumnya.
+    const rilis = read('.github/workflows/build-apk.yml');
+    const pemicu = rilis.slice(rilis.indexOf('on:'), rilis.indexOf('concurrency:'));
+    assert.match(pemicu, /paths-ignore:/);
+    for (const pola of ["'**/*.md'", "'docs/**'", "'status/**'", "'tests/**'"]) {
+      assert.ok(pemicu.includes(pola), `paths-ignore harus memuat ${pola}`);
+    }
+    assert.match(pemicu, /workflow_dispatch:/, 'rilis tetap bisa dijalankan manual kalau memang diperlukan');
+    assert.match(pemicu, /branches: \[main, master\]/, 'rilis tetap hanya terbit dari main');
+  });
   await test('skrip skenario emulator memakai klien CDP sendiri dan tidak punya jalan pintas SKIP', () => {
     assert.match(smoke, /STOKY_CDP/);
     // Daftar kelas yang diimpor boleh bertambah (mis. GalatSambungan untuk galat transport);
