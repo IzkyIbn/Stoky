@@ -4,6 +4,7 @@
 //  - formulir barang menolak nama yang hanya berisi spasi (dulu tersimpan sebagai baris tanpa nama);
 //  - tombol bersihkan riwayat wajib melewati dialog konfirmasi, seperti "Kosongkan stok";
 //  - tahapan uji emulator Android tersedia dan tidak menyentuh build-apk.yml;
+//  - aksi tombol yang digambar ulang dijalankan lewat jalur ketukan, bukan hanya peristiwa click;
 //  - jembatan Chrome DevTools hanya dibuka pada build debug dan kedua salinan MainActivity tetap sama.
 const fs = require('fs'), path = require('path'), assert = require('assert');
 let pass = 0, fail = 0;
@@ -208,6 +209,34 @@ const blok = (sel) => {
     assert.match(smoke, /layar-folder-stok\.png/, 'bukti gambar folder wajib diambil');
     assert.match(smoke, /angka 0 bawaan langsung hilang/, 'skenario kolom Modal wajib diuji di emulator');
     assert.match(smoke, /kembali ke 0/, 'skenario kolom ditinggal kosong wajib diuji di emulator');
+  });
+
+  console.log('\nKetukan yang tertelan saat daftar digambar ulang');
+  await test('aksi tombol yang digambar ulang dijalankan lewat jalur ketukan, bukan hanya click', () => {
+    // Di WebView Android, click tidak sampai kalau elemen yang ditekan sudah diganti saat jari
+    // mengangkat; aksi karena itu dijalankan saat jari mengangkat. Penjaga ini memastikan jalur
+    // ketukan tetap terpasang untuk semua keluarga tombol yang digambar ulang.
+    const core = read('www/js/02-core.js');
+    assert.match(core, /const pasangAksiKetuk = \(pemilih, ambilNilai, jalankan\)/);
+    assert.match(core, /const tandaiKetukan = \(kunci\)/);
+    assert.match(core, /const sudahDitanganiKetukan = \(kunci\)/);
+    assert.match(core, /document\.addEventListener\('pointerdown', lupakanKetukan, true\)/);
+    assert.match(core, /document\.addEventListener\('keydown', lupakanKetukan, true\)/,
+      'penanda harus dilupakan saat masukan baru supaya ketukan cepat dan tombol papan tuts tidak tertahan');
+    const setelan = read('www/js/05-export-settings.js');
+    for (const pemilih of ["'#tbody button[data-act], #stockFolders button[data-act]'", "'#stockFolders button[data-folder]'", "'#cartList button[data-ca]'"]) {
+      assert.ok(setelan.includes(`pasangAksiKetuk(${pemilih}`), `jalur ketukan hilang untuk ${pemilih}`);
+    }
+    assert.match(read('www/js/04-cart.js'), /pasangAksiKetuk\('#searchResults \[data-search-manage\]'/);
+  });
+  await test('uji ketukan digambar ulang jalan di tahap uji browser dan menguji ketukan ganda', () => {
+    const stages = read('.github/workflows/ci-stages.yml');
+    assert.match(stages, /python3 tests\/e2e\/ketukan_digambar_ulang\.py \|\| STATUS=1/,
+      'uji ketukan wajib ikut dijalankan pada tahap uji browser');
+    const e2e = read('tests/e2e/ketukan_digambar_ulang.py');
+    assert.match(e2e, /angkat-tanpa-klik/, 'perlakuan tekan-ulang-angkat tanpa click wajib ada supaya cacatnya terlihat');
+    assert.match(e2e, /satu ketukan pada tombol \+1 menambah stok tepat satu/);
+    assert.match(e2e, /dua ketukan cepat/);
   });
 
   console.log(`\n${pass} lulus, ${fail} gagal`);

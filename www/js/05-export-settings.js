@@ -70,27 +70,52 @@
       /* CRUD & Filters */
       // Satu penangan untuk dua wadah daftar: baris tabel (#tbody) dan kartu di dalam folder
       // (#stockFolders). Aksi barangnya sama, jadi tidak ada perilaku yang tercecer.
-      const tanganiAksiBaris = (e) => {
-        const b = e.target.closest('button[data-act]'); if (!b) return;
-        const { act, id } = b.dataset, i = items.findIndex(x => x.id === id); if (i === -1) return;
+      const aksiBaris = (act, id) => {
+        const i = items.findIndex(x => x.id === id); if (i === -1) return;
         if (act === 'inc') { items[i].qty++; renderAll(); addLog(`+1 ${items[i].name}`, 'RESTOCK'); }
         else if (act === 'dec' && items[i].qty > 0) { items[i].qty--; renderAll(); addLog(`-1 ${items[i].name}`, 'SALE'); }
         else if (act === 'cart') addToCart(id);
         else if (act === 'edit') { const it = items[i]; $('crudTitle').textContent = 'Edit Barang'; $('cId').value = it.id; $('cName').value = it.name; $('cSku').value = it.sku; $('cCat').value = it.category; $('cPhoneBrand').value = it.phone_brand || it.brand || ''; $('cBrand').value = it.part_brand || ''; $('cQty').value = it.qty; $('cBuy').value = it.buy_price; $('cSell').value = it.sell_price; $('cMinQty').value = thresholdLow(it); $('cSafeQty').value = thresholdSafe(it); $('cNotes').value = it.notes || ''; openModal('crudModal'); }
         else if (act === 'del') openConfirm('Hapus Barang?', `Hapus "${items[i].name}"?`, () => { const nm = items[i].name; items.splice(i, 1); cart = cart.filter(c => c.id !== id); renderAll(); addLog(`Hapus ${nm}`, 'EDIT'); toast('Dihapus'); });
       };
+      const tanganiAksiBaris = (e) => {
+        const b = e.target.closest('button[data-act]'); if (!b) return;
+        const kunci = `baris:${b.dataset.act}:${b.dataset.id}`;
+        if (sudahDitanganiKetukan(kunci)) return;
+        aksiBaris(b.dataset.act, b.dataset.id);
+      };
       // Menekan judul folder membuka atau menutup isinya. Klik lain di dalam daftar diteruskan ke
       // aksi barang, sehingga tombol +/-, kasir, edit, dan hapus tetap bekerja di dalam folder.
+      const bukaTutupFolder = (nama) => {
+        folderTertutup = new Set(toggleFolderTertutup([...folderTertutup], nama));
+        renderInventory();
+      };
       const tutupBukaFolder = (e) => {
         const kepala = e.target.closest('button[data-folder]');
         if (!kepala) return false;
-        folderTertutup = new Set(toggleFolderTertutup([...folderTertutup], kepala.dataset.folder));
-        renderInventory();
+        const kunci = `folder:${kepala.dataset.folder}`;
+        if (!sudahDitanganiKetukan(kunci)) bukaTutupFolder(kepala.dataset.folder);
         return true;
       };
       const tanganiKlikDaftarStok = (e) => { if (!tutupBukaFolder(e)) tanganiAksiBaris(e); };
       $('tbody').onclick = tanganiKlikDaftarStok;
       $('stockFolders').onclick = tanganiKlikDaftarStok;
+      // Baris tabel, kartu folder, dan baris keranjang digambar ulang setiap satu aksi selesai. Di
+      // WebView Android, elemen yang diganti antara jari menekan dan mengangkat membuat peristiwa
+      // "click" tidak pernah sampai, sehingga tombolnya tampak nyangkut. Karena itu aksi yang sama
+      // dipasang juga pada jalur ketukan (lihat pasangAksiKetuk di 02-core.js), dengan penanda
+      // supaya satu ketukan tidak dihitung dua kali oleh jalur click.
+      pasangAksiKetuk('#tbody button[data-act], #stockFolders button[data-act]',
+        (el) => `${el.dataset.act}|${el.dataset.id}`,
+        (nilai) => {
+          const [act, id] = pisahKunci(nilai);
+          tandaiKetukan(`baris:${act}:${id}`);
+          aksiBaris(act, id);
+        });
+      pasangAksiKetuk('#stockFolders button[data-folder]', (el) => el.dataset.folder, (nama) => {
+        tandaiKetukan(`folder:${nama}`);
+        bukaTutupFolder(nama);
+      });
       $('shortcutBtn').onclick = async () => {
         const C = window.Capacitor;
         if (!C || (C.isNativePlatform && !C.isNativePlatform())) {
@@ -171,7 +196,26 @@
       $('modeOutBtn').onclick = () => { cartMode = 'OUT'; $('modeOutBtn').classList.add('active'); $('modeInBtn').classList.remove('active'); renderCart(); };
       $('modeInBtn').onclick = () => { cartMode = 'IN'; $('modeInBtn').classList.add('active'); $('modeOutBtn').classList.remove('active'); renderCart(); };
       $('cartPick').onchange = (e) => { if (e.target.value) { addToCart(e.target.value); e.target.value = ''; } };
-      $('cartList').onclick = (e) => { const b = e.target.closest('button[data-ca]'); if (!b) return; const i = cart.findIndex(c => c.id === b.dataset.id); if (i === -1) return; if (b.dataset.ca === 'inc') cart[i].qty++; else if (b.dataset.ca === 'dec') { cart[i].qty--; if (cart[i].qty <= 0) cart.splice(i, 1); } else cart.splice(i, 1); renderCart(); };
+      const aksiKeranjang = (ca, id) => {
+        const i = cart.findIndex(c => c.id === id); if (i === -1) return;
+        if (ca === 'inc') cart[i].qty++;
+        else if (ca === 'dec') { cart[i].qty--; if (cart[i].qty <= 0) cart.splice(i, 1); }
+        else cart.splice(i, 1);
+        renderCart();
+      };
+      $('cartList').onclick = (e) => {
+        const b = e.target.closest('button[data-ca]'); if (!b) return;
+        const kunci = `keranjang:${b.dataset.ca}:${b.dataset.id}`;
+        if (sudahDitanganiKetukan(kunci)) return;
+        aksiKeranjang(b.dataset.ca, b.dataset.id);
+      };
+      // Baris keranjang juga digambar ulang setiap aksi selesai (qty berubah), jadi tombolnya ikut
+      // dipasang pada jalur ketukan seperti baris daftar Stok.
+      pasangAksiKetuk('#cartList button[data-ca]', (el) => `${el.dataset.ca}|${el.dataset.id}`, (nilai) => {
+        const [ca, id] = pisahKunci(nilai);
+        tandaiKetukan(`keranjang:${ca}:${id}`);
+        aksiKeranjang(ca, id);
+      });
       $('clearCartBtn').onclick = () => { cart = []; renderCart(); };
       $('checkoutBtn').onclick = () => { const note = $('cartNote').value.trim(); let pcs = 0; cart.forEach(c => { const it = items.find(x => x.id === c.id); if (!it) return; it.qty = cartMode === 'OUT' ? Math.max(0, it.qty - c.qty) : it.qty + c.qty; pcs += c.qty; }); cart = []; $('cartNote').value = ''; renderAll(); addLog(`${cartMode === 'OUT' ? 'Jual' : 'Restock'} ${pcs} pcs${note ? ' (' + note + ')' : ''}`, cartMode === 'OUT' ? 'SALE' : 'RESTOCK'); toast('Transaksi selesai'); };
       $('logFilter').onchange = $('logSearch').oninput = renderLogs;
