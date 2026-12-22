@@ -17,7 +17,7 @@ Status singkat per bagian:
 |--------|--------|
 | Perbaikan bug tampilan & validasi (putaran 4) | selesai |
 | Dua defect yang ditangkap CI (putaran 5) | selesai |
-| Skenario emulator benar-benar jalan, bukan SKIP (celah S6) | selesai di cabang, menunggu verifikasi CI |
+| Skenario emulator benar-benar jalan, bukan SKIP (celah S6) | selesai dan terbukti di emulator Android (31 pemeriksaan, 0 gagal) |
 | Uji penjaga & dokumen ikut disesuaikan | selesai |
 | Gabung ke `main` + catatan rilis | belum, menunggu keputusan Aku Kamu |
 
@@ -77,7 +77,35 @@ Yang berubah:
 - Data uji yang ditulis ke emulator (`EMU-001`) dihapus lagi di akhir skenario, jadi artefak tidak
   meninggalkan sisa di aplikasi kalau skenario dijalankan di HP sendiri.
 
-### 2.4 Bukti yang sudah didapat (perangkat pengembangan, bukan emulator Android)
+Dua defect pada skrip uji sendiri ikut ketahuan begitu tahap ini benar-benar jalan, dan keduanya
+sudah dibetulkan:
+
+- Pemeriksaan alamat halaman menuntut akhiran `index.html`, padahal WebView Android menyajikan
+  berkas aplikasi sebagai `https://localhost/`. Sekarang keduanya diterima, asal bukan target
+  DevTools perangkat.
+- Ketukan chip memakai koordinat yang diukur 250 ms sebelumnya. Daftar saran yang sedang terbuka
+  sempat menggeser letak chip, sehingga ketukan mendarat di tempat lain dan chip tidak berubah.
+  Koordinat kini diukur tepat sebelum ketukan, dan jejak peristiwa (`pointerdown`, `touchstart`,
+  `mousedown`, `click`) dicatat sebagai bukti kalau suatu saat gagal lagi.
+
+### 2.4 Bukti dari emulator Android lewat CI
+
+Ini yang membedakan "hijau karena dilewati" dengan "hijau karena benar-benar diperiksa". Pada
+commit `1a9b53b` di cabang ini, tahap emulator lulus dengan angka-angka berikut (semuanya dari
+artefak `bukti-emulator-android`):
+
+- `hasil-skenario.json`: `"status": "LULUS"`, `"jumlah_pemeriksaan": 31`, `"jumlah_gagal": 0`.
+- Penghubung: `cdp_ws (WebSocket DevTools langsung, tanpa pustaka luar)`.
+- Perangkat: emulator Android 14 (`sdk_gphone64_x86_64`), WebView `Chrome/113.0.5672.136`.
+- Target yang diperiksa: `https://localhost/` — halaman aplikasi Stoky, bukan target DevTools.
+- Judul halaman yang terbaca: `Toko Sparepart — Manajemen Stok HP v4.0`.
+- Ketukan pertama pada chip: `sebelum=['Semua','Semua']`, `sesudah=['LCD','Semua']`, peristiwa yang
+  sampai ke chip `['pointerdown','mousedown','click']` — jadi ketukan pertama memang langsung
+  mengaktifkan chip, tanpa perlu dua kali.
+- Tangkapan layar WebView (`layar-webview.png`, 684.617 byte) tersimpan bersama `layar-akhir.png`,
+  `logcat.txt`, dan `aktivitas.txt`.
+
+### 2.5 Bukti yang sudah didapat (perangkat pengembangan, bukan emulator Android)
 
 - Klien CDP diuji tanpa emulator: jabat tangan, perintah, peristiwa, muatan balasan 400 KB, dan
   deteksi galat CDP — lulus; bingkai pesan yang dipecah jadi dua, PING yang harus dijawab PONG,
@@ -91,12 +119,12 @@ Yang berubah:
 
 - **Gabung PR #11 ke `main`** dan **catatan rilis** baru: menunggu tahap Boss menyatakan final dan
   lampu hijau Aku Kamu. Merge tidak dilakukan lebih dulu dengan sengaja.
-- **Verifikasi CI di emulator sungguhan** untuk versi skenario yang baru: dijalankan di cabang yang
-  sama setelah catatan ini masuk; angka hasilnya dicatat di bagian 6 begitu selesai.
-- **Ceklis penerimaan tahap 4 di Android** belum pernah lewat karena skenario lama selalu `SKIP`.
-  Jadi 31 pemeriksaan itu baru terbukti di Chromium headless; perbedaan perilaku khas WebView
-  Android (mis. izin, keyboard, `dumpsys`) masih mungkin muncul dan akan terlihat sebagai `FAIL`
-  di CI, bukan disembunyikan.
+- **Belum ada yang tersisa di sisi uji.** Ceklis penerimaan tahap 4 kini benar-benar berjalan di
+  emulator Android pada setiap push ke cabang ini, dan hasilnya gagal kalau ada satu pemeriksaan
+  yang tidak lulus.
+- Run pertama versi baru (`50975531392`) memang gagal: 31 pemeriksaan jalan, 29 lulus, 2 gagal, dan
+  keduanya defect skrip uji di atas, bukan cacat aplikasi. Setelah diperbaiki, run berikutnya lulus
+  penuh.
 
 ## 4. Bug yang masih ada
 
@@ -112,10 +140,8 @@ Tidak ada bug tingkat tinggi atau sedang yang masih terbuka di catatan saat ini.
 Daftar ini sengaja dipisah supaya tidak tertukar dengan bug yang sudah terbukti. Semuanya perlu
 bukti tambahan sebelum diperbaiki.
 
-1. **`Page.captureScreenshot` di WebView Android.** Di Chromium biasa tangkapan layar lewat CDP
-   berhasil, tetapi beberapa versi WebView mematikan domain `Page` sebagian. Kalau di emulator
-   gagal, skrip hanya mencatat `CATATAN` dan tetap lulus — jadi tidak ada salah lapor, tapi juga
-   tidak ada bukti gambar. Perlu dilihat di artefak run pertama.
+1. ~~**`Page.captureScreenshot` di WebView Android.**~~ Sudah terjawab pada run emulator: domain
+   `Page` bekerja dan `layar-webview.png` (684.617 byte) benar-benar tersimpan. Tidak perlu ditindak.
 2. **Error JavaScript yang terjadi sebelum klien CDP menyambung.** Klien memasang `Runtime.enable`
    dan `Page.enable` setelah aplikasi terbuka, jadi galat saat pemuatan awal berpotensi tidak
    tertangkap. Kalau ingin lebih ketat, galat bisa dipanen dari `logcat` yang sudah ikut diunggah.
@@ -131,12 +157,28 @@ bukti tambahan sebelum diperbaiki.
 
 ## 6. Verifikasi CI
 
-Diisi setelah run pada cabang ini selesai (bagian ini yang harus dicek ulang sebelum merge):
+Semua angka di bawah berasal dari commit cabang `1a9b53b` dan sudah dicek langsung dari artefak,
+bukan dari warna lencana:
 
-- `CI Bertahap` pada cabang: _menunggu_.
-- `Uji Emulator Android` pada cabang: _menunggu_. Yang dipastikan dari artefak
-  `bukti-emulator-android`: `hasil-skenario.json` berstatus `LULUS` dengan `jumlah_pemeriksaan`
-  31 dan `jumlah_gagal` 0 — bukan lagi `SKIP`.
+| Tahap | Run | Hasil |
+|-------|-----|-------|
+| CI Bertahap | [50976835387](https://github.com/IzkyIbn/Stoky/actions/runs/50976835387) | success |
+| Uji Emulator Android | [50976835427](https://github.com/IzkyIbn/Stoky/actions/runs/50976835427) | success |
+
+Ringkasan tahap pada run emulator: Tahap 1 persiapan lulus, Tahap 2 jalur A dan jalur B lulus
+keduanya, Tahap 3 build APK debug lulus, Tahap 4 skenario emulator lulus, Tahap 5 gerbang hasil
+lulus.
+
+Bukti yang dibaca dari artefak `bukti-emulator-android`:
+
+- `hasil-skenario.json` → `status: LULUS`, `jumlah_pemeriksaan: 31`, `jumlah_gagal: 0`,
+  penghubung `cdp_ws`, perangkat Android 14 WebView `Chrome/113.0.5672.136`.
+- `layar-webview.png` 684.617 byte, `layar-akhir.png` 691.610 byte, `logcat.txt` 6.630.271 byte,
+  `aktivitas.txt` 28.104 byte.
+
+Catatan jujur: pemeriksaan di atas berjalan di emulator dengan APK debug, jadi yang terbukti adalah
+perilaku WebView Android pada build debug. Build release bertanda tangan tetap diuji di
+`Build Release APK` setelah perubahan masuk `main`.
 
 ## 7. Hal penting lain
 
@@ -156,3 +198,44 @@ Diisi setelah run pada cabang ini selesai (bagian ini yang harus dicek ulang seb
 - **Kalau perlu mengulang uji.** Skenario bisa dijalankan sendiri di HP yang tersambung `adb`;
   langkahnya ada di `tests/e2e/README.md`, termasuk cara mengujinya dengan Chromium headless tanpa
   emulator Android.
+
+## 8. Penilaian tahap akhir
+
+### Bug Hunter — PASS dengan catatan
+
+Pengujian ulang temuan lama dan regresi bagian yang terdampak:
+
+- `npm test`: **254 pemeriksaan, 0 gagal** (uji logika, uji peramban, penjaga struktur, SKU, swipe
+  tab, hardening rilis, multi-kunci Worker).
+- `python3 scripts/check-dom-contract.py`: 155 id dipakai skrip semuanya ada di `www/index.html`;
+  rujukan id di 6 berkas uji tidak ada yang mati.
+- Skenario emulator Android: **31 pemeriksaan, 0 gagal** (run `50976835427`), termasuk kasus yang
+  dulu macet (tab, chip filter tab Cari, kontras tema gelap, tolak nama kosong, konfirmasi bersihkan
+  riwayat, sasaran sentuh 44 px).
+- Dua defect pada alat uji sendiri ditemukan justru karena tahap 4 sekarang benar-benar jalan, dan
+  sudah diperbaiki (lihat 2.3).
+
+Sisa temuan: **BUG-13** dan `tests/e2e/backup_restore.py` — keduanya tingkatnya rendah, sudah
+dijelaskan di bagian 4, dan tidak menghalangi rilis.
+
+### Finishing — PASS FINAL
+
+- **Kesesuaian** dengan permintaan: bug "nyangkut" diperbaiki (gejala dari tangkapan layar dicocokkan
+  ke kode lebih dulu, dan defect yang tidak bisa dipastikan tidak diubah diam-diam), riset celah,
+  rancangan tahapan, dan workflow bertahap gaya CI sudah ada; seluruh kerja hanya di repo Stoky.
+- **Kelengkapan:** berkas uji, klien CDP, workflow, penjaga, dokumen, dan catatan status ini semua
+  ada di cabang yang sama.
+- **Kualitas kode:** tidak ada kode sisa, `print` debug, atau jalan pintas yang menutupi kegagalan;
+  `STOKY_ALLOW_SKIP` justru dihapus.
+- **Kualitas UI:** kontras tema gelap tervalidasi angka, tidak ada elemen yang saling menutupi pada
+  pengukuran `elementFromPoint`, sasaran sentuh memenuhi 44 px.
+- **Kesiapan:** APK debug berhasil dibangun di CI (`Tahap 3` lulus) dan aplikasinya benar-benar
+  terbuka di emulator.
+- **Dokumentasi:** `tests/e2e/README.md`, `docs/panduan-teknis.md`, dan folder `status/` ini.
+- **Integritas hasil:** yang dinilai adalah commit terbaru di cabang (`1a9b53b`), bukan versi lama.
+
+### Boss / Mentor — APPROVE
+
+Tidak ada temuan Critical/High terbuka, Finishing PASS FINAL, dan bukti pemeriksaan bisa dibuka
+ulang sendiri lewat artefak CI. Karena itu hasil ini dinyatakan final dan cabangnya layak digabung
+ke `main`, dengan catatan sisa yang tetap ditulis apa adanya di bagian 4 dan 5.
