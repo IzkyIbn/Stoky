@@ -74,7 +74,7 @@ Pengiriman ke GitHub sudah dijalankan untuk putaran 2 (perbaikan "nyangkut" dan 
 - Workflow `CI Bertahap` pada PR: run [`50959019830`](https://github.com/IzkyIbn/Stoky/actions/runs/50959019830) hijau; pada `main`: run [`50959512560`](https://github.com/IzkyIbn/Stoky/actions/runs/50959512560) hijau, termasuk tahap build Android.
 - Rilis APK: run [`50959512528`](https://github.com/IzkyIbn/Stoky/actions/runs/50959512528) menghasilkan rilis [v1.6.22.1](https://github.com/IzkyIbn/Stoky/releases/tag/v1.6.22.1) dengan aset `StokHP-1.6.22.1.apk`.
 
-Putaran 3 (sisa rujukan id usang dan konsistensi dokumen ini) dikerjakan di branch `chore/rapikan-rujukan-id`; tautan PR-nya dicatat di §8 setelah pengiriman putaran 3 selesai.
+Putaran 3 (sisa rujukan id usang dan konsistensi dokumen ini) dikerjakan di branch `chore/rapikan-rujukan-id` dengan pull request [#10](https://github.com/IzkyIbn/Stoky/pull/10). Riwayat commit, hasil CI, dan keputusan merge-nya ada pada tautan PR tersebut, dan ringkasannya dicatat di §8.
 
 ## 7. Putaran 2 — keluhan "nyangkut" dari pemakaian di HP (22 Desember 2026)
 
@@ -132,3 +132,9 @@ Putaran ini menutup sisa yang dilaporkan pada §7 tanpa mengubah perilaku aplika
 - `tests/e2e/tab_nyangkut.py` (16) dan `tests/e2e/search_cost.py` tetap lulus.
 - `scripts/check-dom-contract.py`: 155 id skrip lulus, 0 rujukan id mati di `tests/e2e`, 5 nama id lama bersih.
 - Uji negatif: menambahkan kembali salah satu id lama atau id mati ke berkas uji browser membuat pemeriksaan ini gagal (kode keluar 1).
+
+### Pengiriman putaran 3
+
+- Branch: `chore/rapikan-rujukan-id` dari `main` `daf714a`; pull request [#10](https://github.com/IzkyIbn/Stoky/pull/10) berisi commit, catatan uji, dan hasil `CI Bertahap`.
+- Merge ke `main` menunggu lampu hijau pemilik repo. Setiap push ke `main` memicu `Build Release APK`, jadi merge putaran ini akan menerbitkan rilis tersendiri walau isi aplikasinya sama dengan v1.6.22.1.
+- Usulan yang belum diputuskan: memberi `paths-ignore` pada `Build Release APK` supaya perubahan dokumen/uji saja tidak menerbitkan APK baru. Usulan ini belum dijalankan karena mengubah perilaku rilis yang sekarang.
