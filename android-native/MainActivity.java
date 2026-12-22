@@ -4,6 +4,7 @@ import android.content.res.Configuration;
 import android.media.MediaScannerConnection;
 import android.os.Bundle;
 import android.os.Environment;
+import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 import java.io.File;
 import java.util.ArrayList;
@@ -12,6 +13,11 @@ import java.util.List;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        // Jembatan Chrome DevTools hanya dibuka pada build debug supaya tahap uji emulator
+        // di CI bisa memeriksa WebView lewat CDP. APK rilis tetap tertutup.
+        if (BuildConfig.DEBUG) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
         registerPlugin(MlOcrPlugin.class);
         registerPlugin(CsvExportPlugin.class);
         registerPlugin(AppThemePlugin.class);

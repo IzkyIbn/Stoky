@@ -1,0 +1,328 @@
+name: Uji Emulator Android
+
+# Tahapan uji di perangkat: APK debug dijalankan di emulator Android asli, lalu skenario
+# penting aplikasi diperiksa lewat jembatan Chrome DevTools WebView. Tujuannya menangkap
+# bug yang hanya muncul di Android/WebView, bukan di peramban headless.
+#
+# Bentuk tahapannya mengikuti alur CI bertahap: satu rantai tahap utama
+#   Tahap 1 siapkan & penjaga  ->  Tahap 2 (dua jalur paralel)  ->  Tahap 3 build APK debug
+#   ->  Tahap 4 skenario emulator  ->  Tahap 5 gerbang hasil
+# Tahap 3 baru mulai kalau KEDUA jalur paralel Tahap 2 lulus, dan Tahap 4 baru mulai
+# kalau APK debug sudah jadi. Karena itu hasilnya bisa dibaca sebagai job berurutan + paralel.
+#
+# Berkas ini tidak menyentuh build-apk.yml: build APK rilis bertanda tangan tetap diurus di sana
+# dan hanya berjalan di main/master. Runner emulator bersifat informasional (lihat STOKY_ALLOW_SKIP).
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: android-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ------------------------------------------------ Tahap 1 · Penjaga murah (satu runner)
+  siapkan:
+    name: Tahap 1 · Siapkan perkakas & penjaga struktur
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 20
+
+      - name: Validasi seluruh berkas workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
+          python3 - <<'PY'
+          import pathlib
+          import sys
+
+          import yaml
+
+          gagal = 0
+          for path in sorted(pathlib.Path(".github/workflows").glob("*.yml")):
+              try:
+                  yaml.safe_load(path.read_text(encoding="utf-8"))
+                  print(f"OK    {path}")
+              except Exception as exc:  # noqa: BLE001 - laporkan apa pun sebagai gagal
+                  gagal = 1
+                  print(f"GAGAL {path}: {exc}")
+          sys.exit(gagal)
+          PY
+
+      - name: Periksa sintaks skrip JavaScript dan Python
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in www/js/*.js worker.js www/worker/worker.js scripts/*.mjs; do
+            node --check "$f"
+            echo "OK    $f"
+          done
+          for f in tests/e2e/*.py scripts/*.py; do
+            python3 -m py_compile "$f"
+            echo "OK    $f"
+          done
+
+      - name: Periksa kontrak id dan penjaga regresi baru
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/check-dom-contract.py
+
+  # ------------------------------------------- Tahap 2 · Dua jalur paralel (2 runner)
+  uji-node:
+    name: Tahap 2 · Jalur A · Uji logika aplikasi
+    needs: siapkan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          if [ -f "package-lock.json" ]; then npm ci; else npm install; fi
+
+      - name: Jalankan tes proyek
+        run: npm test
+
+  uji-drift-native:
+    name: Tahap 2 · Jalur B · Penjaga salinan native & aset web
+    needs: siapkan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Penyiapan native dan Android harus identik
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in MainActivity.java MlOcrPlugin.java CsvExportPlugin.java AppThemePlugin.java ShortcutPlugin.java; do
+            a="android-native/$f"; b="android/app/src/main/java/com/stoky/kyy/$f"
+            test -f "$a" || { echo "Gagal: $a tidak ada."; exit 1; }
+            test -f "$b" || { echo "Gagal: $b tidak ada."; exit 1; }
+            diff -u "$a" "$b" || { echo "Gagal: $a berbeda dari $b."; exit 1; }
+            echo "OK    $a == $b"
+          done
+
+      - name: Dua salinan worker harus identik
+        shell: bash
+        run: |
+          set -euo pipefail
+          diff -u worker.js www/worker/worker.js
+          echo "OK    worker.js == www/worker/worker.js"
+
+      - name: Aset web harus lengkap dan tidak merujuk berkas hilang
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          html = pathlib.Path("www/index.html").read_text(encoding="utf-8")
+          rujukan = re.findall(r'(?:src|href)="([^"]+)"', html)
+          hilang = [
+              r for r in rujukan
+              if not r.startswith(("http://", "https://", "data:", "#"))
+              and not pathlib.Path("www", r.lstrip("./")).exists()
+          ]
+          if hilang:
+              print("Gagal: aset dirujuk tetapi tidak ada:", ", ".join(sorted(set(hilang))))
+              sys.exit(1)
+          print(f"OK    {len(rujukan)} rujukan aset di index.html semuanya ada")
+          PY
+
+  # ------------------------------------------------ Tahap 3 · Build APK debug (rantai)
+  build-apk-debug:
+    name: Tahap 3 · Build APK debug untuk emulator
+    needs: [uji-node, uji-drift-native]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          if [ -f "package-lock.json" ]; then npm ci; else npm install; fi
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Build APK debug
+        working-directory: android
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Pastikan APK debug memakai identitas Stoky
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find android/app/build/outputs/apk/debug -type f -name '*.apk' -print | sort | tail -n1)"
+          test -n "$APK" || { echo "Gagal: APK debug tidak dibuat."; exit 1; }
+          mkdir -p artifacts
+          cp "$APK" artifacts/StokHP-debug.apk
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -n1)"
+          "$AAPT" dump badging artifacts/StokHP-debug.apk | grep -q "package: name='com.stoky.kyy'" || { echo "Gagal: application ID bukan com.stoky.kyy."; exit 1; }
+          echo "PASS: APK debug siap diuji di emulator."
+
+      - name: Unggah APK debug sebagai artefak
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: StokHP-debug-apk
+          path: artifacts/StokHP-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  # ------------------------------------------- Tahap 4 · Skenario di emulator (rantai)
+  uji-emulator:
+    name: Tahap 4 · Skenario aplikasi di emulator Android
+    needs: build-apk-debug
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Ambil APK debug dari tahap sebelumnya
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: StokHP-debug-apk
+          path: artifacts
+
+      - name: Aktifkan akselerasi KVM untuk emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Pasang Playwright (penghubung CDP)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet playwright
+
+      - name: Jalankan skenario aplikasi di emulator
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        env:
+          STOKY_CDP: http://127.0.0.1:9222
+          STOKY_ARTIFACT_DIR: artifacts/emulator
+          STOKY_ALLOW_SKIP: '1'
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -uo pipefail
+            mkdir -p artifacts/emulator
+            adb wait-for-device
+            adb install -r artifacts/StokHP-debug.apk
+            adb shell am start -W -n com.stoky.kyy/.MainActivity
+            sleep 8
+            PID="$(adb shell pidof com.stoky.kyy | tr -d '\r')"
+            echo "PID aplikasi: $PID"
+            if [ -n "$PID" ]; then
+              adb forward tcp:9222 "localabstract:webview_devtools_remote_$PID"
+              echo "Daftar target WebView:"
+              curl -s http://127.0.0.1:9222/json/list || true
+            fi
+            STATUS=0
+            python3 tests/e2e/android_webview_smoke.py || STATUS=$?
+            adb exec-out screencap -p > artifacts/emulator/layar-akhir.png || true
+            adb logcat -d > artifacts/emulator/logcat.txt || true
+            adb shell dumpsys activity activities > artifacts/emulator/aktivitas.txt 2>/dev/null || true
+            echo "Status skenario emulator: $STATUS"
+            exit "$STATUS"
+
+      - name: Unggah bukti uji emulator
+        if: always()
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: bukti-emulator-android
+          path: artifacts/emulator
+          if-no-files-found: warn
+          retention-days: 14
+
+  # ------------------------------------------------- Tahap 5 · Gerbang hasil (rantai)
+  ringkas:
+    name: Tahap 5 · Gerbang hasil
+    needs: [siapkan, uji-node, uji-drift-native, build-apk-debug, uji-emulator]
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ringkas dan putuskan hasil tiap tahap
+        shell: bash
+        env:
+          HASIL_SIAPKAN: ${{ needs.siapkan.result }}
+          HASIL_NODE: ${{ needs.uji-node.result }}
+          HASIL_DRIFT: ${{ needs.uji-drift-native.result }}
+          HASIL_BUILD: ${{ needs.build-apk-debug.result }}
+          HASIL_EMULATOR: ${{ needs.uji-emulator.result }}
+        run: |
+          set -euo pipefail
+          GAGAL=0
+          periksa() {
+            nama="$1"; hasil="$2"
+            case "$hasil" in
+              success) echo "LULUS  $nama" ;;
+              skipped) echo "LEWAT  $nama" ;;
+              *) echo "GAGAL  $nama ($hasil)"; GAGAL=1 ;;
+            esac
+          }
+          periksa "Tahap 1 penjaga struktur" "$HASIL_SIAPKAN"
+          periksa "Tahap 2 jalur A uji logika" "$HASIL_NODE"
+          periksa "Tahap 2 jalur B drift native & aset" "$HASIL_DRIFT"
+          periksa "Tahap 3 build APK debug" "$HASIL_BUILD"
+          periksa "Tahap 4 skenario di emulator" "$HASIL_EMULATOR"
+          test "$GAGAL" -eq 0 || { echo "Gerbang hasil menutup: ada tahap yang gagal."; exit 1; }
+          echo "PASS: seluruh tahap uji emulator lulus."
