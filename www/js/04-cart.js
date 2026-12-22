@@ -36,17 +36,32 @@
           renderInventory();
         }
       };
+      // Satu pintu untuk menerapkan filter: jalur ketukan (jari mengangkat) dan jalur klik
+      // (papan tuts/Enter) memakai fungsi ini. Pilihan yang sama dalam 800 ms diabaikan supaya
+      // satu ketukan tidak menggambar ulang daftar dua kali.
+      let filterTerakhir = { kunci: '', nilai: '', waktu: 0 };
+      const terapkanFilter = (kunci, nilai) => {
+        if (nilai == null) return;
+        const kini = Date.now();
+        if (filterTerakhir.kunci === kunci && filterTerakhir.nilai === nilai && kini - filterTerakhir.waktu < 800) {
+          filterTerakhir.waktu = kini;
+          return;
+        }
+        filterTerakhir = { kunci: kunci, nilai: nilai, waktu: kini };
+        $(kunci).value = nilai;
+        renderInventory();
+      };
+      pasangAksiKetuk('[data-filter-cat]', (el) => el.dataset.filterCat, (nilai) => terapkanFilter('fCat', nilai));
+      pasangAksiKetuk('[data-filter-brand]', (el) => el.dataset.filterBrand, (nilai) => terapkanFilter('fBrand', nilai));
       $('categoryButtons').onclick = (e) => {
         const btn = e.target.closest('[data-filter-cat]');
         if (!btn) return;
-        $('fCat').value = btn.dataset.filterCat;
-        renderInventory();
+        terapkanFilter('fCat', btn.dataset.filterCat);
       };
       $('brandButtons').onclick = (e) => {
         const btn = e.target.closest('[data-filter-brand]');
         if (!btn) return;
-        $('fBrand').value = btn.dataset.filterBrand;
-        renderInventory();
+        terapkanFilter('fBrand', btn.dataset.filterBrand);
       };
 
       const scanCart = () => {
@@ -93,7 +108,7 @@
       };
       // "Kelola Stok": kata kunci barang dipertahankan sebagai fokus kerja, dan tab Stok menampilkan
       // penjelas bahwa daftarnya sedang disaring kriteria dari tab Cari (lihat #stockFilterNote).
-      $('searchResults').onclick = (e) => { const btn = e.target.closest('[data-search-manage]'); if (!btn) return; const it = items.find(x => x.id === btn.dataset.searchManage); if (!it) return; $('qInput').value = it.name; renderInventory(); switchView('viewStock'); requestAnimationFrame(() => focusStockRow(it.id)); };
+      $('searchResults').onclick = (e) => { const btn = e.target.closest('[data-search-manage]'); if (!btn) return; const it = items.find(x => x.id === btn.dataset.searchManage); if (!it) return; $('qInput').value = it.name; bukaFolderKategori(it.category); renderInventory(); switchView('viewStock'); requestAnimationFrame(() => focusStockRow(it.id)); };
       document.querySelectorAll('[data-stock-filter]').forEach(btn => { btn.onclick = () => { $('fStatus').value = btn.dataset.stockFilter; $('qInput').value = ''; $('fCat').value = $('fBrand').value = 'ALL'; renderInventory(); }; });
 
       /* Dashboard & Quick Triggers */

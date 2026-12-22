@@ -6,7 +6,11 @@ Uji browser opsional (Python + Playwright, Chromium). Bukan bagian dari `npm tes
     python3 tests/e2e/all_buttons.py 1280   # desktop
     python3 tests/e2e/all_buttons.py 390    # lebar HP
 - `python3 tests/e2e/search_cost.py`  # harga modal di pencarian, debounce, batas kartu
-- `python3 tests/e2e/tab_nyangkut.py` # tab, nota filter, dan pil indikator
+- `python3 tests/e2e/tab_nyangkut.py` # tab, nota filter, dan pil indikator (folder & tabel)
+
+Daftar Stok punya dua tampilan: folder per kategori (bawaan) dan tabel datar. Keduanya memakai
+penanda `data-row-id` yang sama, jadi uji di atas menghitung baris dan menyorot baris tujuan lewat
+penanda itu, bukan lewat `#tbody` yang memang kosong saat tampilan folder dipakai.
 
 ## Skenario di emulator Android (tanpa Playwright)
 
@@ -26,9 +30,18 @@ di CI gagal, bukan lewat.
     STOKY_CDP=http://127.0.0.1:9222 STOKY_ARTIFACT_DIR=artifacts/emulator \
       python3 tests/e2e/android_webview_smoke.py
 
-Keluaran: 31 pemeriksaan (PASS/FAIL) plus berkas `hasil-skenario.json` dan `layar-webview.png`
-di `STOKY_ARTIFACT_DIR`. Temuan tampilan yang sudah diketahui dicatat sebagai `CATATAN`, bukan
-kegagalan. Uji klien CDP-nya sendiri bisa dijalankan tanpa peramban Android, misalnya dengan
+Keluaran: 45 pemeriksaan (PASS/FAIL) plus berkas `hasil-skenario.json`, `layar-webview.png`, dan
+`layar-folder-stok.png` di `STOKY_ARTIFACT_DIR`. Selain tampilan tab, kontras tema, dan alur
+kasir, tahap ini juga memeriksa daftar Stok gaya folder (folder per kategori, buka/tutup satu
+folder, tombol buka/tutup semua, tombol Tabel, dan pilihan tampilan yang diingat) serta kolom
+angka harga: angka 0 bawaan hilang saat kolom ditekan, harga yang sudah diketik tetap utuh, dan
+kolom yang ditinggal kosong kembali ke 0. Temuan tampilan yang sudah diketahui dicatat sebagai
+`CATATAN`, bukan kegagalan.
+
+Kalau soket DevTools ditutup di tengah skenario (pernah terjadi di emulator CI, bukan karena
+aplikasinya salah), klien menyambung ulang ke target WebView yang sama lalu melanjutkan
+pemeriksaan; jumlah sambungan ulang dan perubahan URL target dicatat sebagai `CATATAN` di
+`hasil-skenario.json`, sementara galat dari aplikasi tetap dilaporkan sebagai `FAIL`. Uji klien CDP-nya sendiri bisa dijalankan tanpa peramban Android, misalnya dengan
 Chromium headless yang membuka `http://127.0.0.1:8765/index.html`:
 
     chrome --headless=new --no-sandbox --remote-debugging-port=9411 \

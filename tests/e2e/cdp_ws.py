@@ -33,6 +33,19 @@ class GalatCdp(RuntimeError):
     """Kesalahan saat berbicara dengan jembatan DevTools."""
 
 
+def uraian_elemen(teks):
+    return teks or 'tidak diketahui'
+
+
+class GalatSambungan(GalatCdp):
+    """Jalur transport ke jembatan DevTools bermasalah (putus/putus di tengah), bukan galat aplikasi.
+
+    Emulator kadang menutup soket DevTools begitu saja di tengah skenario panjang. Itu bukan
+    tanda aplikasinya salah, jadi kelas ini dipisahkan supaya klien boleh menyambung ulang dan
+    melanjutkan pemeriksaan, sementara error sungguhan dari aplikasi tetap dilaporkan apa adanya.
+    """
+
+
 class KlienCdp:
     """Sambungan CDP sederhana: pilih target WebView, lalu tukar pesan JSON."""
 
@@ -44,9 +57,52 @@ class KlienCdp:
         self.peristiwa: list[dict] = []
         self.soket: socket.socket | None = None
         self.info_target: dict = {}
+        # Jembatan DevTools di emulator bisa menutup soket sendiri; sambungan dibangun ulang
+        # beberapa kali, lalu kejadiannya dihitung supaya tetap terlihat di ringkasan bukti.
+        self.sambungan_ulang_maks = 3
+        self.sambungan_dibangun_ulang = 0
+        self.target_berubah_sesudah_sambung_ulang = ''
+
         target = self._pilih_target()
         self.info_target = target
         self.soket = self._sambung(target['webSocketDebuggerUrl'])
+        self.panggil('Page.enable')
+        self.panggil('Runtime.enable')
+
+    # ------------------------------------------------------------ sambung ulang
+    def sambung_ulang(self) -> None:
+        """Bangun sambungan baru ke target WebView yang sama sesudah soket DevTools putus.
+
+        Domain Page/Runtime dinyalakan ulang seperti saat pertama tersambung supaya peristiwa
+        (mis. dialog bawaan peramban) tetap tertangkap. Jumlah sambungan ulang dicatat, dan
+        kalau target yang dipilih ternyata sudah berganti URL, penggantinya juga dicatat.
+        """
+        if self.soket is not None:
+            try:
+                self.soket.close()
+            except OSError:
+                pass
+        self.soket = None
+        self._sisa = b''
+        # Target WebView bisa hilang sesaat (mis. jembatan DevTools baru bangun); dicoba lagi.
+        target = None
+        for percobaan in range(1, self.sambungan_ulang_maks + 2):
+            try:
+                target = self._pilih_target()
+                break
+            except GalatCdp as exc:
+                if percobaan > self.sambungan_ulang_maks:
+                    raise GalatSambungan(
+                        f'target WebView tidak bisa dipilih sesudah {percobaan} percobaan ({exc})'
+                    ) from exc
+                time.sleep(1.0)
+        url_lama = self.info_target.get('url', '')
+        url_baru = target.get('url', '')
+        if url_lama and url_baru and url_baru != url_lama:
+            self.target_berubah_sesudah_sambung_ulang = f'{url_lama} -> {url_baru}'
+        self.info_target = target
+        self.soket = self._sambung(target['webSocketDebuggerUrl'])
+        self.sambungan_dibangun_ulang += 1
         self.panggil('Page.enable')
         self.panggil('Runtime.enable')
 
@@ -100,15 +156,15 @@ class KlienCdp:
         while b'\r\n\r\n' not in kepala:
             potong = soket.recv(4096)
             if not potong:
-                raise GalatCdp('sambungan ditutup saat jabat tangan WebSocket')
+                raise GalatSambungan('sambungan ditutup saat jabat tangan WebSocket')
             kepala += potong
         baris_pertama, _, lebihan = kepala.partition(b'\r\n\r\n')
         status = baris_pertama.split(b'\r\n')[0].decode('latin-1', 'replace')
         if ' 101 ' not in status:
-            raise GalatCdp(f'jabat tangan WebSocket gagal: {status}')
+            raise GalatSambungan(f'jabat tangan WebSocket gagal: {status}')
         harapan = base64.b64encode(hashlib.sha1((kunci + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').encode()).digest()).decode()
         if f'sec-websocket-accept: {harapan}'.lower() not in baris_pertama.decode('latin-1', 'replace').lower():
-            raise GalatCdp('jawaban jabat tangan tidak memuat Sec-WebSocket-Accept yang cocok')
+            raise GalatSambungan('jawaban jabat tangan tidak memuat Sec-WebSocket-Accept yang cocok')
         self._sisa = lebihan
         return soket
 
@@ -126,22 +182,24 @@ class KlienCdp:
         topeng = os.urandom(4)
         kepala += topeng
         terbalut = bytes(b ^ topeng[i % 4] for i, b in enumerate(data))
-        assert self.soket is not None
+        if self.soket is None:
+            raise GalatSambungan('soket DevTools belum tersambung')
         self.soket.sendall(bytes(kepala) + terbalut)
 
     def _baca(self, jumlah: int, batas: float) -> bytes:
         while len(self._sisa) < jumlah:
             sisa_waktu = batas - time.time()
             if sisa_waktu <= 0:
-                raise GalatCdp('waktu tunggu habis saat membaca bingkai WebSocket')
-            assert self.soket is not None
+                raise GalatSambungan('waktu tunggu habis saat membaca bingkai WebSocket')
+            if self.soket is None:
+                raise GalatSambungan('soket DevTools belum tersambung')
             self.soket.settimeout(min(sisa_waktu, 5.0))
             try:
                 potong = self.soket.recv(65536)
             except socket.timeout:
                 continue
             if not potong:
-                raise GalatCdp('sambungan WebSocket ditutup di tengah bingkai')
+                raise GalatSambungan('sambungan WebSocket ditutup di tengah bingkai')
             self._sisa += potong
         data, self._sisa = self._sisa[:jumlah], self._sisa[jumlah:]
         return data
@@ -162,7 +220,7 @@ class KlienCdp:
             if bertopeng:
                 muatan = bytes(b ^ kunci[i % 4] for i, b in enumerate(muatan))
             if opcode == OPCODE_TUTUP:
-                raise GalatCdp('server menutup sambungan WebSocket')
+                raise GalatSambungan('server menutup sambungan WebSocket')
             if opcode == OPCODE_PING:
                 self._tulis(muatan, OPCODE_PONG)
                 continue
@@ -179,21 +237,34 @@ class KlienCdp:
 
     # ------------------------------------------------------------ lapisan protokol CDP
     def panggil(self, metode: str, parameter: dict | None = None, tunggu: bool = True, batas: float | None = None) -> dict:
-        self._nomor += 1
-        nomor = self._nomor
-        self._tulis(json.dumps({'id': nomor, 'method': metode, 'params': parameter or {}}).encode('utf-8'))
-        if not tunggu:
-            return {}
-        tenggat = time.time() + (batas if batas is not None else self.waktu_tunggu)
+        # Galat transport (soket putus) dicoba ulang sesudah menyambung kembali; galat dari
+        # aplikasi/CDP sendiri tidak dicoba ulang supaya regresi tetap terbaca sebagai gagal.
+        percobaan = 0
         while True:
-            pesan = json.loads(self._pesan(tenggat))
-            if 'id' in pesan:
-                if pesan['id'] != nomor:
-                    continue
-                if 'error' in pesan:
-                    raise GalatCdp(f"{metode}: {pesan['error'].get('message', 'galat tanpa pesan')}")
-                return pesan.get('result', {})
-            self._tangani_peristiwa(pesan)
+            self._nomor += 1
+            nomor = self._nomor
+            try:
+                self._tulis(json.dumps({'id': nomor, 'method': metode, 'params': parameter or {}}).encode('utf-8'))
+                if not tunggu:
+                    return {}
+                tenggat = time.time() + (batas if batas is not None else self.waktu_tunggu)
+                while True:
+                    pesan = json.loads(self._pesan(tenggat))
+                    if 'id' in pesan:
+                        if pesan['id'] != nomor:
+                            continue
+                        if 'error' in pesan:
+                            raise GalatCdp(f"{metode}: {pesan['error'].get('message', 'galat tanpa pesan')}")
+                        return pesan.get('result', {})
+                    self._tangani_peristiwa(pesan)
+            except (GalatSambungan, OSError) as exc:
+                percobaan += 1
+                if percobaan > self.sambungan_ulang_maks:
+                    raise GalatSambungan(
+                        f'{metode}: sambungan DevTools gagal terus sesudah {percobaan} percobaan ({exc})'
+                    ) from exc
+                time.sleep(0.7)
+                self.sambung_ulang()
 
     def _tangani_peristiwa(self, pesan: dict) -> None:
         # Dialog bawaan peramban (mis. confirm) membekukan halaman; jawab tanpa menunggu
@@ -232,6 +303,35 @@ class KlienCdp:
             '})()'
         )
 
+    def tunggu_tenang(self, pemilih: str, sampel: int = 4, jeda: int = 90) -> list:
+        """Tunggu sampai posisi elemen berhenti bergerak, lalu kembalikan ukurannya.
+
+        Di emulator, menutupnya papan tuts membuat modal bergeser selama beberapa ratus
+        milidetik. Koordinat yang diukur di tengah geseran itu sudah basi saat jari mendarat,
+        sehingga ketukan mendarat di elemen lain.
+        """
+        js = (
+            '(() => {'
+            f'  const el = document.querySelector({json.dumps(pemilih)});'
+            '  if (!el) return null;'
+            '  const b = el.getBoundingClientRect();'
+            '  return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)];'
+            '})()'
+        )
+        sebelumnya = None
+        tetap = 0
+        for _ in range(max(1, sampel) * 3):
+            ukuran = self.nilai(js)
+            if ukuran and ukuran == sebelumnya:
+                tetap += 1
+                if tetap >= max(1, sampel) - 1:
+                    return ukuran
+            else:
+                tetap = 0
+            sebelumnya = ukuran
+            self.tunggu(jeda)
+        return sebelumnya
+
     def klik_titik(self, x: float, y: float, periksa: bool = True) -> None:
         self.panggil('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': x, 'y': y, 'button': 'none'})
         self.panggil('Input.dispatchMouseEvent', {'type': 'mousePressed', 'x': x, 'y': y, 'button': 'left', 'buttons': 1, 'clickCount': 1})
@@ -239,7 +339,7 @@ class KlienCdp:
         if periksa:
             self.tunggu(120)
 
-    def klik(self, pemilih: str, periksa: bool = True) -> None:
+    def klik(self, pemilih: str, periksa: bool = True, cek=None, ulang: int = 2) -> None:
         """Ketuk elemen setelah memastikan titiknya benar-benar mengenai elemen itu.
 
         Di emulator, perpindahan tab dan daftar saran yang sedang terbuka bisa menggeser letak
@@ -249,6 +349,20 @@ class KlienCdp:
         """
         js = (
             '(() => {'
+            '  const uraian = (n) => !n ? "tidak ada" : ((n.id ? "#" + n.id : "") + (n.tagName ? n.tagName.toLowerCase() : "") '
+            '    + (n.className && typeof n.className === "string" ? "." + n.className.trim().split(/\\s+/).slice(0, 3).join(".") : ""));'
+            '  const cariTitikTampak = (el) => {'
+            '    const r = el.getBoundingClientRect();'
+            '    for (let py = 0.1; py <= 0.91; py += 0.2) {'
+            '      for (let px = 0.1; px <= 0.91; px += 0.2) {'
+            '        const x = r.left + r.width * px, y = r.top + r.height * py;'
+            '        const atas = document.elementFromPoint(x, y);'
+            '        if (atas && (atas === el || el.contains(atas) || atas.contains(el))) '
+            '          return {x: Math.round(x), y: Math.round(y), xr: px.toFixed(1), yr: py.toFixed(1)};'
+            '      }'
+            '    }'
+            '    return null;'
+            '  };'
             f'  const el = document.querySelector({json.dumps(pemilih)});'
             "  if (!el) return {galat: 'tidak ada di halaman'};"
             "  el.scrollIntoView({block: 'center'});"
@@ -258,18 +372,42 @@ class KlienCdp:
             '  const atas = document.elementFromPoint(x, y);'
             "  if (!atas) return {galat: 'titiknya di luar layar'};"
             '  const mengenai = atas === el || el.contains(atas) || atas.contains(el);'
-            '  return {x, y, mengenai};'
+            '  const titikTampak = mengenai ? null : cariTitikTampak(el);'
+            '  return {x, y, mengenai, penabrak: mengenai ? null : uraian(atas), titikTampak: titikTampak};'
             '})()'
         )
-        for percobaan in range(6):
-            titik = self.nilai(js)
-            if not titik or titik.get('galat'):
-                raise GalatCdp(f'elemen {pemilih} belum bisa diklik: {(titik or {}).get("galat") or "tidak ada di halaman"}')
-            if titik['mengenai']:
-                self.klik_titik(titik['x'], titik['y'], periksa)
+        penabrak = ''
+        titik_tampak_terakhir = None
+        for kesempatan in range(max(1, ulang + 1)):
+            # Tata letak ditunggu tenang lebih dulu: sesudah papan tuts menutup, modal masih
+            # bergeser beberapa ratus milidetik dan koordinat hasil ukur cepat jadi basi.
+            self.tunggu_tenang(pemilih)
+            for percobaan in range(6):
+                titik = self.nilai(js)
+                if not titik or titik.get('galat'):
+                    raise GalatCdp(f'elemen {pemilih} belum bisa diklik: {(titik or {}).get("galat") or "tidak ada di halaman"}')
+                if titik['mengenai']:
+                    self.klik_titik(titik['x'], titik['y'], periksa)
+                    break
+                penabrak = titik.get('penabrak') or penabrak
+                titik_tampak_terakhir = titik.get('titikTampak') or titik_tampak_terakhir
+                self.tunggu(150)
+            else:
+                continue
+            if cek is None:
                 return
-            self.tunggu(150)
-        raise GalatCdp(f'elemen {pemilih} selalu tertutup elemen lain di titik tengahnya; ketukan dibatalkan')
+            self.tunggu(400)
+            if self.nilai(cek):
+                return
+            if kesempatan < ulang:
+                print(f'CATATAN ketukan pada {pemilih} belum berefek, titik diukur ulang lalu diketuk lagi',
+                      flush=True)
+                periksa = True
+        raise GalatCdp(
+            f'elemen {pemilih} selalu tertutup elemen lain di titik tengahnya '
+            f'(penabrak terakhir: {uraian_elemen(penabrak)}; bagian elemen ini yang masih terlihat: '
+            f'{titik_tampak_terakhir or "tidak ada"}); ketukan dibatalkan'
+        )
 
     def isi(self, pemilih: str, teks: str) -> None:
         self.nilai(
@@ -282,6 +420,31 @@ class KlienCdp:
             '  return el.value;'
             '})()'
         )
+
+    def pasang_jejak_ketuk(self) -> None:
+        """Catat tujuan tiap peristiwa ketukan di halaman.
+
+        Dipakai sebagai bukti kalau sebuah ketukan "tertelan": di emulator, ketukan bisa mendarat
+        di elemen lain karena tata letak bergeser tepat setelah jari menekan (papan tuts menutup,
+        daftar digambar ulang). Jejak ini menunjukkan ke mana tiap peristiwa pergi.
+        """
+        self.nilai(
+            '(() => {'
+            '  if (window.__jejakKetuk) return "sudah";'
+            '  window.__jejakKetuk = [];'
+            '  const uraian = (n) => !n ? "tidak ada" : ((n.id ? "#" + n.id : "") + (n.tagName ? n.tagName.toLowerCase() : "")'
+            '    + (n.className && typeof n.className === "string" ? "." + n.className.trim().split(/\\s+/).slice(0, 3).join(".") : ""));'
+            "  ['pointerdown','pointerup','mousedown','mouseup','click','touchstart','touchend'].forEach((jenis) => {"
+            "    document.addEventListener(jenis, (e) => { window.__jejakKetuk.push(jenis + ' -> ' + uraian(e.target));"
+            "      if (window.__jejakKetuk.length > 80) window.__jejakKetuk.shift(); }, true);"
+            '  });'
+            "  return 'siap';"
+            '})()'
+        )
+
+    def jejak_ketuk(self, jumlah: int = 10) -> list[str]:
+        """Potongan terakhir dari jejak ketukan (lihat pasang_jejak_ketuk)."""
+        return self.nilai(f'(window.__jejakKetuk || []).slice(-{int(jumlah)})') or []
 
     def tekan(self, pemilih: str, tombol: str = 'Enter') -> None:
         self.nilai(f"document.querySelector({json.dumps(pemilih)}).focus()")

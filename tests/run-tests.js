@@ -1281,5 +1281,196 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
     assert.ok(panjang.includes('…') && !/x{41}/.test(panjang), 'kata kunci panjang dipotong supaya penjelas tetap ringkas');
   });
 
+  console.log('Daftar Stok gaya folder kategori');
+  await test('folder dibentuk dari kategori yang ada: urutan resmi dulu, kategori baru menyusul, barang tanpa kategori masuk "Lainnya"', () => {
+    const app = buildApp();
+    assert.deepEqual(JSON.parse(vmIn(app, 'JSON.stringify(folderKategoriBarang([], CATS))')), [], 'tanpa barang tidak ada folder kosong');
+    assert.deepEqual(JSON.parse(vmIn(app, 'JSON.stringify(folderKategoriBarang(null, CATS))')), [], 'daftar kosong/null tetap aman');
+    const hasil = JSON.parse(vmIn(app, `JSON.stringify(folderKategoriBarang([
+      {id:'a',category:'LCD',name:'A'},
+      {id:'b',category:'LCD',name:'B'},
+      {id:'c',category:'Baterai',name:'C'},
+      {id:'d',category:'Kamera Depan',name:'D'},
+      {id:'e',category:'   ',name:'E'},
+      {id:'f',name:'F'}
+    ], CATS).map(g => [g.nama, g.jumlah, g.barang.map(x => x.id).join('')]))`));
+    assert.deepEqual(hasil, [['LCD', 2, 'ab'], ['Baterai', 1, 'c'], ['Lainnya', 2, 'ef'], ['Kamera Depan', 1, 'd']]);
+  });
+  await test('jenis ikon kategori mengikuti nama folder dan tetap aman untuk kategori tak dikenal', () => {
+    const app = buildApp();
+    assert.equal(vmIn(app, "jenisIkonKategori('LCD')"), 'layar');
+    assert.equal(vmIn(app, "jenisIkonKategori('lcd + touchscreen')"), 'layar');
+    assert.equal(vmIn(app, "jenisIkonKategori('Baterai')"), 'baterai');
+    assert.equal(vmIn(app, "jenisIkonKategori('Fleksibel')"), 'fleksibel');
+    assert.equal(vmIn(app, "jenisIkonKategori('Papan Cas')"), 'papan');
+    assert.equal(vmIn(app, "jenisIkonKategori('Tombol Luar')"), 'tombol');
+    assert.equal(vmIn(app, "jenisIkonKategori('Aksesoris')"), 'aksesoris');
+    assert.equal(vmIn(app, "jenisIkonKategori('Lainnya')"), 'folder');
+    assert.equal(vmIn(app, "jenisIkonKategori(null)"), 'folder');
+    const svg = vmIn(app, "ikonFolderSvg('LCD')");
+    assert.match(svg, /^<svg class="folder-ico" viewBox="0 0 28 28"/);
+    assert.match(svg, /<path class="badan"/); assert.match(svg, /<path class="depan"/); assert.match(svg, /<rect class="glif"/);
+    assert.doesNotMatch(svg, /[\u{1F300}-\u{1FAFF}]/u, 'bukan emoji, tapi SVG supaya tajam di layar padat');
+    assert.ok(svg === vmIn(app, "ikonFolderSvg('LCD')"), 'gambar sama untuk folder yang sama (tanpa acak)');
+  });
+  await test('buka/tutup folder: sekali tekan menutup, sekali lagi membuka, dan foldernya tetap satu daftar', () => {
+    const app = buildApp();
+    assert.deepEqual(JSON.parse(vmIn(app, "JSON.stringify(toggleFolderTertutup([], 'LCD'))")), ['LCD']);
+    assert.deepEqual(JSON.parse(vmIn(app, "JSON.stringify(toggleFolderTertutup(['LCD'], 'LCD'))")), []);
+    assert.deepEqual(JSON.parse(vmIn(app, "JSON.stringify(toggleFolderTertutup(['LCD'], '   '))")), ['LCD', 'Lainnya']);
+    assert.deepEqual(JSON.parse(vmIn(app, "JSON.stringify(toggleFolderTertutup(['LCD', 'LCD'], 'Baterai'))")), ['LCD', 'Baterai']);
+    assert.deepEqual(JSON.parse(vmIn(app, "JSON.stringify(toggleFolderTertutup(null, 'LCD'))")), ['LCD']);
+  });
+  await test('tampilan bawaan adalah folder: tiap kategori jadi satu folder berjumlah, isinya tetap bisa dikelola', () => {
+    const app = buildApp();
+    vmIn(app, appItems([
+      faceRow('f1', 'SKU-001', 'LCD A16', { category: 'LCD' }),
+      faceRow('f2', 'SKU-002', 'LCD A17', { category: 'LCD' }),
+      faceRow('f3', 'SKU-003', 'Baterai BN59', { category: 'Baterai' })
+    ]));
+    const html = app.els.stockFolders.innerHTML;
+    assert.equal(app.els.tbody.innerHTML, '', 'daftar tidak digambar dua kali');
+    assert.equal(app.els.stockTableWrap.classList.contains('hidden'), true, 'tabel disembunyikan di mode folder');
+    assert.equal(app.els.stockFolders.classList.contains('hidden'), false);
+    assert.equal((html.match(/class="folder-group/g) || []).length, 2, 'satu folder per kategori berisi');
+    assert.match(html, /folder-nama">LCD</); assert.match(html, /folder-nama">Baterai</);
+    assert.match(html, /2 barang &bull; 6 pcs/, 'header folder menyebut jumlah barang dan total pcs');
+    assert.match(html, /1 barang &bull; 3 pcs/);
+    assert.equal((html.match(/data-row-id="f\d"/g) || []).length, 3, 'semua barang tetap terbuka dari foldernya');
+    assert.equal((html.match(/class="folder-ico"/g) || []).length, 2, 'tiap folder punya gambar sendiri');
+    assert.match(html, /data-act="inc" data-id="f1"/, 'aksi barang ikut di dalam folder');
+    assert.match(html, /data-act="edit" data-id="f3"/);
+    assert.match(html, /class="badge watch">Belum aman</, 'label status ikut terbaca di dalam folder');
+    assert.equal(app.els.stockViewFolder.getAttribute('aria-pressed'), 'true');
+    assert.equal(app.els.stockViewTable.getAttribute('aria-pressed'), 'false');
+    assert.equal(app.els.folderToggleAll.textContent, 'Tutup semua');
+  });
+  await test('menekan judul folder menyembunyikan isinya tanpa menghapus barang, dan tombol buka/tutup semua bekerja', () => {
+    const app = buildApp();
+    vmIn(app, appItems([
+      faceRow('f1', 'SKU-001', 'LCD A16', { category: 'LCD' }),
+      faceRow('f2', 'SKU-002', 'LCD A17', { category: 'LCD' }),
+      faceRow('f3', 'SKU-003', 'Baterai BN59', { category: 'Baterai' })
+    ]));
+    const hitungBaris = () => (app.els.stockFolders.innerHTML.match(/data-row-id="/g) || []).length;
+    const klikFolder = nama => app.els.stockFolders.onclick({ target: { closest: sel => sel === 'button[data-folder]' ? { dataset: { folder: nama } } : null } });
+    assert.equal(hitungBaris(), 3);
+    klikFolder('LCD');
+    assert.equal(hitungBaris(), 1, 'isi folder yang ditutup tidak digambar');
+    assert.equal(JSON.parse(vmIn(app, 'items.length')), 3, 'datanya tidak ikut hilang');
+    assert.equal(app.els.folderToggleAll.textContent, 'Buka semua');
+    assert.match(app.els.stockFolders.innerHTML, /aria-expanded="false"/);
+    klikFolder('LCD');
+    assert.equal(hitungBaris(), 3, 'sekali tekan lagi membukanya kembali');
+    assert.equal(app.els.folderToggleAll.textContent, 'Tutup semua');
+    app.els.folderToggleAll.click();
+    assert.equal(hitungBaris(), 0, 'Tutup semua menutup seluruh folder');
+    assert.equal(app.els.folderToggleAll.textContent, 'Buka semua');
+    app.els.folderToggleAll.click();
+    assert.equal(hitungBaris(), 3, 'Buka semua mengembalikan seluruh isi');
+    // Ketukan yang bukan tombol aksi (mis. di latar daftar) tidak boleh mengubah apa pun.
+    const sebelum = app.els.stockFolders.innerHTML;
+    app.els.stockFolders.onclick({ target: { closest: () => null } });
+    assert.equal(app.els.stockFolders.innerHTML, sebelum);
+  });
+  await test('tombol Tabel mengembalikan daftar datar, pilihannya diingat, dan pilihan tersimpan dipakai saat aplikasi dibuka', () => {
+    const app = buildApp();
+    vmIn(app, appItems([faceRow('t1', 'SKU-001', 'LCD A16'), faceRow('t2', 'SKU-002', 'Baterai BN59', { category: 'Baterai' })]));
+    app.els.stockViewTable.click();
+    assert.equal(app.store.stok_hp_v4_stock_view, 'tabel');
+    assert.equal(app.els.stockTableWrap.classList.contains('hidden'), false);
+    assert.equal(app.els.stockFolders.classList.contains('hidden'), true);
+    assert.equal(app.els.stockFolders.innerHTML, '');
+    assert.equal((app.els.tbody.innerHTML.match(/<tr data-row-id="t\d"/g) || []).length, 2, 'tabel datar seperti sebelumnya');
+    assert.equal(app.els.stockViewTable.getAttribute('aria-pressed'), 'true');
+    assert.equal(app.els.folderToggleAll.classList.contains('hidden'), true, 'tombol folder disembunyikan di mode tabel');
+    app.els.stockViewFolder.click();
+    assert.equal(app.store.stok_hp_v4_stock_view, 'folder');
+    assert.equal(app.els.tbody.innerHTML, '');
+    const app2 = buildApp({ stok_hp_v4_stock_view: 'tabel' });
+    vmIn(app2, appItems([faceRow('t9', 'SKU-009', 'LCD A20')]));
+    assert.equal(app2.els.stockFolders.classList.contains('hidden'), true, 'pilihan Tabel tersimpan dipakai lagi');
+    assert.match(app2.els.tbody.innerHTML, /data-row-id="t9"/);
+  });
+  await test('barang yang disortir lewat pencarian/filter ikut mengelompok ke folder yang sama', () => {
+    const app = buildApp();
+    vmIn(app, appItems([
+      faceRow('p1', 'SKU-001', 'LCD Samsung A54', { part_brand: 'Black Meetoo' }),
+      faceRow('p2', 'SKU-002', 'Baterai Samsung A54', { category: 'Baterai' })
+    ]));
+    vmIn(app, "$('qInput').value='samsung';renderInventory();");
+    const html = app.els.stockFolders.innerHTML;
+    assert.equal((html.match(/class="folder-group/g) || []).length, 2);
+    assert.equal((html.match(/data-row-id="/g) || []).length, 2);
+    vmIn(app, "$('qInput').value='tidak-ada-barang-ini';renderInventory();");
+    assert.equal(app.els.stockFolders.innerHTML, '', 'tanpa hasil: tidak ada folder menggantung');
+    assert.equal(app.els.stockFolders.classList.contains('hidden'), true);
+    assert.equal(app.els.emptyState.classList.contains('hidden'), false, 'keadaan kosong tetap terlihat');
+  });
+  await test('"Kelola Stok" dari tab Cari membuka folder barang tujuan walau semua folder sedang tertutup', () => {
+    const app = buildApp();
+    vmIn(app, appItems([faceRow('g1', 'SKU-001', 'LCD A16'), faceRow('g2', 'SKU-002', 'Baterai BN59', { category: 'Baterai' })]));
+    app.els.folderToggleAll.click();
+    assert.equal((app.els.stockFolders.innerHTML.match(/data-row-id="/g) || []).length, 0);
+    app.els.searchResults.onclick({ target: { closest: sel => sel === '[data-search-manage]' ? { dataset: { searchManage: 'g1' } } : null } });
+    assert.match(app.els.stockFolders.innerHTML, /data-row-id="g1"/, 'folder barang tujuan otomatis dibuka supaya barangnya terlihat');
+    assert.equal(app.els.qInput.value, 'LCD A16');
+  });
+
+  console.log('Kolom angka otomatis kosong saat ditekan');
+  await test('kolom angka: isi bawaan 0 dikosongkan saat difokus, nilai lain tidak diganggu', () => {
+    const app = buildApp();
+    const kolom = (nilai) => { const el = { value: nilai, dataset: {}, listener: {}, addEventListener(t, fn) { this.listener[t] = fn; }, picu(t) { if (this.listener[t]) this.listener[t](); } }; return el; };
+    const modal = kolom('0'), jual = kolom('0'), qty = kolom('1'), ambang = kolom('5');
+    app.g.__kolom = [modal, jual, qty, ambang];
+    vmIn(app, 'aktifkanKolomAngkaOtomatis(__kolom)');
+
+    modal.picu('focus'); assert.equal(modal.value, '', 'tekan kolom Modal -> angka 0 hilang, tinggal ketik');
+    modal.value = '25000'; modal.picu('blur'); assert.equal(modal.value, '25000', 'harga yang sudah diketik tidak diubah');
+    modal.picu('focus'); assert.equal(modal.value, '25000', 'harga terisi tidak dikosongkan lagi');
+    modal.picu('focus'); assert.equal(modal.value, '25000', 'difokus lagi: nilai bukan 0 tidak dikosongkan');
+    modal.picu('blur'); assert.equal(modal.value, '25000', 'tanpa mengetik apa pun, nilai yang sudah ada tetap utuh');
+    modal.value = ''; modal.picu('blur'); assert.equal(modal.value, '0', 'kolom yang ditinggal kosong kembali ke 0 supaya tidak error');
+    modal.value = '   '; modal.picu('blur'); assert.equal(modal.value, '0', 'kolom berisi spasi saja juga dianggap kosong');
+
+    jual.picu('focus'); assert.equal(jual.value, '');
+    jual.value = ''; jual.picu('blur'); assert.equal(jual.value, '0', 'kolom Modal/Jual yang ditinggal kosong kembali ke 0');
+    jual.picu('focus'); assert.equal(jual.value, '', 'kembali ke 0 -> tekan lagi tetap bisa langsung ketik');
+
+    qty.picu('focus'); assert.equal(qty.value, '1', 'jumlah bawaan 1 tidak dikosongkan');
+    ambang.picu('focus'); assert.equal(ambang.value, '5');
+    assert.deepEqual(Object.keys(modal.dataset), [], 'perilaku kolom tidak menempelkan penanda ke DOM');
+  });
+  await test('aturan kosong/0 dipisah supaya bisa diuji tanpa peramban', () => {
+    const app = buildApp();
+    assert.equal(vmIn(app, "nilaiKolomSaatFokus('0')"), '');
+    assert.equal(vmIn(app, "nilaiKolomSaatFokus(0)"), '');
+    assert.equal(vmIn(app, "nilaiKolomSaatFokus(' 0 ')"), '');
+    assert.equal(vmIn(app, "nilaiKolomSaatFokus('11000')"), '11000');
+    assert.equal(vmIn(app, "nilaiKolomSaatFokus('')"), '');
+    assert.equal(vmIn(app, "nilaiKolomSaatFokus(null)"), '');
+    assert.equal(vmIn(app, "nilaiKolomSaatBlur('')"), '0');
+    assert.equal(vmIn(app, "nilaiKolomSaatBlur('   ')"), '0');
+    assert.equal(vmIn(app, "nilaiKolomSaatBlur(null)"), '0');
+    assert.equal(vmIn(app, "nilaiKolomSaatBlur(0)"), '0');
+    assert.equal(vmIn(app, "nilaiKolomSaatBlur('25000')"), '25000');
+  });
+  await test('kolom harga yang ditinggal kosong tetap tersimpan sebagai 0, bukan error', () => {
+    const html = fs.readFileSync(path.join(root, 'www/index.html'), 'utf8');
+    assert.match(html, /id="cBuy" class="input num" type="number"[^>]*value="0"/, 'Modal dibuka dengan 0');
+    assert.match(html, /id="cSell" class="input num" type="number"[^>]*value="0"/, 'Jual dibuka dengan 0');
+    assert.match(html, /id="cQty" class="input num" type="number"[^>]*value="1"/, 'jumlah bawaan 1 tidak ikut dikosongkan');
+    const app = buildApp();
+    vmIn(app, appItems([]));
+    app.els.openAddBtn.click();
+    vmIn(app, "$('cName').value='LCD Uji Kosong';$('cCat').value='LCD';$('cBuy').value='';$('cSell').value='15000';");
+    vmIn(app, "$('crudForm').onsubmit({ preventDefault(){} });");
+    const rec = JSON.parse(vmIn(app, 'JSON.stringify(items[0])'));
+    assert.equal(rec.buy_price, 0, 'kosong diperlakukan sebagai 0');
+    assert.equal(rec.sell_price, 15000);
+    assert.equal(rec.qty, 1);
+    assert.ok(!Number.isNaN(rec.buy_price));
+    assert.equal(app.els.crudModal.classList.contains('open'), false, 'barang tetap tersimpan tanpa error');
+  });
   console.log(`\n${pass} lulus, ${fail} gagal`); process.exit(fail ? 1 : 0);
 })();

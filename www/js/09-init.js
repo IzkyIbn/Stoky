@@ -23,4 +23,9 @@
       if (!Array.isArray(logs)) logs = [];
       try { recentQ = JSON.parse(localStorage.getItem(K_RECENT) || '[]'); } catch (_) { recentQ = []; }
       if (!Array.isArray(recentQ)) recentQ = [];
+      // Cara membaca daftar Stok yang terakhir dipilih diingat supaya tidak berubah sendiri.
+      try { const tampilanTersimpan = localStorage.getItem(K_STOCK_VIEW); if (tampilanTersimpan === 'tabel' || tampilanTersimpan === 'folder') stockViewMode = tampilanTersimpan; } catch (_) {}
       renderAll();
+      // Semua kolom angka (Modal, Jual, jumlah, ambang stok) memakai perilaku yang sama: isi bawaan
+      // "0" dikosongkan saat kolom difokus supaya harga bisa langsung diketik.
+      aktifkanKolomAngkaOtomatis(document.querySelectorAll('input.num[type="number"]'));

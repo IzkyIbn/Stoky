@@ -48,8 +48,12 @@ with sync_playwright() as pw:
         touch('touchEnd', [[x0 + dx, y0]])
         page.wait_for_timeout(hold)
 
+    # Daftar Stok punya dua tampilan: folder per kategori (bawaan) dan tabel datar. Keduanya
+    # memakai penanda data-row-id yang sama, jadi hitungan baris di sini tidak bergantung tampilan.
+    BARIS = "document.querySelectorAll('#tbody tr[data-row-id], #stockFolders [data-row-id]').length"
+
     def row_count():
-        return ev("document.querySelectorAll('#tbody tr').length")
+        return ev(BARIS)
 
     active_view = lambda: ev("(() => { const v = document.querySelector('.view.active'); return v ? v.id : ''; })()")  # noqa: E731
 
@@ -81,7 +85,7 @@ with sync_playwright() as pw:
     ok('nota filter tampil saat daftar disaring', note_visible)
     note_text = ev("(() => { const n = document.getElementById('stockFilterNoteText'); return n ? n.textContent : ''; })()")
     ok('nota filter menjelaskan kata kunci aktif', keyword in note_text, note_text)
-    ok('baris tujuan disorot', ev("document.querySelectorAll('#tbody tr.row-focus').length") >= 1)
+    ok('baris tujuan disorot', ev("document.querySelectorAll('#tbody tr.row-focus, #stockFolders .row-focus').length") >= 1)
 
     ev("document.getElementById('stockFilterNoteClear').click()")
     page.wait_for_timeout(300)

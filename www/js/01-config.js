@@ -8,6 +8,7 @@
       const K_STORE_LOGO = 'stok_hp_v4_store_logo';
       const K_RECENT = 'stok_hp_v4_recent_q';
       const K_STOCK_SETTINGS = 'stok_hp_v4_stock_settings';
+      const K_STOCK_VIEW = 'stok_hp_v4_stock_view';   // cara membaca daftar Stok: folder kategori atau tabel
       const STOCK_SETTINGS_DEFAULT = { low: 3, safe: 6 };
 
       // Alamat Worker AI dipasang tetap di sini: pengguna tidak perlu mengisi pengaturan apa pun.
@@ -18,6 +19,9 @@
       const AI_APP_TOKEN = '';
 
       const CATS = ['LCD', 'Baterai', 'Fleksibel', 'Papan Cas', 'Tombol Luar', 'Aksesoris', 'Lainnya'];
+      // Nama folder untuk barang yang belum punya kategori. Dipakai bersama oleh daftar folder di tab
+      // Stok dan riwayat, supaya barang lama tanpa kategori tetap punya tempat yang jelas.
+      const FOLDER_LAINNYA = 'Lainnya';
       // Merek HP kompatibilitas dipisahkan dari merek/pabrikan sparepart.
       const PHONE_BRAND_ALIASES = [
         ['Oppo', /\boppo\b/i], ['Vivo', /\bvivo\b/i], ['Realme', /real\s*me|relme|relmer/i],

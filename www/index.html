@@ -221,6 +221,14 @@
             <button type="button" class="stock-filter" data-stock-filter="WATCH">Belum aman</button>
             <button type="button" class="stock-filter" data-stock-filter="OUT">Habis</button>
           </div>
+          <!-- Cara membaca daftar stok: folder per kategori (bawaan) atau tabel datar. Pilihan ini
+               juga diingat sehingga tidak perlu dipilih ulang tiap membuka tab Stok. -->
+          <div class="stock-view-switch" role="group" aria-label="Cara melihat daftar stok">
+            <span class="stock-view-lbl">Tampilan</span>
+            <button type="button" id="stockViewFolder" class="view-chip active" aria-pressed="true">Folder kategori</button>
+            <button type="button" id="stockViewTable" class="view-chip" aria-pressed="false">Tabel</button>
+            <button type="button" id="folderToggleAll" class="view-chip view-chip-ghost">Tutup semua</button>
+          </div>
         </div>
         <div class="card-open pad stock-meta-card">
           <div class="meta-bar">
@@ -242,7 +250,7 @@
           </div>
         </div>
         <div class="card">
-          <div class="table-scroll">
+          <div class="table-scroll" id="stockTableWrap">
             <table>
               <thead>
                 <tr>
@@ -258,6 +266,9 @@
               <tbody id="tbody"></tbody>
             </table>
           </div>
+          <!-- Daftar gaya folder: barang dikelompokkan dari kategori yang sudah ada, jadi kategori
+               baru otomatis punya foldernya sendiri tanpa mengubah struktur data tersimpan. -->
+          <div id="stockFolders" class="folder-tree hidden" role="list" aria-label="Daftar barang per folder kategori"></div>
           <div id="emptyState" class="empty hidden">Belum ada barang yang cocok.</div>
         </div>
       </section>

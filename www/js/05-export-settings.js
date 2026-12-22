@@ -68,7 +68,9 @@
       };
 
       /* CRUD & Filters */
-      $('tbody').onclick = (e) => {
+      // Satu penangan untuk dua wadah daftar: baris tabel (#tbody) dan kartu di dalam folder
+      // (#stockFolders). Aksi barangnya sama, jadi tidak ada perilaku yang tercecer.
+      const tanganiAksiBaris = (e) => {
         const b = e.target.closest('button[data-act]'); if (!b) return;
         const { act, id } = b.dataset, i = items.findIndex(x => x.id === id); if (i === -1) return;
         if (act === 'inc') { items[i].qty++; renderAll(); addLog(`+1 ${items[i].name}`, 'RESTOCK'); }
@@ -77,6 +79,18 @@
         else if (act === 'edit') { const it = items[i]; $('crudTitle').textContent = 'Edit Barang'; $('cId').value = it.id; $('cName').value = it.name; $('cSku').value = it.sku; $('cCat').value = it.category; $('cPhoneBrand').value = it.phone_brand || it.brand || ''; $('cBrand').value = it.part_brand || ''; $('cQty').value = it.qty; $('cBuy').value = it.buy_price; $('cSell').value = it.sell_price; $('cMinQty').value = thresholdLow(it); $('cSafeQty').value = thresholdSafe(it); $('cNotes').value = it.notes || ''; openModal('crudModal'); }
         else if (act === 'del') openConfirm('Hapus Barang?', `Hapus "${items[i].name}"?`, () => { const nm = items[i].name; items.splice(i, 1); cart = cart.filter(c => c.id !== id); renderAll(); addLog(`Hapus ${nm}`, 'EDIT'); toast('Dihapus'); });
       };
+      // Menekan judul folder membuka atau menutup isinya. Klik lain di dalam daftar diteruskan ke
+      // aksi barang, sehingga tombol +/-, kasir, edit, dan hapus tetap bekerja di dalam folder.
+      const tutupBukaFolder = (e) => {
+        const kepala = e.target.closest('button[data-folder]');
+        if (!kepala) return false;
+        folderTertutup = new Set(toggleFolderTertutup([...folderTertutup], kepala.dataset.folder));
+        renderInventory();
+        return true;
+      };
+      const tanganiKlikDaftarStok = (e) => { if (!tutupBukaFolder(e)) tanganiAksiBaris(e); };
+      $('tbody').onclick = tanganiKlikDaftarStok;
+      $('stockFolders').onclick = tanganiKlikDaftarStok;
       $('shortcutBtn').onclick = async () => {
         const C = window.Capacitor;
         if (!C || (C.isNativePlatform && !C.isNativePlatform())) {
@@ -129,6 +143,7 @@
         const rec = { id: id || String(Date.now()), sku: (!typedSku || isPreviewSku(typedSku)) ? nextSkuFrom(others) : typedSku, name, category: $('cCat').value, phone_brand: $('cPhoneBrand').value.trim(), part_brand: $('cBrand').value.trim(), brand: $('cPhoneBrand').value.trim(), qty: Math.max(0, Number($('cQty').value) || 0), min_qty: low, safe_qty: safe, buy_price: Math.max(0, Number($('cBuy').value) || 0), sell_price: Math.max(0, Number($('cSell').value) || 0), notes: $('cNotes').value.trim() };
         if (id) { const i = items.findIndex(x => x.id === id); if (i !== -1) items[i] = rec; addLog(`Edit ${rec.name}`, 'EDIT'); }
         else { items.unshift(rec); addLog(`Tambah ${rec.name}`, 'RESTOCK'); }
+        bukaFolderKategori(rec.category);
         renderAll(); closeModal('crudModal'); toast('Tersimpan');
       };
       $('clearAllBtn').onclick = () => { if (!items.length) return toast('Sudah kosong'); openConfirm('Kosongkan Stok?', 'Hapus semua barang dari localStorage?', () => { items = []; cart = []; renderAll(); addLog('Kosongkan stok', 'EDIT'); }); };
@@ -136,6 +151,21 @@
       $('resetFilterBtn').onclick = () => { $('qInput').value = ''; $('fCat').value = $('fBrand').value = $('fStatus').value = 'ALL'; renderInventory(); };
       // Jalan pintas pada penjelas filter di tab Stok: pakai perilaku Reset yang sama supaya daftar kembali utuh.
       $('stockFilterNoteClear').onclick = $('resetFilterBtn').onclick;
+      // Cara membaca daftar Stok: folder per kategori (bawaan) atau tabel datar. Pilihannya diingat
+      // supaya tidak perlu diatur ulang setiap kali membuka aplikasi.
+      const setTampilanStok = (mode) => {
+        stockViewMode = mode === 'tabel' ? 'tabel' : 'folder';
+        try { localStorage.setItem(K_STOCK_VIEW, stockViewMode); } catch (_) {}
+        renderInventory();
+      };
+      $('stockViewFolder').onclick = () => setTampilanStok('folder');
+      $('stockViewTable').onclick = () => setTampilanStok('tabel');
+      // Satu ketukan untuk membuka seluruh folder (menyisir isi stok), satu ketukan lagi menutupnya.
+      $('folderToggleAll').onclick = () => {
+        const grup = folderKategoriBarang(getFiltered(), CATS);
+        folderTertutup = grup.some(g => folderTertutup.has(g.nama)) ? new Set() : new Set(grup.map(g => g.nama));
+        renderInventory();
+      };
 
       /* Kasir & Logs */
       $('modeOutBtn').onclick = () => { cartMode = 'OUT'; $('modeOutBtn').classList.add('active'); $('modeInBtn').classList.remove('active'); renderCart(); };
