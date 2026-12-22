@@ -61,7 +61,7 @@ const html = read('www/index.html');
 
   await test('tombol tema punya tanda fokus yang terlihat', () => {
     assert.doesNotMatch(css, /\.theme-option[^{}]*\{[^}]*outline:none(?![^{}]*\})/, 'tanda fokus tombol tema tidak boleh dihapus tanpa pengganti');
-    assert.match(css, /\.theme-option:focus-visible\{[^}]*outline:3px solid/, 'tombol tema harus punya ring fokus');
+    assert.match(css, /\.theme-option:focus-visible\{[^}]*outline:var\(--garis-3px\) solid/, 'tombol tema harus punya ring fokus');
     assert.match(css, /\[tabindex\]:not\(\[tabindex="-1"\]\):focus-visible/, 'ring fokus global juga berlaku untuk elemen ber-tabindex');
   });
 
