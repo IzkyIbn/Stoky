@@ -20,13 +20,13 @@ const berkasVersi = fs.readFileSync(path.join(root, 'android/version.properties'
 
 // Nomor versi hanya boleh ada di android/version.properties, lalu dibaca Gradle dan ditimpa
 // workflow rilis. build.gradle tidak boleh lagi menyimpan angka versi sendiri.
-assert.match(berkasVersi, /^versionCode=100005$/m);
-assert.match(berkasVersi, /^versionName=1\.6-release\.5\.1$/m);
+assert.match(berkasVersi, /^versionCode=100006$/m);
+assert.match(berkasVersi, /^versionName=1\.7-release\.1\.1$/m);
 assert.match(gradle, /rootProject\.file\("version\.properties"\)/);
 assert.match(gradle, /versionCode versiCode\.toInteger\(\)/);
 assert.match(gradle, /versionName versiName/);
 assert.doesNotMatch(gradle, /versionCode 100005/);
-assert.doesNotMatch(gradle, /versionName "1\.6-release\.5\.1"/);
+assert.doesNotMatch(gradle, /versionName "1\.7-release\.1\.1"/);
 assert.match(gradle, /GradleException\("android\/version\.properties tidak ada/);
 
 // Release mode stays optimized and signs with protected GitHub Actions inputs.
@@ -69,7 +69,7 @@ assert.match(workflow, /Siapkan signing key release dari GitHub Secrets/);
 assert.match(signingSource, /Tidak ada APK debug yang akan dipublikasikan sebagai Release/);
 assert.match(workflow, /uses: softprops\/action-gh-release@v3\.1\.0/);
 assert.match(workflow, /RELEASE_TAG="v\$\{VERSION_NAME\}"/);
-assert.match(workflow, /VERSION_NAME="1\.6\.\$\{RUN_NUMBER\}\.\$\{RUN_ATTEMPT\}"/);
+assert.match(workflow, /VERSION_NAME="1\.7\.\$\{RUN_NUMBER\}\.\$\{RUN_ATTEMPT\}"/);
 assert.doesNotMatch(workflow, /release-\$\{RUN_ID\}|debug-build/);
 assert.match(workflow, /files: \$\{\{ steps\.version\.outputs\.apk_file \}\}/);
 assert.match(workflow, /prerelease: false/);

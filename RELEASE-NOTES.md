@@ -1,9 +1,28 @@
-# Stoky 1.6 — Saran Sparepart profesional
+# Stoky 1.7 — tampilan modern & nyaman di HP
 
 - Android package: `com.stoky.kyy`
 - Launcher label: `Stoky`
-- Version: `1.6`. Nomor dasar ada di `android/version.properties`; workflow rilis menulis `versionCode` `100005 + nomor run` dan `versionName` `1.6.<nomor-run>.<percobaan>` ke berkas itu sebelum build.
+- Version: `1.7`. Nomor dasar ada di `android/version.properties`; workflow rilis menulis `versionCode` `100006 + nomor run` dan `versionName` `1.7.<nomor-run>.<percobaan>` ke berkas itu sebelum build.
 - Catatan historis: build APK v1.6 awal pernah memakai debug signing. Workflow debug otomatis yang dijelaskan pada catatan versi lama telah digantikan; konfigurasi terbaru membangun Release setelah signing key release tersedia.
+
+## Modernisasi tampilan (v1.7, 22 Desember 2026)
+
+Ringkasnya: tampilan dirapikan jadi satu sistem (jarak, ukuran huruf, sudut, gerak) dan semua sasaran jari kini minimal 44 px, tanpa mengubah fitur yang sudah jalan.
+
+- Token desain baru di `www/css/styles.css`: jarak (`--space-1..7`), ukuran huruf (`--fs-2xs..2xl`), sudut, durasi gerak (`--dur-fast`, `--dur`), dan `--tap-min: 44px` sebagai satu sumber ukuran sasaran sentuh.
+- Warna aksen terang dibuat lebih gelap (`#3557d8`, teks kecil memakai `#3151cf`) supaya lolos kontras WCAG AA; tombol utama memakai token `--btn-primary-bg`/`--btn-primary-fg` di tema terang dan gelap.
+- Warna aksen lama tidak lagi ditulis lepas (`#4169f5`, `rgba(65,105,245,...)`), jadi bayangan dan tanda fokus ikut berubah saat tema berganti.
+- Tanda fokus tombol tema tidak lagi dihapus; semua kontrol punya ring fokus 3 px yang seragam, terlihat di dua tema.
+- Elemen yang bisa ditekan (tombol, chip filter, pil tab, input, tombol ikon) seragam minimal 44 px; gerak mikro `.97` saat ditekan dan sedikit naik saat disorot hanya aktif di perangkat berpenunjuk (`@media (hover:hover)`), bukan di layar sentuh.
+- Gulir halus global sengaja tidak dipakai: terbukti membuat lompatan gulir tak terduga dan merusak uji ketukan.
+- Penjaga baru: `scripts/lint-www.mjs` (token, sasaran sentuh, kontras, tanda fokus, larangan gulir halus) dan `tests/ui-tokens.test.js` (termasuk uji negatif: penjaga harus gagal kalau `--tap-min` diturunkan).
+
+## Verifikasi v1.7
+
+- `npm test`: 162 + 31 + 26 + 34 + 25 + 10 + 13 pemeriksaan lulus, 0 gagal (termasuk penjaga tampilan).
+- `tests/e2e/audit_tampilan.py` (dua tema, 222 elemen interaktif di 8 tab): **0 temuan** (sasaran sentuh 0, kontras 0, penghalang ketukan 0, tanda fokus 0).
+- Uji browser: `ketukan_digambar_ulang` 0 gagal, `sisir_semua_fitur` 0 cacat ketukan dari 32 pemeriksaan, `tab_nyangkut`, `search_cost`, `backup_restore` semua lulus.
+- CI: tahap uji browser dan audit tampilan kini memblokir (dulu bersifat informasi), jadi regresi ketukan/kontras tidak bisa lolos lagi.
 
 ## Perubahan
 
