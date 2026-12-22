@@ -16,6 +16,7 @@ import json
 import os
 import socket
 import struct
+import subprocess
 import time
 import urllib.request
 from urllib.parse import urlparse
@@ -62,6 +63,13 @@ class KlienCdp:
         self.sambungan_ulang_maks = 3
         self.sambungan_dibangun_ulang = 0
         self.target_berubah_sesudah_sambung_ulang = ''
+        # Kalau aplikasi dijalankan ulang, PID (dan nama soket `webview_devtools_remote_<PID>`)
+        # ikut berubah sehingga `adb forward` lama menunjuk soket yang sudah tidak ada. Perintah
+        # di STOKY_CDP_REFRESH disiapkan pemanggil (mis. scripts/emulator-bridge.sh
+        # --hanya-jembatan) dan dijalankan sekali sebelum tiap percobaan sambung ulang; klien ini
+        # sendiri tetap tidak tahu-menahu soal adb.
+        self.perintah_segar = os.environ.get('STOKY_CDP_REFRESH', '').strip()
+        self.penyegaran_jembatan = 0
 
         target = self._pilih_target()
         self.info_target = target
@@ -84,6 +92,8 @@ class KlienCdp:
                 pass
         self.soket = None
         self._sisa = b''
+        if self.perintah_segar:
+            self.segarkan_jembatan()
         # Target WebView bisa hilang sesaat (mis. jembatan DevTools baru bangun); dicoba lagi.
         target = None
         for percobaan in range(1, self.sambungan_ulang_maks + 2):
@@ -105,6 +115,25 @@ class KlienCdp:
         self.sambungan_dibangun_ulang += 1
         self.panggil('Page.enable')
         self.panggil('Runtime.enable')
+
+    def segarkan_jembatan(self) -> bool:
+        """Jalankan perintah penyegar jembatan (STOKY_CDP_REFRESH) sebelum menyambung ulang.
+
+        Hanya perintah yang disiapkan pemanggil yang dijalankan; kalau tidak ada, fungsi ini tidak
+        melakukan apa-apa. Hasilnya dicatat ke keluaran supaya kejadian ini tetap terlihat di log
+        CI, dan jumlahnya dihitung untuk ringkasan bukti.
+        """
+        try:
+            hasil = subprocess.run(self.perintah_segar, shell=True, capture_output=True,
+                                   text=True, timeout=180)
+        except (OSError, subprocess.SubprocessError) as exc:
+            print(f'CATATAN penyegar jembatan DevTools tidak bisa dijalankan ({exc})')
+            return False
+        self.penyegaran_jembatan += 1
+        baris = [b for b in (hasil.stdout or '').strip().splitlines() if b.strip()]
+        print('CATATAN jembatan DevTools disegarkan '
+              f'(kode {hasil.returncode}): {baris[-1] if baris else "tanpa keluaran"}')
+        return hasil.returncode == 0
 
     # ------------------------------------------------------------ pemilihan target
     def _json(self, jalur: str):

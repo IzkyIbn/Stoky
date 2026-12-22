@@ -223,7 +223,13 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          # Dependensi dari Maven Central kadang dijawab 429 (Too Many Requests). Gradle sendiri
+          # tidak mengulang unduhan repositori, sehingga satu jawaban sementara bisa memerahkan
+          # seluruh tahap tanpa ada yang salah di aplikasi. Dua setelan ini menyuruh Gradle mencoba
+          # ulang sampai 5 kali dengan jeda awal 1 detik.
+          ./gradlew assembleDebug --no-daemon \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=1000
 
       - name: Verifikasi identitas, izin, dan label APK debug
         shell: bash

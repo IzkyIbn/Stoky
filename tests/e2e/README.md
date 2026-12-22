@@ -32,7 +32,25 @@ yang hanya memakai modul bawaan Python (socket, base64, hashlib, json, struct). 
 tidak ada jalan pintas `STOKY_ALLOW_SKIP`; kalau jembatan CDP tidak bisa dipakai, tahap emulator
 di CI gagal, bukan lewat.
 
-    # di komputer dengan emulator/HP yang tersambung adb
+    # di komputer dengan emulator/HP yang tersambung adb, dari akar repo
+    bash scripts/jalankan-uji-emulator.sh
+
+Skrip itu menyiapkan jembatan DevTools lebih dulu lewat `scripts/emulator-bridge.sh` (tunggu
+`sys.boot_completed`, nonaktifkan GMS, pasang APK, jalankan aplikasi, pastikan soket
+`webview_devtools_remote_<PID>` ada, `adb forward` ke PID itu, lalu baca daftar target), menjalankan
+skenario, dan mengulanginya sekali hanya kalau berhenti karena galat transport. Kalau jembatan tidak
+siap, penyebabnya ditulis ke `artifacts/emulator/diagnostik-jembatan.txt` (boot, PID, isi
+`/proc/net/unix`, `adb forward --list`, daftar target). Jembatan bisa disegarkan tanpa menjalankan
+ulang skenario:
+
+    bash scripts/emulator-bridge.sh --hanya-jembatan   # segarkan adb forward saja
+    bash scripts/emulator-bridge.sh --mulai-ulang-app  # jalankan app lagi, lalu siapkan jembatan
+
+Klien CDP memakai perintah di `STOKY_CDP_REFRESH` untuk menyegarkan jembatan di tengah skenario
+(jumlahnya tercatat sebagai `penyegaran_jembatan` di `hasil-skenario.json`), jadi aplikasi yang
+dijalankan ulang dan berganti PID tidak langsung menggagalkan tahap ini. Langkah manualnya tetap bisa
+dipakai:
+
     adb install -r artifacts/StokHP-debug.apk
     adb shell am start -W -n com.stoky.kyy/.MainActivity
     PID="$(adb shell pidof com.stoky.kyy | tr -d '\r')"
@@ -49,9 +67,10 @@ kolom yang ditinggal kosong kembali ke 0. Temuan tampilan yang sudah diketahui d
 `CATATAN`, bukan kegagalan.
 
 Kalau soket DevTools ditutup di tengah skenario (pernah terjadi di emulator CI, bukan karena
-aplikasinya salah), klien menyambung ulang ke target WebView yang sama lalu melanjutkan
-pemeriksaan; jumlah sambungan ulang dan perubahan URL target dicatat sebagai `CATATAN` di
-`hasil-skenario.json`, sementara galat dari aplikasi tetap dilaporkan sebagai `FAIL`. Uji klien CDP-nya sendiri bisa dijalankan tanpa peramban Android, misalnya dengan
+aplikasinya salah), klien menjalankan perintah penyegar jembatan, menyambung ulang ke target WebView
+yang sama, lalu melanjutkan pemeriksaan; jumlah sambungan ulang, jumlah penyegaran, dan perubahan URL
+target dicatat sebagai `CATATAN` di `hasil-skenario.json`, sementara galat dari aplikasi tetap
+dilaporkan sebagai `FAIL`. Uji klien CDP-nya sendiri bisa dijalankan tanpa peramban Android, misalnya dengan
 Chromium headless yang membuka `http://127.0.0.1:8765/index.html`:
 
     chrome --headless=new --no-sandbox --remote-debugging-port=9411 \

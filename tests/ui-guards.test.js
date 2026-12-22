@@ -4,6 +4,8 @@
 //  - formulir barang menolak nama yang hanya berisi spasi (dulu tersimpan sebagai baris tanpa nama);
 //  - tombol bersihkan riwayat wajib melewati dialog konfirmasi, seperti "Kosongkan stok";
 //  - tahapan uji emulator Android tersedia dan tidak menyentuh build-apk.yml;
+//  - rangkaian panjang tahap emulator hidup di scripts/emulator-bridge.sh dan
+//    scripts/jalankan-uji-emulator.sh, dan pengulangan hanya dipicu galat transport;
 //  - aksi tombol yang digambar ulang dijalankan lewat jalur ketukan, bukan hanya peristiwa click;
 //  - jembatan Chrome DevTools hanya dibuka pada build debug dan kedua salinan MainActivity tetap sama.
 const fs = require('fs'), path = require('path'), assert = require('assert');
@@ -18,6 +20,8 @@ const mainNative = read('android-native/MainActivity.java');
 const workflowEmulator = read('.github/workflows/android-emulator.yml');
 const smoke = read('tests/e2e/android_webview_smoke.py');
   const cdp = read('tests/e2e/cdp_ws.py');
+const jembatan = read('scripts/emulator-bridge.sh');
+const jalankanEmulator = read('scripts/jalankan-uji-emulator.sh');
 
 const blok = (sel) => {
   const mulai = css.indexOf(sel);
@@ -92,18 +96,34 @@ const blok = (sel) => {
     assert.match(workflowEmulator, /reactivecircus\/android-emulator-runner@v2\.38\.0/);
     assert.match(workflowEmulator, /api-level: 34/);
     assert.match(workflowEmulator, /kvm/);
-    assert.match(workflowEmulator, /localabstract:webview_devtools_remote_/);
-    assert.match(workflowEmulator, /tests\/e2e\/android_webview_smoke\.py/);
-    assert.match(workflowEmulator, /adb exec-out screencap -p/);
-    assert.match(workflowEmulator, /logcat -d/);
     assert.match(workflowEmulator, /actions\/upload-artifact@v7\.0\.0/);
+    // Rangkaian adb-nya dipindah ke skrip supaya bisa dibaca dan dijalankan dari lokal.
+    assert.match(jembatan, /localabstract:webview_devtools_remote_/);
+    assert.match(jalankanEmulator, /tests\/e2e\/android_webview_smoke\.py/);
+    assert.match(jalankanEmulator, /adb exec-out screencap -p/);
+    assert.match(jalankanEmulator, /logcat -d/);
   });
-  await test('skrip runner emulator ditulis satu baris agar variabel dan if/fi bertahan', () => {
+  await test('skrip runner emulator tetap satu baris, tetapi rangkaiannya hidup di scripts/', () => {
     const blok = workflowEmulator.split('script: |')[1].split('\n\n')[0];
     const baris = blok.split('\n').map((b) => b.trim()).filter((b) => b && !b.startsWith('#'));
     assert.equal(baris.length, 1, 'runner menjalankan tiap baris terpisah, jadi seluruh rangkaian harus satu baris');
-    assert.match(blok, /if \[ -n "\$PID" \]; then .*; fi;/);
-    assert.match(blok, /exit "\$STATUS"/);
+    assert.match(blok, /bash scripts\/jalankan-uji-emulator\.sh/);
+    for (const skrip of ['scripts/emulator-bridge.sh', 'scripts/jalankan-uji-emulator.sh']) {
+      assert.match(read(skrip), /^#!/, `${skrip} perlu baris shebang`);
+      assert.match(read(skrip), /set -uo pipefail/, `${skrip} perlu set -uo pipefail`);
+    }
+    assert.match(jembatan, /sys\.boot_completed/);
+    assert.match(jembatan, /pm disable-user --user 0 com\.google\.android\.gms/);
+    assert.match(jembatan, /webview_devtools_remote_\$\{1\}/);
+    assert.match(jembatan, /--hanya-jembatan/);
+    assert.match(jalankanEmulator, /"galat_transport": true/);
+    assert.match(jalankanEmulator, /exit "\$STATUS"/);
+  });
+  await test('skrip jembatan emulator bisa diperiksa sintaksnya tanpa emulator', () => {
+    const { execFileSync } = require('child_process');
+    for (const skrip of ['scripts/emulator-bridge.sh', 'scripts/jalankan-uji-emulator.sh']) {
+      execFileSync('bash', ['-n', path.join(root, skrip)], { stdio: 'pipe' });
+    }
   });
   await test('workflow emulator tidak mengurus rilis dan tetap read-only untuk isi repo', () => {
     assert.match(workflowEmulator, /permissions:\n  contents: read/);
@@ -144,10 +164,15 @@ const blok = (sel) => {
     assert.match(smoke, /'galat_transport': TRANSPORT\[0\]/);
     assert.match(smoke, /TRANSPORT\[0\] = True/);
     const tahap = workflowEmulator.split('uji-emulator:')[1].split('ringkas:')[0];
-    assert.match(tahap, /"galat_transport": true/);
-    assert.match(tahap, /percobaan 2/);
+    assert.match(jalankanEmulator, /"galat_transport": true/);
+    assert.match(jalankanEmulator, /percobaan 1/);
     assert.match(tahap, /ram-size: 4096M/);
-    assert.match(tahap, /pm disable-user --user 0 com\.google\.android\.gms/);
+    assert.match(jembatan, /pm disable-user --user 0 com\.google\.android\.gms/);
+    // Pemeriksaan kesiapan jembatan: boot selesai, soket PID yang benar, forward, daftar target.
+    for (const syarat of [/sys\.boot_completed/, /webview_devtools_remote_\$\{1\}/,
+      /adb forward "tcp:\$PORT"/, /json\/list/]) {
+      assert.match(jembatan, syarat, 'pemeriksaan kesiapan jembatan harus lengkap');
+    }
   });
   await test('klien CDP emulator hanya memakai modul bawaan Python', () => {
     assert.match(cdp, /class KlienCdp/);
@@ -162,6 +187,19 @@ const blok = (sel) => {
     assert.doesNotMatch(tahapEmulator, /pip install/,
       'klien CDP hanya memakai modul bawaan Python, jadi tidak perlu memasang pustaka tambahan');
     assert.match(tahapEmulator, /import cdp_ws/);
+  });
+
+  console.log('\nKetahanan unduhan Gradle');
+  await test('unduhan dependensi Gradle diulang agar jawaban 429 sementara tidak memerahkan tahap', () => {
+    // Maven Central pernah menjawab 429 "Too Many Requests" saat Tahap 3 pada PR #22, padahal
+    // dependensinya normal di run lain. Gradle tidak mengulang unduhan repositori sendiri, jadi
+    // ketiga workflow yang memanggil gradlew harus menyetel percobaan ulang itu.
+    for (const berkas of ['.github/workflows/android-emulator.yml', '.github/workflows/ci-stages.yml',
+      '.github/workflows/build-apk.yml']) {
+      const isi = read(berkas);
+      assert.match(isi, /org\.gradle\.internal\.repository\.max\.retries=5/, `${berkas} perlu percobaan ulang unduhan`);
+      assert.match(isi, /org\.gradle\.internal\.repository\.initial\.backoff=1000/, `${berkas} perlu jeda awal percobaan ulang`);
+    }
   });
 
   console.log('\nJembatan DevTools dan salinan native');

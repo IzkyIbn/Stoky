@@ -416,6 +416,9 @@ def jalankan(klien, versi, halaman_url):
     if getattr(klien, 'sambungan_dibangun_ulang', 0):
         lewat('sambungan DevTools sempat putus dan dibangun ulang',
               f"{klien.sambungan_dibangun_ulang}x; hasil pemeriksaan tetap diambil dari aplikasi")
+    if getattr(klien, 'penyegaran_jembatan', 0):
+        lewat('jembatan DevTools disegarkan di tengah skenario',
+              f"{klien.penyegaran_jembatan}x lewat STOKY_CDP_REFRESH; hasil tetap diambil dari aplikasi")
     if getattr(klien, 'target_berubah_sesudah_sambung_ulang', ''):
         lewat('target WebView berganti sesudah sambung ulang',
               klien.target_berubah_sesudah_sambung_ulang)
@@ -444,6 +447,7 @@ def simpan_pengumuman(klien, versi, halaman_url, terang):
         'catatan': catatan,
         'error_js': klien.galat_js(),
         'sambungan_dibangun_ulang': getattr(klien, 'sambungan_dibangun_ulang', 0),
+        'penyegaran_jembatan': getattr(klien, 'penyegaran_jembatan', 0),
         'target_berubah_sesudah_sambung_ulang': getattr(klien, 'target_berubah_sesudah_sambung_ulang', ''),
         # Penanda untuk CI: gagal karena jalur transport (jembatan DevTools putus), bukan karena
         # aplikasinya salah. Tahap emulator memakai penanda ini untuk boleh mengulang sekali.
