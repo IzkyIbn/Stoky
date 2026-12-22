@@ -189,6 +189,6 @@ Dua keluhan dari pemakaian APK di HP sudah dibereskan, dan pemeriksaan otomatis 
 
 **Diketahui, belum diwajibkan**
 
-- `tests/e2e/all_buttons.py` masih memakai id `#brandLogoBtn` yang sekarang bernama `#settingsEditLogoBtn`; kondisi ini sudah ada sebelum rilis ini, jadi uji browser di CI berstatus informasi, bukan penghalang.
+- `tests/e2e/all_buttons.py` masih memakai id `#brandLogoBtn` yang sekarang bernama `#settingsEditLogoBtn`; kondisi ini sudah ada sebelum rilis ini, jadi uji browser di CI berstatus informasi, bukan penghalang. **Ditutup pada putaran 3:** seluruh rujukan id mati di uji browser sudah diperbarui (79 lulus, 0 gagal), dan pemeriksaan kontrak id sekarang juga menolak nama id lama.
 
 **Catatan rilis ini untuk siapa:** pengguna APK cukup membaca bagian **Diperbaiki**; bagian lain menjelaskan pemeriksaan otomatis di repo.
