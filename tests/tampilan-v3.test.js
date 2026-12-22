@@ -29,7 +29,10 @@ const AMBN_GRADASI_MANUAL = 4.6;
 const PERMUKAAN = { terang: '#ffffff', gelap: '#101d2d' };
 const TEKS_TOMBOL = { terang: '#ffffff', gelap: '#08111e' };
 const ALFA_KACA = { tinggi: 0.72, sedang: 0.8, ringan: 0.92, mati: 1 };
-const BURAM_KACA = { tinggi: '30px', sedang: '18px', ringan: '9px', mati: '0px' };
+// Kekuatan buram dihitung dari nilai main (kepala 18px, rel 16px, bilah bawah 22px) lewat skala ini.
+const SKALA_KACA = { tinggi: '1.5', sedang: '1', ringan: '.5', mati: '0' };
+const BURAM_MAIN = ['18px', '16px', '22px'];
+const KELAS_PERMUKAAN = ['.topbar', '.rail', '.bottom-nav', '.card', '.kpi-tile', '.smart-metric', '.smart-health'];
 const JAJAR = ['tinggi', 'sedang', 'ringan', 'mati'];
 const WARNA_PRESET = ['biru', 'teal', 'ungu', 'hijau'];
 const CONTOH_MANUAL = [];
@@ -127,14 +130,34 @@ test('lapisan gaya v3 dimuat sesudah v2 dan skripnya dimuat sesudah pengaturan e
   assert.match(html, /<html[^>]*data-kaca="sedang"[^>]*data-warna="biru"/, 'pilihan awal kaca sedang + aksen biru wajib ditulis di <html>');
 });
 
-test('setiap tingkat kaca mengubah alpha dan kekuatan buram', () => {
+test('setiap tingkat kaca mengubah alpha dan skala kekuatan buram', () => {
   for (const tingkat of JAJAR) {
     const blok = ambilBlok(`html[data-kaca="${tingkat}"]`);
     const alfa = Number(nilaiBlok(blok, '--kaca-a'));
     assert.ok(Math.abs(alfa - ALFA_KACA[tingkat]) < 0.001, `alpha kaca ${tingkat} harus ${ALFA_KACA[tingkat]}, dapat ${alfa}`);
-    assert.equal(nilaiBlok(blok, '--kaca-blur'), BURAM_KACA[tingkat], `buram kaca ${tingkat} tidak sesuai`);
+    assert.equal(nilaiBlok(blok, '--kaca-skala'), SKALA_KACA[tingkat], `skala buram kaca ${tingkat} tidak sesuai`);
   }
-  assert.match(ambilBlok('html[data-kaca="mati"]'), /--kaca-blur:\s*0px/, 'kaca mati wajib tanpa buram');
+  assert.match(ambilBlok('html[data-kaca="mati"]'), /--kaca-skala:\s*0/, 'kaca mati wajib tanpa buram');
+});
+
+test('tingkat bawaan "sedang" tidak mengubah permukaan kaca mana pun (kriteria issue #35)', () => {
+  const mulai = cssV3.indexOf('/* ---------- 1. Tingkat kaca');
+  const sampai = cssV3.indexOf('/* ---------- 2. Aksen warna');
+  assert.ok(mulai > -1 && sampai > mulai, 'seksi tingkat kaca tidak ditemukan di neo-v3.css');
+  const seksi = cssV3.slice(mulai, sampai).replace(/\/\*[\s\S]*?\*\//g, '');
+  const salah = [...seksi.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim())
+    .filter((sel) => KELAS_PERMUKAAN.some((k) => sel.includes(k)))
+    .filter((sel) => !/data-kaca="tinggi"|data-kaca="ringan"|data-kaca="mati"|:not\(\[data-kaca="sedang"\]\)/.test(sel));
+  assert.equal(salah.length, 0, `aturan permukaan kaca menyentuh tingkat bawaan: ${salah.join(' | ')}`);
+  const blokBawaan = ambilBlok('html[data-kaca="sedang"]');
+  for (const token of ['--frost', '--frost-strong', '--glass']) {
+    assert.ok(!blokBawaan.includes(token), `tingkat bawaan tidak boleh menimpa ${token} milik lapisan v2`);
+  }
+  for (const buram of BURAM_MAIN) {
+    assert.ok(seksi.includes(`calc(${buram} * var(--kaca-skala))`), `kekuatan buram ${buram} wajib dihitung dari nilai main`);
+  }
+  assert.match(cssV3, /html\[data-kaca="tinggi"\] \.card:not\(/, 'kartu tembus kaca wajib hanya pada tingkat tinggi');
+  assert.match(cssV3, /html\[data-kaca\]:not\(\[data-kaca="sedang"\]\) \.topbar/, 'kepala wajib memakai aturan tingkat non-bawaan');
 });
 
 // ---------- 2. Aksen preset di CSS ----------

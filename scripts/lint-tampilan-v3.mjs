@@ -6,6 +6,9 @@
 //      terang + gelap, contoh warna pada pilihan pengaturan sama persis dengan nilai aksennya,
 //      tidak ada spasi akhir baris / tab mentah, dan setiap var() punya definisi di salah satu
 //      lapisan css (styles.css -> neo-v2.css -> neo-v3.css).
+//      Aturan penting: tingkat bawaan ("sedang") tidak boleh menimpa permukaan kaca atau token
+//      --frost/--frost-strong/--glass milik lapisan v2, supaya pada Sedang + Biru tampilan tetap
+//      identik dengan main sebelum fitur ini (kriteria penerimaan issue #35).
 //   2. www/index.html: lapisan neo-v3 dimuat SESUDAH neo-v2, pilihan awal aman, semua id yang
 //      dipakai skrip ada, dan tiap berkas www/js terdaftar tepat sekali.
 //   3. www/js/05a-tampilan-v3.js dan www/js/06e-ocr-pintar.js: hanya menulis data-kaca/data-warna
@@ -18,11 +21,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const KACA = [
-  { nama: 'tinggi', alpha: '.72', persen: 72, blur: '30px' },
-  { nama: 'sedang', alpha: '.8', persen: 80, blur: '18px' },
-  { nama: 'ringan', alpha: '.92', persen: 92, blur: '9px' },
-  { nama: 'mati', alpha: '1', persen: null, blur: '0px' },
+  { nama: 'tinggi', alpha: '.72', persen: 72, skala: '1.5', buram: 'blur(calc(18px * 1.5))' },
+  { nama: 'sedang', alpha: '.8', persen: 80, skala: '1', buram: 'blur(calc(18px * 1))' },
+  { nama: 'ringan', alpha: '.92', persen: 92, skala: '.5', buram: 'blur(calc(18px * .5))' },
+  { nama: 'mati', alpha: '1', persen: null, skala: '0', buram: 'blur(calc(18px * 0))' },
 ];
+// Angka kekuatan buram milik main yang dipakai sebagai dasar hitungan tiap permukaan kaca.
+const BURAM_MAIN = { topbar: '18px', rail: '16px', bottomNav: '22px' };
+const KELAS_PERMUKAAN = ['.topbar', '.rail', '.bottom-nav', '.card', '.kpi-tile', '.smart-metric', '.smart-health'];
+const TINGKAT_BAWAAN = 'sedang';
 const WARNA = [
   { nama: 'biru', terang: '#3557d8', gelap: '#7792ff' },
   { nama: 'teal', terang: '#0b6c86', gelap: '#4bd3df' },
@@ -67,17 +74,42 @@ export const periksaTampilanV3 = (opsi = {}) => {
   periksa('neo-v3 bersih dari tab dan spasi akhir baris',
     !/\t/.test(css3) && !/[ \t]+\n/.test(css3), 'hapus tab mentah dan spasi di akhir baris');
 
-  // 2. Tingkat kaca: token, blur, dan contoh warnanya harus sejalan.
+  // 2. Tingkat kaca: token, skala buram, dan contoh warnanya harus sejalan.
   for (const tingkat of KACA) {
     const isi = blokIsi(css3, `html[data-kaca="${tingkat.nama}"]`);
     periksa(`blok kaca "${tingkat.nama}" ada`, isi !== null, `html[data-kaca="${tingkat.nama}"] tidak ditemukan`);
     periksa(`kaca "${tingkat.nama}" memakai alpha ${tingkat.alpha}`,
       nilai(isi, '--kaca-a') === tingkat.alpha, `--kaca-a=${nilai(isi, '--kaca-a')}`);
-    periksa(`kaca "${tingkat.nama}" memakai blur ${tingkat.blur}`,
-      nilai(isi, '--kaca-blur') === tingkat.blur, `--kaca-blur=${nilai(isi, '--kaca-blur')}`);
-    periksa(`kaca "${tingkat.nama}" menulis token permukaan dan frost`,
-      ['--kaca-permukaan', '--frost', '--frost-strong'].every((t) => nilai(isi, t)), 'token permukaan/frost belum lengkap');
+    periksa(`kaca "${tingkat.nama}" memakai skala buram ${tingkat.skala}`,
+      nilai(isi, '--kaca-skala') === tingkat.skala, `--kaca-skala=${nilai(isi, '--kaca-skala')}`);
+    periksa(`kaca "${tingkat.nama}" menulis token permukaan`,
+      nilai(isi, '--kaca-permukaan') !== null, 'token permukaan belum lengkap');
+    if (tingkat.nama === TINGKAT_BAWAAN) {
+      periksa('kaca "sedang" (bawaan) tidak menimpa kepekatan kaca lapisan v2',
+        ['--frost', '--frost-strong', '--glass'].every((nom) => nilai(isi, nom) === null),
+        `sedang menimpa ${['--frost', '--frost-strong', '--glass'].filter((nom) => nilai(isi, nom) !== null).join(', ')}`);
+    } else {
+      periksa(`kaca "${tingkat.nama}" menulis kepekatan kaca lewat token v2`,
+        ['--frost', '--frost-strong', '--glass'].every((nom) => nilai(isi, nom) !== null),
+        'token --frost/--frost-strong/--glass belum lengkap');
+    }
   }
+  // Tingkat bawaan wajib tetap memakai nilai main: tidak ada aturan permukaan yang menyentuhnya.
+  const seksiKaca = css3.slice(css3.indexOf('/* ---------- 1. Tingkat kaca'),
+    css3.indexOf('/* ---------- 2. Aksen warna')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const sentuhBawaan = [...seksiKaca.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim())
+    .filter((sel) => KELAS_PERMUKAAN.some((k) => sel.includes(k)))
+    .filter((sel) => !/data-kaca="tinggi"|data-kaca="ringan"|data-kaca="mati"|:not\(\[data-kaca="sedang"\]\)/.test(sel));
+  periksa('tingkat bawaan "sedang" tidak mengubah permukaan kaca (kriteria issue #35)',
+    sentuhBawaan.length === 0, sentuhBawaan.join(' | '));
+  periksa('aturan permukaan kaca memakai tingkat non-bawaan',
+    /html\[data-kaca\]:not\(\[data-kaca="sedang"\]\) \.topbar\{/.test(css3)
+      && /html\[data-kaca\]:not\(\[data-kaca="sedang"\]\) \.rail\{/.test(css3)
+      && /html\[data-kaca\]:not\(\[data-kaca="sedang"\]\) \.bottom-nav\{/.test(css3),
+    'aturan permukaan kaca untuk tingkat non-bawaan tidak lengkap');
+  periksa('kekuatan buram tiap permukaan dihitung dari nilai main',
+    ['topbar', 'rail', 'bottomNav'].every((nama) => css3.includes(`calc(${BURAM_MAIN[nama]} * var(--kaca-skala))`)),
+    'hitungan buram dari nilai main belum lengkap');
   const contohKaca = (nama) => {
     const baris = new RegExp(`\\.tampilan-contoh-kaca-${nama}\\{background:([^}]+)\\}`).exec(css3);
     return baris ? baris[1].trim() : null;
@@ -89,9 +121,9 @@ export const periksaTampilanV3 = (opsi = {}) => {
       : warnaContoh === `color-mix(in srgb,var(--surface) ${tingkat.persen}%,var(--bg))`;
     periksa(`contoh kaca "${tingkat.nama}" setara dengan alpha ${tingkat.alpha}`, benar, `nilai contoh: ${warnaContoh}`);
   }
-  periksa('permukaan kaca diterapkan lewat html[data-kaca]',
-    /html\[data-kaca\]\s*\.card:not\(/.test(css3) && /html\[data-kaca\]\s*\.kpi-tile/.test(css3),
-    'aturan permukaan kaca tidak ditemukan');
+  periksa('kartu biasa ikut tembus kaca hanya pada tingkat tinggi',
+    /html\[data-kaca="tinggi"\] \.card:not\(/.test(css3)
+      && /Kartu pengaturan/.test(css3), 'aturan kartu tembus kaca belum sesuai lingkup issue #35');
 
   // 3. Aksen preset: terang + gelap, dan contoh warnanya sama dengan nilai aksen.
   for (const preset of WARNA) {

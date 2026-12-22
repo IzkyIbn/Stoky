@@ -1,8 +1,10 @@
 # Audit fitur "Kaca & warna" (issue #35) dan sakelar OCR pintar (issue #36) - Stoky.
 #
 # Skrip ini mengukur keadaan nyata di peramban (bukan menebak dari CSS) pada tema terang dan gelap:
-#   1. empat tingkat kaca (tinggi/sedang/ringan/mati) benar-benar mengubah token diburamkan
-#      (--kaca-a, --kaca-blur) dan atribut data-kaca, serta tersimpan di localStorage,
+#   1. empat tingkat kaca (tinggi/sedang/ringan/mati) benar-benar mengubah kepekatan kaca (--kaca-a),
+#      skala kekuatan buram (--kaca-skala), dan atribut data-kaca, serta tersimpan di localStorage.
+#      Tingkat bawaan "sedang" wajib menyisakan tampilan seperti main: alpha 80%, kepala diburamkan
+#      18px, rel 16px, bilah bawah 22px, tanpa kaca pada ubin KPI/kartu terbuka (kriteria issue #35),
 #   2. empat aksen preset mengubah token aksen dan tombol utama, dan rasio kontras token itu
 #      memenuhi ambang yang dijanjikan (aksen >= 5.2:1 di atas permukaan, aksen kuat >= 5.6/6.8:1,
 #      tiap titik gradasi tombol >= 4.6:1 dengan warna teks tombolnya),
@@ -42,8 +44,12 @@ ARTIFACT = os.environ.get('STOKY_AUDIT_DIR', 'artifacts/audit-kaca-warna')
 
 TINGKAT = ['tinggi', 'sedang', 'ringan', 'mati']
 AKSEN = ['biru', 'teal', 'ungu', 'hijau']
-BLUR_HARAP = {'tinggi': '30px', 'sedang': '18px', 'ringan': '9px', 'mati': '0px'}
+SKALA_HARAP = {'tinggi': 1.5, 'sedang': 1.0, 'ringan': 0.5, 'mati': 0.0}
 ALFA_HARAP = {'tinggi': 0.72, 'sedang': 0.8, 'ringan': 0.92, 'mati': 1.0}
+# Rel samping dan bilah bawah memakai kepekatan kaca yang lebih pekat (token --frost-strong).
+ALFA_KUAT_HARAP = {'tinggi': 0.88, 'sedang': 0.94, 'ringan': 0.98, 'mati': 1.0}
+# Kekuatan buram milik main yang dipakai sebagai dasar: kepala 18px, rel 16px, bilah bawah 22px.
+BURAM_MAIN = {'kepala': 18.0, 'bawah': 22.0}
 TOMBOL_ID = {'tinggi': 'kacaTinggiBtn', 'sedang': 'kacaSedangBtn', 'ringan': 'kacaRinganBtn', 'mati': 'kacaMatiBtn'}
 AKSEN_ID = {'biru': 'warnaBiruBtn', 'teal': 'warnaTealBtn', 'ungu': 'warnaUnguBtn', 'hijau': 'warnaHijauBtn'}
 AMBN_AKSEN_PERMUKAAN = 5.2      # aksen sebagai warna teks di atas permukaan tema
@@ -66,6 +72,11 @@ def ke_rgb(warna):
     if len(s) == 3:
         s = ''.join(c * 2 for c in s)
     return tuple(int(s[i:i + 2], 16) for i in (0, 2, 4))
+
+def bulat(nilai):
+    """Bulatkan nilai buram dengan aman (hasil calc bisa bergeser sedikit di peramban)."""
+    return int(round(nilai))
+
 
 def kanal(c):
     c = c / 255.0
@@ -117,6 +128,18 @@ SKRIP_UKUR = r"""
   const gayaTombol = tombol ? getComputedStyle(tombol) : null;
   const kpi = document.querySelector('.kpi-tile, .search-result-card, .card-open');
   const kpiKaca = kpi ? getComputedStyle(kpi).backdropFilter : null;
+  const alfa = (warna) => {
+    const cocok = String(warna).match(/rgba?\([^)]*\)/);
+    if (!cocok) return null;
+    const bagian = cocok[0].slice(cocok[0].indexOf('(') + 1, -1).split('/').join(',').split(',');
+    return bagian.length >= 4 ? Number(bagian[3].trim()) : 1;
+  };
+  const ukurPermukaan = (nama) => {
+    const w = document.querySelector(nama);
+    if (!w) return null;
+    const gaya = getComputedStyle(w);
+    return { alfa: alfa(gaya.backgroundColor), buram: gaya.backdropFilter, warna: gaya.backgroundColor };
+  };
   return {
     tema: akar.getAttribute('data-theme-effective') || (akar.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'),
     kaca: akar.getAttribute('data-kaca'),
@@ -129,8 +152,7 @@ SKRIP_UKUR = r"""
       gradasi: token('--btn-primary-bg'),
       gradasiHover: token('--btn-primary-bg-hover'),
       kacaA: token('--kaca-a'),
-      kacaBlur: token('--kaca-blur'),
-      kacaBlurKuat: token('--kaca-blur-kuat'),
+      kacaSkala: token('--kaca-skala'),
     },
     warnaEfektif: {
       permukaan: isi(permukaan, 'rgb(255,255,255)'),
@@ -146,6 +168,9 @@ SKRIP_UKUR = r"""
       backgroundColor: gayaTombol.backgroundColor,
     } : null,
     kpiKaca: kpiKaca,
+    kepala: ukurPermukaan('.topbar'),
+    rel: ukurPermukaan('.rail'),
+    bawah: ukurPermukaan('.bottom-nav'),
     papan: (() => {
       const p = document.getElementById('papanWarnaManual');
       return p ? p.textContent : '';
@@ -253,15 +278,33 @@ def periksa_kaca(r, hasil, tema, tingkat):
         alpha = -1
     ok.append(r.periksa('alpha kaca sesuai', abs(alpha - ALFA_HARAP[tingkat]) < 0.001,
                         '--kaca-a=%s (harap %s)' % (t['kacaA'], ALFA_HARAP[tingkat]), tema, tingkat))
-    ok.append(r.periksa('buram kaca sesuai', t['kacaBlur'] == BLUR_HARAP[tingkat],
-                        '--kaca-blur=%s (harap %s)' % (t['kacaBlur'], BLUR_HARAP[tingkat]), tema, tingkat))
-    if tingkat == 'mati':
-        benar = hasil['kpiKaca'] in (None, 'none', 'blur(0px)')
-        ok.append(r.periksa('tanpa kaca berarti tanpa buram', benar, 'backdrop-filter=%s' % hasil['kpiKaca'], tema, tingkat))
-    elif hasil['kpiKaca'] is not None:
-        benar = hasil['kpiKaca'].replace(' ', '') == 'blur(%s)' % BLUR_HARAP[tingkat]
-        ok.append(r.periksa('permukaan kaca diburamkan sesuai tingkat', benar,
-                            'backdrop-filter=%s (harap blur(%s))' % (hasil['kpiKaca'], BLUR_HARAP[tingkat]), tema, tingkat))
+    try:
+        skala = float(t['kacaSkala'])
+    except ValueError:
+        skala = -1
+    ok.append(r.periksa('skala buram kaca sesuai', abs(skala - SKALA_HARAP[tingkat]) < 0.001,
+                        '--kaca-skala=%s (harap %s)' % (t['kacaSkala'], SKALA_HARAP[tingkat]), tema, tingkat))
+    # Rel samping disembunyikan di layar ponsel (dan buramnya baru aktif pada layar lebar), jadi
+    # untuk rel hanya kepekatan yang diperiksa.
+    for nama, label, periksaBuram, harapAlfa in (
+            ('kepala', 'kepala', True, ALFA_HARAP),
+            ('rel', 'rel samping', False, ALFA_KUAT_HARAP),
+            ('bawah', 'bilah bawah', True, ALFA_KUAT_HARAP)):
+        w = hasil[nama]
+        if w is None:
+            ok.append(r.periksa('%s terukur' % label, False, 'elemen tidak ditemukan', tema, tingkat))
+            continue
+        ok.append(r.periksa('%s memakai kepekatan kaca sesuai tingkat' % label,
+                            abs((w['alfa'] if w['alfa'] is not None else -1) - harapAlfa[tingkat]) < 0.01,
+                            'kepekatan %s=%s (harap %s)' % (label, w['alfa'], harapAlfa[tingkat]), tema, tingkat))
+        if periksaBuram:
+            harapBuram = 'blur(%spx)' % bulat(BURAM_MAIN[nama] * SKALA_HARAP[tingkat])
+            ok.append(r.periksa('%s diburamkan %sx nilai main' % (label, SKALA_HARAP[tingkat]),
+                                w['buram'].replace(' ', '') == harapBuram,
+                                'backdrop-filter=%s (harap %s)' % (w['buram'], harapBuram), tema, tingkat))
+    ok.append(r.periksa('ubin KPI dan kartu terbuka tetap seperti main (tanpa buram kaca)',
+                        hasil['kpiKaca'] in (None, 'none'),
+                        'backdrop-filter=%s' % hasil['kpiKaca'], tema, tingkat))
     ok.append(r.periksa('pilihan kaca tersimpan', hasil['simpan'].get('kaca') == tingkat,
                         'localStorage=%s' % hasil['simpan'].get('kaca'), tema, tingkat))
     return all(ok)
