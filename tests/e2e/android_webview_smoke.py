@@ -91,7 +91,12 @@ def jalankan(klien, versi, halaman_url):
     global fails
     ev = klien.nilai
 
-    ok('WebView aplikasi dapat diperiksa lewat CDP', halaman_url.endswith('index.html'), halaman_url)
+    # WebView Android menyajikan berkas aplikasi sebagai https://localhost/, bukan file:// dengan
+    # nama index.html, jadi keduanya diterima selama bukan target perangkat DevTools itu sendiri.
+    alamat_dikenal = halaman_url.endswith('index.html') or halaman_url.rstrip('/') in (
+        'https://localhost', 'http://localhost', 'file:///android_asset/www')
+    ok('WebView aplikasi dapat diperiksa lewat CDP',
+       alamat_dikenal and 'devtools://' not in halaman_url, halaman_url)
     ok('aplikasi Stoky benar-benar terbuka di WebView', 'manajemen stok hp' in str(ev('document.title')).lower(), ev('document.title'))
     ok('data aplikasi siap dipakai skenario', ev("typeof switchView === 'function' && Array.isArray(items)"), ev("typeof switchView"))
 
@@ -175,8 +180,13 @@ def jalankan(klien, versi, halaman_url):
     ok('chip riwayat pencarian terlihat sehingga tumpang tindih bisa diukur', tumpang is not None, tumpang)
     ok('daftar saran tidak menutupi chip filter di tab Cari',
        tumpang is None or not tumpang['tumpang'], tumpang)
-    ev("document.querySelector('#viewSearch .filter-option').scrollIntoView({block:'center'})")
-    klien.tunggu(250)
+    ev("""(() => {
+      window.__jejakChip = [];
+      const c = document.querySelector('#viewSearch .filter-option:not(.active)');
+      if (c) ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(t =>
+        c.addEventListener(t, () => window.__jejakChip.push(t)));
+    })()""")
+    klien.tunggu(150)
     chip = ev("""(() => {
       const c = [...document.querySelectorAll('#viewSearch .filter-option')].find(x => !x.classList.contains('active'));
       if (!c) return null;
@@ -184,17 +194,22 @@ def jalankan(klien, versi, halaman_url):
       const r = c.getBoundingClientRect();
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return { teks: c.textContent.trim(), x: r.left + r.width / 2, y: r.top + r.height / 2,
-               penabrak: hit ? String(hit.className) : '' }; })()""")
+               penabrak: hit ? String(hit.className) : '',
+               aktif: [...document.querySelectorAll('#viewSearch .filter-option.active')].map(b => b.textContent.trim()) };
+    })()""")
     if chip:
-        klien.tunggu(250)
         ok('titik tengah chip filter mengenai chip itu sendiri, bukan daftar saran',
            'filter-option' in chip['penabrak'], chip)
-        sebelum_chip = ev("[...document.querySelectorAll('#viewSearch .filter-option.active')].map(c => c.textContent.trim())")
-        klien.klik_titik(chip['x'], chip['y'])
-        klien.tunggu(400)
-        aktif = ev("[...document.querySelectorAll('#viewSearch .filter-option.active')].map(c => c.textContent.trim())")
+        # Ketuk dengan koordinat yang baru saja diukur supaya daftar saran yang sedang terbuka
+        # tidak sempat menggeser letak chip di antara pengukuran dan ketukan.
+        klien.klik_titik(chip['x'], chip['y'], periksa=False)
+        klien.tunggu(450)
+        aktif = ev("[...document.querySelectorAll('#viewSearch .filter-option.active')].map(b => b.textContent.trim())")
+        jejak = ev("window.__jejakChip")
+        penabrak = ev(f"(() => {{ const h = document.elementFromPoint({chip['x']}, {chip['y']}); return h ? String(h.className) : ''; }})()")
         ok(f"ketukan pertama pada chip '{chip['teks']}' langsung mengaktifkannya",
-           chip['teks'] in aktif and chip['teks'] not in sebelum_chip, (sebelum_chip, aktif))
+           chip['teks'] in aktif and chip['teks'] not in chip['aktif'],
+           f"sebelum={chip['aktif']} sesudah={aktif} peristiwa={jejak} di titik itu={penabrak}")
     else:
         ok('chip filter kategori tersedia untuk diuji ketukan', False, 'tidak ada tombol .filter-option di tab Cari')
     ev("document.querySelector('[data-search-manage]') && document.querySelector('[data-search-manage]').click()")
