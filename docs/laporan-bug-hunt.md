@@ -1,4 +1,4 @@
-# Laporan Bug Hunt — Stokynew
+# Laporan Bug Hunt — Stoky
 
 Dokumen ini merangkum hasil audit bug, perbaikan, dan pengoptimalan pada aplikasi stok HP (Stoky) di repo ini.
 
@@ -68,3 +68,37 @@ Catatan: selisih waktu render untuk pencarian berkata kunci masih dalam kisaran 
 ## 6. Status pengiriman
 
 Perbaikan, uji, dan pengoptimalan sudah selesai di ruang kerja. Pengiriman ke GitHub (branch, pull request, merge ke `main`, lalu menjalankan `Build Release APK` sampai hijau) belum dijalankan pada dokumen versi ini, sehingga tautan PR/commit/run workflow belum ada di sini dan akan ditambahkan setelah pengiriman selesai.
+
+## 7. Putaran 2 — keluhan "nyangkut" dari pemakaian di HP (22 Desember 2026)
+
+Keluhan Aku Kamu: aplikasi terasa "nyangkut" pada pemakaian di HP, dengan tangkapan layar halaman Pengaturan, halaman **Cari sparepart**, dan satu contoh tampilan CI bertahap. Audit dilakukan pada salinan repo ini (viewport HP 393x873, DPR 2.75, 75 barang contoh) dengan membandingkan kode, perilaku, dan tangkapan layar.
+
+| Temuan | Tingkat | Status |
+| --- | --- | --- |
+| BUG-14: pil indikator tab bisa menggantung di antara dua tab bila jari menyentuh lagi di tengah animasi keluar | Tinggi | Diperbaiki |
+| BUG-15: tab Stok tampak "kehilangan barang" karena penyaring halaman Cari masih aktif tanpa penjelasan | Tinggi | Diperbaiki |
+| BUG-16: tidak ada pemeriksaan kontrak id antara skrip dan `www/index.html`, sehingga id yang diganti bisa lolos ke APK | Sedang | Diperbaiki (penjaga CI) |
+| BUG-17: uji browser lama menyentuh `#brandLogoBtn` yang sudah tidak ada di `www/index.html` | Sedang | Dibiarkan, dilaporkan (lihat catatan) |
+| BUG-18: nama repo pada catatan rilis dan dokumen masih tertulis `Stokynew` | Rendah | Diperbaiki |
+| BUG-19: seluruh pemeriksaan menumpuk di satu pekerjaan CI, sehingga umpan balik lambat dan build berat ikut jalan untuk perubahan kecil | Sedang | Diperbaiki (CI bertahap) |
+
+### Catatan BUG-14 dan BUG-15
+
+- **BUG-15** bukan kerusakan data: daftar stok memang tersaring oleh kata kunci/chip yang berasal dari halaman Cari. Yang salah adalah tidak ada penjelasan di layar, sehingga 1 baris dari 75 terlihat seperti barang hilang. Perbaikannya membuat sebabnya terlihat (nota filter + tombol **Tampilkan semua**) dan menyorot baris yang dituju, bukan mengubah perilaku penyaring.
+- **BUG-14** hanya muncul pada sentuhan sungguhan (tidak pada tetikus): sentuhan susulan di tengah animasi keluar menutup animasi tanpa mengembalikan pil ke tab aktif. Perbaikan menyinkronkan pil ke tab aktif setiap animasi dibatalkan atau ditutup, dan pembatalan klik hanya berlaku untuk geseran yang benar-benar berpindah tab.
+
+### Catatan BUG-17
+
+`tests/e2e/all_buttons.py` masih menunjuk `#brandLogoBtn`, sedangkan `www/index.html` sekarang memakai `#settingsEditLogoBtn`. Kondisi ini sama pada commit `main` sebelum perbaikan (diperiksa ulang pada salinan bersih), jadi bukan akibat perubahan putaran ini. Uji itu belum diwajibkan di CI (statusnya informasional) sampai id-nya disesuaikan. `tests/e2e/backup_restore.py` juga mencatat satu kegagalan pra-eksisting karena plugin `CsvExport` tidak ada di peramban biasa.
+
+### Perbaikan dan bukti
+
+- Berkas: `www/index.html`, `www/css/styles.css`, `www/js/03-inventory.js`, `www/js/04-cart.js`, `www/js/05-export-settings.js`, `www/js/13-swipe-tabs.js`.
+- Uji baru: `tests/swipe-tabs.test.js` (4 tes: pembatalan klik hanya saat geseran berpindah tab, geseran yang batal tidak menelan klik berikutnya, klik navigasi bawah selalu diteruskan, pil tidak menggantung saat disentuh ulang di tengah animasi) dan satu tes alur nota filter di `tests/run-tests.js`.
+- Uji browser baru `tests/e2e/tab_nyangkut.py`: 16 pemeriksaan lulus di Chromium headless (viewport HP), termasuk nota filter, tombol **Tampilkan semua**, sorotan baris, pil kembali ke tab aktif, ketukan navigasi bawah, dan tidak ada galat JavaScript.
+- `npm test`: 239 lulus, 0 gagal (148 aplikasi, 31 SKU, 26 Worker multi-kunci, 34 geser tab), ditambah rangkaian pemeriksaan release dan izin Android.
+
+### Pemeriksaan baru yang murah
+
+- `scripts/check-dom-contract.py` memastikan semua id yang dipakai skrip benar-benar ada di `www/index.html` (155 id pada putaran ini). Pemeriksaan ini menjadi tahap pertama CI supaya kesalahan seperti BUG-17 tertangkap lebih awal.
+- `.github/workflows/ci-stages.yml` membagi pemeriksaan menjadi tahap berurutan dan paralel; lihat `docs/panduan-teknis.md`.

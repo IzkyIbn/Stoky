@@ -28,8 +28,13 @@
 // alih berkas ini (touchmove non-pasif memanggil preventDefault) sehingga peramban tidak membatalkan gestur
 // (pointercancel) dan tab tetap bisa dipindah dari atas tabel lebar sekali pun.
 //
+// Setelah tab berpindah, klik yang menyusul (mis. jari masih menempel di tombol) dibatalkan selama masa
+// tenggang singkat supaya tidak ada tombol yang ikut tertekan. Dua batasnya penting: pembatalan hanya
+// dipasang bila geseran itu benar-benar berpindah tab, dan klik di luar kolom utama (navigasi bawah & rail)
+// selalu diteruskan, karena di sanalah orang memang menekan tab.
+//
 // Bagian murni (swipeIsHorizontal, swipeAxisLock, swipeTriggerPx, swipeDecide, swipeFollow, swipeEdges,
-// swipeOrderOf, swipeNeighbor) dipisah agar bisa diuji tanpa DOM (tests/swipe-tabs.test.js).
+// swipeOrderOf, swipeNeighbor, swipeNeedsClickGuard) dipisah agar bisa diuji tanpa DOM (tests/swipe-tabs.test.js).
 
 const SWIPE_MIN_PX = 56;              // jarak geser paling pendek untuk dianggap swipe (HP kecil)
 const SWIPE_TRIGGER_RATIO = 0.17;     // atau 17% lebar layar, supaya di layar besar tidak terlalu sensitif
@@ -110,6 +115,11 @@ const swipeNeighbor = (order, current, step) => {
   return i < 0 || !list[j] ? '' : list[j];
 };
 
+// Pembatalan klik hanya perlu dipasang bila geseran itu benar-benar berpindah tab. Geseran yang kembali
+// ke tempat semula (belum sampai ambang) tidak boleh menelan klik berikutnya, karena tombol jadi terasa
+// "nyangkut" selama masa tenggang. Dipisah sebagai fungsi murni supaya bisa diuji tanpa DOM.
+const swipeNeedsClickGuard = step => step === 1 || step === -1;
+
 (() => {
   try {
     const doc = typeof document === 'undefined' ? null : document;
@@ -123,9 +133,15 @@ const swipeNeighbor = (order, current, step) => {
     try { main.style.touchAction = SWIPE_TOUCH_ACTION; } catch (_) {}
 
     // Klik yang menyusul setelah geser mendatar dibatalkan supaya tombol di bawah jari tidak ikut tertekan.
+    // Pengecualian: apa pun di luar kolom utama (navigasi bawah & rail tab) selalu diteruskan, sebab klik di
+    // sana memang niat memindah tab. Tanpa pengecualian ini, satu geseran membuat tab terasa tidak merespons.
     let clickGuardUntil = 0;
     const clickGuard = e => {
       if (clock() > clickGuardUntil) return;
+      const target = e && e.target;
+      // Dikecualikan lebih dulu dan tanpa menghabiskan masa tenggang: ketukan tab di navigasi bawah tetap
+      // sampai ke tujuannya, sementara klik nyasar berikutnya di kolom utama masih ikut dibatalkan.
+      if (target && typeof main.contains === 'function' && !main.contains(target)) return;
       clickGuardUntil = 0;
       try { e.stopPropagation(); } catch (_) {}
       try { e.preventDefault(); } catch (_) {}
@@ -224,7 +240,9 @@ const swipeNeighbor = (order, current, step) => {
     const evt = (name, fn, opts) => { try { main.addEventListener(name, fn, opts); } catch (_) { try { main.addEventListener(name, fn); } catch (__) {} } };
     let outTimer = 0, settleTimer = 0;
     const clearTransform = () => { try { main.style.transform = ''; main.style.opacity = ''; main.style.transition = ''; main.style.willChange = ''; } catch (_) {} };
-    const stopAnimation = () => { clearTimeout(outTimer); clearTimeout(settleTimer); outTimer = 0; settleTimer = 0; };
+    // Animasi keluar yang dibatalkan (mis. jari menyentuh layar lagi) tidak boleh meninggalkan pil indikator
+    // menggantung di antara dua tab; pil selalu dikembalikan ke tab yang masih aktif.
+    const stopAnimation = () => { clearTimeout(outTimer); clearTimeout(settleTimer); outTimer = 0; settleTimer = 0; syncIndicator(0); };
     const toTop = () => { try { if (typeof window.scrollTo === 'function') window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' }); } catch (_) { try { window.scrollTo(0, 0); } catch (__) {} } };
 
     // Tab baru masuk dari sisi yang berlawanan dengan arah geser (kelas CSS, jadi dijalankan GPU).
@@ -348,12 +366,11 @@ const swipeNeighbor = (order, current, step) => {
     };
     const finish = (cur, dx, dy) => {
       try { main.classList.remove('swipe-dragging'); } catch (_) {}
-      if (!cur || cur.lock !== 'h') { clearTransform(); return false; }
-      clickGuardUntil = clock() + SWIPE_CLICK_GUARD_MS;
+      if (!cur || cur.lock !== 'h') { clearTransform(); syncIndicator(0); return false; }
       const step = swipeDecide(dx, dy, viewWidth(), cur.vx);
-      if (step) return goTo(step);
-      settleBack();
-      return false;
+      if (!step) { settleBack(); return false; }              // belum cukup: tab tetap, klik berikutnya tidak dibatalkan
+      if (swipeNeedsClickGuard(step)) clickGuardUntil = clock() + SWIPE_CLICK_GUARD_MS;
+      return goTo(step);
     };
     const onUp = e => {
       const cur = st; st = null;
@@ -419,7 +436,7 @@ const swipeNeighbor = (order, current, step) => {
       if (!st) return;
       const cur = st; st = null;
       try { main.classList.remove('swipe-dragging'); } catch (_) {}
-      if (cur.lock === 'h') finish(cur, cur.lastDx, cur.lastDy); else clearTransform();
+      if (cur.lock === 'h') finish(cur, cur.lastDx, cur.lastDy); else { clearTransform(); syncIndicator(0); }
     };
     evt('touchend', e => { if (!pointerMode) onUp(touchOf(e, true)); else closeTouch(); }, { passive: true });
     evt('touchcancel', () => { if (!pointerMode) onCancel(); else closeTouch(); }, { passive: true });

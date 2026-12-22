@@ -1,5 +1,17 @@
 // Daftar stok, filter, pencarian, analitik, riwayat
 // Dimuat berurutan oleh index.html (skrip biasa, bukan modul, agar bisa dibuka langsung dari berkas).
+
+// Kriteria pencarian (kata kunci, kategori, merek) dipakai bersama oleh halaman Cari dan tab Stok.
+// Akibatnya tab Stok bisa hanya menampilkan sebagian baris tanpa sebab yang terlihat dari tab itu, dan
+// tampak "nyangkut". Fungsi murni ini menyusun penjelasnya; dipisah supaya bisa diuji tanpa DOM.
+function stockFilterNoteText(q, cat, brand) {
+  const parts = [];
+  const key = String(q || '').trim();
+  if (key) parts.push(`kata kunci “${key.length > 40 ? key.slice(0, 40) + '…' : key}”`);
+  if (cat && cat !== 'ALL') parts.push(`kategori ${cat}`);
+  if (brand && brand !== 'ALL') parts.push(`merek ${brand}`);
+  return parts.join(' · ');
+}
       const thresholdLow = it => Math.max(0, Math.floor(Number(it?.min_qty ?? stockSettings.low) || 0));
       const thresholdSafe = it => Math.max(thresholdLow(it) + 1, Math.floor(Number(it?.safe_qty ?? stockSettings.safe) || 0));
       const statusOf = it => {
@@ -132,6 +144,11 @@
         $('qClearBtn').classList.toggle('hidden', qRaw.length === 0);
         const filtered = getFiltered();
         $('metaCount').textContent = `Menampilkan ${filtered.length} dari ${items.length} item`;
+        // Jelaskan bila daftar ini sedang disaring oleh kriteria yang tidak terlihat dari tab Stok,
+        // supaya jumlah baris yang sedikit tidak terbaca sebagai daftar yang macet.
+        const filterNote = stockFilterNoteText(qRaw, $('fCat').value, $('fBrand').value);
+        $('stockFilterNoteText').textContent = filterNote ? `Daftar ini ikut disaring kriteria dari tab Cari: ${filterNote}.` : '';
+        $('stockFilterNote').classList.toggle('hidden', filterNote.length === 0);
         $('emptyState').classList.toggle('hidden', filtered.length > 0);
         const hasSearchCriteria = Boolean(qRaw || $('fCat').value !== 'ALL' || $('fBrand').value !== 'ALL' || $('fStatus').value !== 'ALL');
         $('searchCount').textContent = hasSearchCriteria ? `${filtered.length} hasil${qRaw ? ` untuk “${qRaw}”` : ' sesuai filter'}${filtered.length > SEARCH_CARD_LIMIT ? ` · menampilkan ${SEARCH_CARD_LIMIT} teratas, persempit kata kunci` : ''}` : `${items.length} produk tersedia untuk dicari`;

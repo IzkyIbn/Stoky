@@ -488,5 +488,63 @@ test('kode animasi hanya memakai transform/opacity (murah untuk GPU)', () => {
   for (const w of writes) assert.ok(['transform', 'opacity', 'transition', 'willChange', 'touchAction', 'width'].includes(w), `tidak menulis properti tata letak: ${w}`);
 });
 
+console.log('Geser antar tab: regresi tab terasa "nyangkut"');
+test('aturan pembatalan klik: hanya geseran yang benar-benar berpindah tab', () => {
+  assert.equal(run('swipeNeedsClickGuard(1)'), true, 'geser ke tab berikutnya: klik yang menyusul dibatalkan');
+  assert.equal(run('swipeNeedsClickGuard(-1)'), true, 'geser ke tab sebelumnya juga dibatalkan');
+  assert.equal(run('swipeNeedsClickGuard(0)'), false, 'geseran yang belum memutuskan apa pun tidak membatalkan klik');
+  assert.equal(run('swipeNeedsClickGuard("")'), false);
+});
+test('geseran yang batal (kembali ke tempat semula) tidak menelan klik berikutnya', () => {
+  const h = harness({ width: 393, current: 'viewStock' });
+  const t = { closest: () => null };
+  h.fire('pointerdown', pointer('touch', 330, 400, t));
+  h.clock.advance(300);                                   // gerakan pelan: bukan flick
+  h.fire('pointermove', pointer('touch', 290, 402, t));
+  h.fire('pointerup', pointer('touch', 290, 402, t));
+  h.clock.advance(200);
+  assert.deepEqual(h.switched, [], 'geseran 40 px pelan belum cukup: tab tetap');
+  let stopped = 0, prevented = 0;
+  h.fireDoc('click', { stopPropagation: () => stopped++, preventDefault: () => prevented++ });
+  assert.equal(stopped, 0, 'klik setelah geseran yang batal tetap sampai ke tombol');
+  assert.equal(prevented, 0);
+});
+test('klik di navigasi bawah selalu diteruskan walau baru saja menggeser', () => {
+  const h = harness({ width: 393, current: 'viewStock' });
+  const t = { closest: () => null };
+  h.fire('pointerdown', pointer('touch', 330, 400, t));
+  h.clock.advance(60);
+  h.fire('pointermove', pointer('touch', 150, 402, t));    // geseran nyata: pindah tab
+  h.fire('pointerup', pointer('touch', 150, 402, t));
+  h.clock.advance(200);
+  assert.deepEqual(h.switched, ['viewDashboard'], 'masih berpindah tab seperti sebelumnya');
+  let stopped = 0;
+  h.main.contains = () => false;                           // sasaran di luar kolom utama: navigasi bawah / rail
+  h.fireDoc('click', { target: h.bottomTabs[0], stopPropagation: () => stopped++, preventDefault: () => {} });
+  assert.equal(stopped, 0, 'ketukan tab di navigasi bawah tidak ditelan masa tenggang');
+  h.main.contains = () => true;                            // sasaran di dalam kolom utama: tombol di bawah jari
+  h.fireDoc('click', { target: h.target(), stopPropagation: () => stopped++, preventDefault: () => {} });
+  assert.equal(stopped, 1, 'klik tombol di kolom utama tetap dibatalkan setelah geser');
+});
+test('jari menyentuh lagi di tengah animasi keluar: pil indikator tidak menggantung di antara dua tab', () => {
+  const h = harness({ width: 393, current: 'viewSearch' });
+  const t = { closest: () => null };
+  h.fire('pointerdown', pointer('touch', 330, 400, t));
+  h.clock.advance(60);
+  h.fire('pointermove', pointer('touch', 120, 402, t));    // niat jelas: pindah ke tab berikutnya
+  h.fire('pointerup', pointer('touch', 120, 402, t));
+  h.clock.advance(40);                                     // animasi keluar baru berjalan sebagian
+  h.fire('pointerdown', pointer('touch', 200, 400, t));    // pengguna menyentuh layar lagi: animasi dibatalkan
+  const pil = h.inserted[0];
+  const posPil = () => Number(/translate3d\((-?\d+)px/.exec(pil.style.transform)[1]);
+  const iAktif = h.bottomTabs.findIndex(x => x.classes.has('active'));
+  const wPil = Number(pil.style.width.replace('px', ''));
+  assert.equal(posPil(), Math.round(iAktif * 74 + (74 - wPil) / 2), 'pil kembali tepat di bawah tab yang masih aktif');
+  h.fire('pointerup', pointer('touch', 200, 400, t));
+  h.clock.advance(600);
+  assert.deepEqual(h.switched, [], 'animasi yang dibatalkan tidak memindahkan tab');
+  assert.equal(posPil(), Math.round(iAktif * 74 + (74 - wPil) / 2), 'pil tetap di tab aktif setelah sentuhan kedua selesai');
+});
+
 console.log(`\n${pass} lulus, ${fail} gagal`);
 if (fail) process.exit(1);

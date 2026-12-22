@@ -164,3 +164,31 @@ Keluhan dari pemakaian APK di HP Android: di bagian **Stok**, geser mendatar tid
 - **Indikator tab ikut bergerak.** Pil pada navigasi bawah (dan rail di layar lebar) meluncur sebanding geseran jari, lalu berhenti tepat di bawah tab yang aktif. `prefers-reduced-motion` dihormati: pil dan konten tidak beranimasi, pindah tab seketika.
 - **Bukti sebelum/sesudah di HP (viewport 393x851, sentuhan nyata pada lapisan web terpaket).** Sebelum: geser mendatar di atas baris stok tidak berpindah tab, konten tidak mengikuti jari, dan indikator pil belum ada. Sesudah: tab berpindah Stok → Dashboard, konten mengikuti jari (`translate3d(-142px, 0px, 0px)`, opacity 0.84), dan pil bergerak dari 100 px ke 161 px saat jari masih menyeret. Tablet 834 px dan desktop 1280 px ikut diuji; pada 1024 px tabel yang lebih lebar dari layar tetap digulir dulu, geser berikutnya baru pindah tab.
 - **Tes.** `tests/swipe-tabs.test.js` diperluas dari 22 menjadi 30 tes. Sepuluh tes lama disesuaikan karena mengunci nilai animasi versi sebelumnya (batas tarikan 28 px dan kelas `swipe-next`); tes baru menjalankan jalur yang gagal di HP: geser di atas baris stok, `pointercancel` di tengah gestur, ambil alih wilayah gulir mendatar yang sudah mentok, geseran pendek yang kembali, roda dua jari, pembatalan klik setelah geser, dan `prefers-reduced-motion`. `npm test`: 234 tes berhitung lulus, 0 gagal (147 aplikasi, 31 SKU, 26 Worker multi-kunci, 30 geser tab), ditambah rangkaian pemeriksaan release dan izin Android.
+
+## Tab Stok yang terasa nyangkut, pil tab, dan CI bertahap (22 Desember 2026)
+
+Dua keluhan dari pemakaian APK di HP sudah dibereskan, dan pemeriksaan otomatis kini dikerjakan bertahap.
+
+**Diperbaiki**
+
+- **Tab Stok tidak lagi terasa kehilangan barang.** Membuka **Kelola Stok** dari halaman Cari bisa menyisakan penyaring yang tidak terlihat, sehingga 1 barang tampil dari 75 dan terasa "nyangkut". Sekarang ada nota kecil berisi kata kunci aktif, tombol **Tampilkan semua**, dan baris yang dicari ikut disorot. Perilaku penyaring sendiri tidak diubah.
+- **Pil penanda tab tidak menggantung lagi.** Geseran yang dibatalkan (atau disentuh ulang di tengah animasi keluar) bisa meninggalkan pil di antara dua tab. Pil sekarang selalu kembali tepat ke tab yang sedang aktif, dan ketukan pada navigasi bawah tetap diteruskan ke halaman yang dituju.
+
+**Ditambahkan**
+
+- **CI bertahap** (`.github/workflows/ci-stages.yml`): tahap 1 penjaga struktur & kontrak (YAML, sintaks JS, identitas aplikasi, kontrak id) -> tahap 2 tiga uji paralel (logika aplikasi, Worker AI & izin, uji browser) -> tahap 3 build Android debug (hanya `main`/manual) -> tahap 4 satu gerbang hasil. Build berat tidak lagi dijalankan untuk perubahan kecil, dan hasil pemeriksaan lebih cepat dibaca.
+- **Pemeriksaan kontrak id** (`scripts/check-dom-contract.py`): 155 id yang dipakai skrip dipastikan ada di `www/index.html`, supaya kesalahan seperti id yang sudah diganti tidak lolos ke APK.
+- **Uji browser tab Stok** (`tests/e2e/tab_nyangkut.py`): 16 pemeriksaan pada ukuran layar HP, dari daftar stok terisi sampai pil indikator kembali ke tab aktif.
+- **Catatan rilis bisa ditulis manusia.** Penanda `Catatan rilis:` pada pesan commit atau pull request dipakai langsung sebagai isi GitHub Release, jadi rilis menyebut perubahan yang benar-benar terjadi.
+
+**Verifikasi**
+
+- `npm test`: **239 lulus, 0 gagal** (148 aplikasi, 31 SKU, 26 Worker multi-kunci, 34 geser tab), ditambah rangkaian pemeriksaan release dan izin Android.
+- `tests/e2e/tab_nyangkut.py`: **16 lulus, 0 gagal** di Chromium headless (viewport 393x873, sentuhan nyata).
+- Tahap 1 CI dijalankan lokal: 2 berkas workflow sah, 25 skrip JS lolos `node --check`, identitas `com.stoky.kyy` / `Stoky`, dan 155 id terkontrak.
+
+**Diketahui, belum diwajibkan**
+
+- `tests/e2e/all_buttons.py` masih memakai id `#brandLogoBtn` yang sekarang bernama `#settingsEditLogoBtn`; kondisi ini sudah ada sebelum rilis ini, jadi uji browser di CI berstatus informasi, bukan penghalang.
+
+**Catatan rilis ini untuk siapa:** pengguna APK cukup membaca bagian **Diperbaiki**; bagian lain menjelaskan pemeriksaan otomatis di repo.

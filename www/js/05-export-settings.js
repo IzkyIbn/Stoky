@@ -130,6 +130,8 @@
       $('clearAllBtn').onclick = () => { if (!items.length) return toast('Sudah kosong'); openConfirm('Kosongkan Stok?', 'Hapus semua barang dari localStorage?', () => { items = []; cart = []; renderAll(); addLog('Kosongkan stok', 'EDIT'); }); };
       $('fCat').onchange = $('fBrand').onchange = $('fStatus').onchange = renderInventory;
       $('resetFilterBtn').onclick = () => { $('qInput').value = ''; $('fCat').value = $('fBrand').value = $('fStatus').value = 'ALL'; renderInventory(); };
+      // Jalan pintas pada penjelas filter di tab Stok: pakai perilaku Reset yang sama supaya daftar kembali utuh.
+      $('stockFilterNoteClear').onclick = $('resetFilterBtn').onclick;
 
       /* Kasir & Logs */
       $('modeOutBtn').onclick = () => { cartMode = 'OUT'; $('modeOutBtn').classList.add('active'); $('modeInBtn').classList.remove('active'); renderCart(); };
