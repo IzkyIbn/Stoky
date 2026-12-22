@@ -72,7 +72,9 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
   await test('ranking mengangkat SKU yang cocok di bawah ambang, bukan menganggapnya penjualan', () => {
     const nodes=new Map(); const node=id=>{if(!nodes.has(id))nodes.set(id,{id,innerHTML:'',textContent:'',handlers:{},addEventListener(type,fn){this.handlers[type]=fn;}});return nodes.get(id);};
     const fakeDoc={getElementById:node,querySelector:()=>null,querySelectorAll:()=>[],addEventListener:()=>{}};
-    const ctx = { console, document:fakeDoc, $:node, localStorage:{getItem:()=>null,setItem:()=>{}}, esc:x=>String(x), toast:()=>{}, openConfirm:()=>{}, items:[{sku:'BAT-103',name:'Baterai BN59 Redmi Note 10',category:'Baterai',qty:2,min_qty:3}], stockSettings:{low:3} };
+    const ctx = { console, document:fakeDoc, $:node, localStorage:{getItem:()=>null,setItem:()=>{}}, esc:x=>String(x), toast:()=>{}, openConfirm:()=>{}, items:[{sku:'BAT-103',name:'Baterai BN59 Redmi Note 10',category:'Baterai',qty:2,min_qty:3}], stockSettings:{low:3},
+      // 02-core.js yang menyediakan jalur ketukan tidak dimuat di sini; cukup dipastikan ada.
+      pasangAksiKetuk: (pemilih, ambilNilai, jalankan) => { ctx.ketuk.push({ pemilih, ambilNilai, jalankan }); }, sudahDitanganiKetukan: () => false, tandaiKetukan: () => {}, ketuk: [] };
     vm.createContext(ctx); vm.runInContext(js('10-suggestions-data.js')+'\n'+js('11-suggestions.js')+'\nthis.rank={signal:suggestionInventorySignal(SUGGESTION_ITEMS.find(x=>x.id===\'battery-xiaomi-redmi-note10\')),evidence:suggestionEvidenceCount(SUGGESTION_ITEMS.find(x=>x.id===\'battery-xiaomi-redmi-note10\'))};',ctx);
     const result=JSON.parse(JSON.stringify(ctx.rank));
     assert.equal(result.signal.rank,1); assert.match(result.signal.label,/di bawah\/tepat ambang/); assert.equal(result.signal.matches[0].qty,2); assert.ok(result.evidence>=2);
@@ -84,9 +86,10 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
     const node = id => { if (!nodes.has(id)) nodes.set(id, { id, innerHTML:'', textContent:'', handlers:{}, addEventListener(type, fn){this.handlers[type]=fn;} }); return nodes.get(id); };
     const bag = new Map(); let confirmation = null;
     const fakeDoc = { getElementById: node, querySelector:()=>null, querySelectorAll: () => [], addEventListener:()=>{} };
+    const ketuk = [];
     const ctx = { console, document:fakeDoc, window:{}, $:node, localStorage:{getItem:k=>bag.get(k)??null,setItem:(k,v)=>bag.set(k,String(v))},
       esc:x=>String(x), openConfirm:(title,msg,fn)=>{confirmation={title,msg,fn};}, toast:()=>{}, items:[{id:'stock-1',qty:7}], stockSettings:{low:3},
-      closePopovers:()=>{} };
+      closePopovers:()=>{}, sudahDitanganiKetukan:()=>false, tandaiKetukan:()=>{}, pasangAksiKetuk:(pemilih,ambilNilai,jalankan)=>ketuk.push({pemilih,ambilNilai,jalankan}) };
     vm.createContext(ctx);
     vm.runInContext(js('10-suggestions-data.js') + '\n' + js('11-suggestions.js'), ctx);
     const click = node('suggestionCardsBattery').handlers.click;
@@ -1372,6 +1375,84 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
     const sebelum = app.els.stockFolders.innerHTML;
     app.els.stockFolders.onclick({ target: { closest: () => null } });
     assert.equal(app.els.stockFolders.innerHTML, sebelum);
+  });
+  await test('tombol buka/tutup semua berwarna sesuai arah aksinya: merah saat menutup, hijau saat membuka', () => {
+    // Aku Kamu (22 Des 2026) meminta tombol "Tutup semua" merah dan "Buka semua" hijau. Karena satu
+    // tombol dipakai untuk dua arah, penanda warnanya harus ikut berubah, bukan hanya teksnya.
+    const app = buildApp();
+    vmIn(app, appItems([
+      faceRow('w1', 'SKU-001', 'LCD A16', { category: 'LCD' }),
+      faceRow('w2', 'SKU-002', 'Baterai BN59', { category: 'Baterai' })
+    ]));
+    const tombol = app.els.folderToggleAll;
+    assert.equal(tombol.textContent, 'Tutup semua');
+    assert.ok(tombol.classList.contains('tutup-semua'), 'arah menutup ditandai merah');
+    assert.ok(!tombol.classList.contains('buka-semua'));
+    tombol.click();
+    assert.equal(tombol.textContent, 'Buka semua');
+    assert.ok(tombol.classList.contains('buka-semua'), 'arah membuka ditandai hijau');
+    assert.ok(!tombol.classList.contains('tutup-semua'), 'penanda merah dilepas saat arahnya berubah');
+    tombol.click();
+    assert.ok(tombol.classList.contains('tutup-semua'), 'kembali menutup berarti kembali merah');
+    assert.ok(!tombol.classList.contains('buka-semua'));
+  });
+  await test('kolom Modal hijau dan Jual merah: penandanya ikut tergambar di tabel, folder, cari, dan form', () => {
+    const css = fs.readFileSync(path.join(root, 'www/css/styles.css'), 'utf8');
+    const html = fs.readFileSync(path.join(root, 'www/index.html'), 'utf8');
+    assert.match(css, /\n\.harga-modal,\.harga-modal-kepala[^\n]*\{color:var\(--ok\)\}/);
+    assert.match(css, /\.harga-jual,\.harga-jual-kepala[^\n]*\{color:var\(--danger\)\}/);
+    assert.match(html, /id="cBuy" class="input num"[^>]*data-harga="modal"/, 'kolom Modal ditandai di form');
+    assert.match(html, /id="cSell" class="input num"[^>]*data-harga="jual"/, 'kolom Jual ditandai di form');
+    assert.match(html, /class="field harga-modal">[^<]*<label[^>]*data-harga="label-modal"/);
+    assert.match(html, /class="field harga-jual">[^<]*<label[^>]*data-harga="label-jual"/);
+    assert.match(html, /class="text-right harga-modal-kepala" data-harga="kepala-modal">Modal</);
+    assert.match(html, /class="text-right harga-jual-kepala" data-harga="kepala-jual">Jual</);
+
+    const app = buildApp();
+    vmIn(app, appItems([faceRow('h1', 'SKU-001', 'LCD A16', { category: 'LCD' })]));
+    const folder = app.els.stockFolders.innerHTML;
+    assert.match(folder, /class="pill harga-modal">Modal /, 'pil Modal di kartu folder ikut hijau');
+    assert.match(folder, /class="pill harga-jual">Jual /, 'pil Jual di kartu folder ikut merah');
+    assert.doesNotMatch(folder, /pill pill-accent">Jual /, 'penanda aksen lama tidak dipakai lagi untuk Jual');
+    app.els.stockViewTable.click();
+    const tabel = app.els.tbody.innerHTML;
+    assert.match(tabel, /class="td-prices text-right num harga-modal" data-harga="modal-baris"/);
+    assert.match(tabel, /class="td-prices text-right num harga-jual" data-harga="jual-baris"/);
+    assert.doesNotMatch(tabel, /color:var\(--accent\)"><span class="m-lbl">Jual/, 'Jual tidak lagi memakai warna aksen');
+    vmIn(app, "$('qInput').value='LCD'; renderInventory();");
+    const cari = app.els.searchResults.innerHTML;
+    assert.match(cari, /class="num harga-modal">Rp 1.000</, 'harga modal di kartu hasil pencarian ikut hijau');
+    assert.match(cari, /class="num harga-jual">Rp 2.000</, 'harga jual di kartu hasil pencarian ikut merah');
+  });
+  await test('pasangan warna Modal/Jual dan tombol buka-tutup semua lolos kontras WCAG AA di semua tema', () => {
+    // Pelajaran dari bug kontras tema gelap: setiap kali warna ditambahkan, pasangan teks dan latarnya
+    // harus dihitung, bukan dikira-kira. Uji ini menghitung rasio dari nilai di styles.css.
+    const css = fs.readFileSync(path.join(root, 'www/css/styles.css'), 'utf8');
+    const lin = c => { const v = parseInt(c, 16) / 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const rasio = (warna, latar) => {
+      const L = c => 0.2126 * lin(c.slice(1, 3)) + 0.7152 * lin(c.slice(3, 5)) + 0.0722 * lin(c.slice(5, 7));
+      const a = L(warna), b = L(latar);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    };
+    const pasangan = [...css.matchAll(/--(ok|danger|accent):\s*(#[0-9a-fA-F]{6});[^\n]*\n\s*(--\w+-soft:[^\n]*\n\s*)?--\1-contrast:\s*(#[0-9a-fA-F]{6});/g)]
+      .map(m => ({ nama: m[1], warna: m[2], kontras: m[4] }));
+    for (const nama of ['ok', 'danger']) {
+      const ketemu = pasangan.filter(x => x.nama === nama);
+      assert.ok(ketemu.length >= 1, `pasangan --${nama}/--${nama}-contrast ditemukan`);
+      for (const p of ketemu) {
+        const r = rasio(p.warna, p.kontras);
+        assert.ok(r >= 4.5, `--${nama} ${p.warna} di atas --${nama}-contrast ${p.kontras} = ${r.toFixed(2)}:1`);
+      }
+    }
+    const temaGelap = [...css.matchAll(/--surface:\s*(#[0-9a-fA-F]{6})[\s\S]{0,900}?--ok:\s*(#[0-9a-fA-F]{6})[\s\S]{0,200}?--danger:\s*(#[0-9a-fA-F]{6})/g)];
+    assert.ok(temaGelap.length >= 1, 'blok tema gelap terbaca');
+    for (const blok of temaGelap) {
+      const permukaan = blok[1];
+      for (const nilai of [blok[2], blok[3]]) {
+        const r = rasio(nilai, permukaan);
+        assert.ok(r >= 4.5, `warna harga ${nilai} di atas permukaan ${permukaan} = ${r.toFixed(2)}:1`);
+      }
+    }
   });
   await test('tombol Tabel mengembalikan daftar datar, pilihannya diingat, dan pilihan tersimpan dipakai saat aplikasi dibuka', () => {
     const app = buildApp();

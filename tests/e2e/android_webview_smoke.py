@@ -88,7 +88,25 @@ def simpan_bukti(data):
 
 
 def komponen(warna):
-    warna = (warna or '').strip().lower().replace('#', '')
+    """Baca warna CSS dari heksadesimal 3 digit, heksadesimal 6 digit, rgb()/rgba(), atau color(srgb ...).
+
+    getComputedStyle di WebView mengembalikan bentuk rgb(), sedangkan berkas CSS memakai heksadesimal
+    enam digit; keduanya perlu bisa dibaca supaya pemeriksaan kontras berlaku di dua tempat.
+    """
+    warna = (warna or '').strip().lower()
+    if warna.startswith('color('):
+        angka = [x for x in warna[warna.index('(') + 1:warna.index(')')].split() if x != 'srgb']
+        try:
+            return [max(0.0, min(1.0, float(x))) for x in angka[:3]]
+        except ValueError:
+            return None
+    if warna.startswith('rgb'):
+        angka = warna[warna.index('(') + 1:warna.index(')')].replace('%', '').split(',')
+        try:
+            return [max(0.0, min(1.0, float(x) / 255)) for x in angka[:3]]
+        except ValueError:
+            return None
+    warna = warna.replace('#', '')
     if len(warna) == 3:
         warna = ''.join(c * 2 for c in warna)
     if len(warna) != 6:
@@ -221,15 +239,52 @@ def jalankan(klien, versi, halaman_url):
     semua = ev("""(() => {
       const hitung = () => document.querySelectorAll('#stockFolders [data-row-id]').length;
       const tombol = document.getElementById('folderToggleAll');
-      const awal = hitung(), teksAwal = tombol.textContent.trim();
+      const tampilan = () => { const s = getComputedStyle(tombol);
+        return { teks: tombol.textContent.trim(), kelas: tombol.className, warna: s.color, latar: s.backgroundColor }; };
+      const cuplik = (x) => ({ teks: x.teks, kelas: x.kelas, warna: x.warna, latar: x.latar });
+      const awal = hitung(), keadaanMenutup = tampilan();
       tombol.click();
-      const tutup = hitung(), teksTutup = tombol.textContent.trim();
+      const tutup = hitung(), keadaanMembuka = tampilan();
       tombol.click();
-      return { awal, teksAwal, tutup, teksTutup, buka: hitung(), teksBuka: tombol.textContent.trim() };
+      return { awal, teksAwal: keadaanMenutup.teks, tutup, teksTutup: keadaanMembuka.teks, buka: hitung(),
+               teksBuka: tampilan().teks,
+               warnaMenutup: cuplik(keadaanMenutup), warnaMembuka: cuplik(keadaanMembuka) };
     })()""")
     ok('satu tombol menutup lalu membuka semua folder',
        semua['awal'] > 0 and semua['tutup'] == 0 and semua['buka'] == semua['awal']
        and semua['teksTutup'] == 'Buka semua' and semua['teksBuka'] == 'Tutup semua', semua)
+
+    # Warna tombol mengikuti arah aksinya (permintaan Aku Kamu, 22 Des 2026): menutup semua merah,
+    # membuka semua hijau, dan teksnya tetap lolos WCAG AA di atas warna itu.
+    for nama, kunci, penanda in (('Tutup semua', 'warnaMenutup', 'tutup-semua'),
+                                 ('Buka semua', 'warnaMembuka', 'buka-semua')):
+        nilai_warna = semua.get(kunci) or {}
+        r = rasio(nilai_warna.get('warna'), nilai_warna.get('latar'))
+        ok(f"tombol {nama} memakai penanda warnanya dan kontras teks lolos AA",
+           penanda in (nilai_warna.get('kelas') or '') and r is not None and r >= 4.5,
+           (nilai_warna, r))
+
+    # Kolom Modal hijau dan Jual merah: warnanya diukur di kedua tampilan daftar Stok.
+    warna_harga = ev("""(() => {
+      const baca = (sel) => { const el = document.querySelector(sel); if (!el) return null;
+        const s = getComputedStyle(el);
+        let latar = s.backgroundColor, induk = el.parentElement, naik = 0;
+        while ((!latar || latar === 'rgba(0, 0, 0, 0)' || latar === 'transparent') && induk && naik < 6) {
+          latar = getComputedStyle(induk).backgroundColor; induk = induk.parentElement; naik += 1; }
+        return { warna: s.color, latar: latar, teks: (el.textContent || '').trim().slice(0, 14) }; };
+      document.getElementById('stockViewTable').click();
+      const hasil = { kepalaModal: baca('[data-harga="kepala-modal"]'), kepalaJual: baca('[data-harga="kepala-jual"]'),
+                      barisModal: baca('[data-harga="modal-baris"]'), barisJual: baca('[data-harga="jual-baris"]') };
+      document.getElementById('stockViewFolder').click();
+      hasil.pilModal = baca('.pill.harga-modal'); hasil.pilJual = baca('.pill.harga-jual');
+      return hasil; })()""")
+    for nama, kunci in (('kepala tabel Modal', 'kepalaModal'), ('kepala tabel Jual', 'kepalaJual'),
+                        ('angka kolom Modal di baris tabel', 'barisModal'), ('angka kolom Jual di baris tabel', 'barisJual'),
+                        ('pil Modal di kartu folder', 'pilModal'), ('pil Jual di kartu folder', 'pilJual')):
+        nilai_warna = warna_harga.get(kunci) if isinstance(warna_harga, dict) else None
+        r = rasio((nilai_warna or {}).get('warna'), (nilai_warna or {}).get('latar'))
+        ok(f"{nama} terbaca dan kontrasnya lolos AA di perangkat",
+           nilai_warna is not None and r is not None and r >= 4.5, (nilai_warna, r))
 
     tabel = ev("""(() => {
       document.getElementById('stockViewTable').click();

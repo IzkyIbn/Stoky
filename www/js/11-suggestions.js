@@ -136,21 +136,36 @@ const suggestionRemoveConfirmed = id => {
     toast('Kandidat dihapus dari daftar.');
   });
 };
-$('suggestionCardsLCD').addEventListener('click', event => {
+// Tombol simpan/hapus saran ada di dalam daftar yang digambar ulang, termasuk saat tab Saran baru
+// dibuka (suggestionRender dijadwalkan setelah tab muncul). Bila daftar digambar ulang antara jari
+// menekan dan mengangkat, peristiwa "click" tidak pernah sampai ke tombol sehingga tombolnya tampak
+// nyangkut. Karena itu aksi yang sama dipasang juga di jalur ketukan, dengan penanda supaya satu
+// ketukan tidak dihitung dua kali oleh jalur click (lihat pasangAksiKetuk di 02-core.js).
+const tanganiSimpanSaran = (event) => {
   const button = event.target.closest('[data-save-suggestion]');
-  if (button && !button.disabled) suggestionSaveConfirmed(button.dataset.saveSuggestion);
-});
-$('suggestionCardsBattery').addEventListener('click', event => {
-  const button = event.target.closest('[data-save-suggestion]');
-  if (button && !button.disabled) suggestionSaveConfirmed(button.dataset.saveSuggestion);
-});
-$('suggestionCardsOther').addEventListener('click', event => {
-  const button = event.target.closest('[data-save-suggestion]');
-  if (button && !button.disabled) suggestionSaveConfirmed(button.dataset.saveSuggestion);
-});
-$('suggestionSavedList').addEventListener('click', event => {
+  if (!button || button.disabled) return;
+  const id = button.dataset.saveSuggestion;
+  if (sudahDitanganiKetukan(`saran:${id}`)) return;
+  suggestionSaveConfirmed(id);
+};
+const tanganiHapusSaran = (event) => {
   const button = event.target.closest('[data-remove-suggestion]');
-  if (button) suggestionRemoveConfirmed(button.dataset.removeSuggestion);
+  if (!button) return;
+  const id = button.dataset.removeSuggestion;
+  if (sudahDitanganiKetukan(`pengingat:${id}`)) return;
+  suggestionRemoveConfirmed(id);
+};
+['suggestionCardsLCD', 'suggestionCardsBattery', 'suggestionCardsOther'].forEach(wadah => {
+  const el = $(wadah); if (el) el.addEventListener('click', tanganiSimpanSaran);
+});
+$('suggestionSavedList').addEventListener('click', tanganiHapusSaran);
+pasangAksiKetuk('[data-save-suggestion]', el => (el.disabled ? null : el.dataset.saveSuggestion), id => {
+  tandaiKetukan(`saran:${id}`);
+  suggestionSaveConfirmed(id);
+});
+pasangAksiKetuk('[data-remove-suggestion]', el => el.dataset.removeSuggestion, id => {
+  tandaiKetukan(`pengingat:${id}`);
+  suggestionRemoveConfirmed(id);
 });
 document.addEventListener('click', event => {
   if (event.target.closest('[data-view="viewSuggestions"]')) setTimeout(suggestionRender, 0);
