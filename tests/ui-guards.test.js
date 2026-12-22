@@ -96,6 +96,13 @@ const blok = (sel) => {
     assert.match(workflowEmulator, /logcat -d/);
     assert.match(workflowEmulator, /actions\/upload-artifact@v7\.0\.0/);
   });
+  await test('skrip runner emulator ditulis satu baris agar variabel dan if/fi bertahan', () => {
+    const blok = workflowEmulator.split('script: |')[1].split('\n\n')[0];
+    const baris = blok.split('\n').map((b) => b.trim()).filter((b) => b && !b.startsWith('#'));
+    assert.equal(baris.length, 1, 'runner menjalankan tiap baris terpisah, jadi seluruh rangkaian harus satu baris');
+    assert.match(blok, /if \[ -n "\$PID" \]; then .*; fi;/);
+    assert.match(blok, /exit "\$STATUS"/);
+  });
   await test('workflow emulator tidak mengurus rilis dan tetap read-only untuk isi repo', () => {
     assert.match(workflowEmulator, /permissions:\n  contents: read/);
     assert.doesNotMatch(workflowEmulator, /assembleRelease|generate-release-notes|gh release create/);

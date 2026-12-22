@@ -261,27 +261,11 @@ jobs:
           profile: pixel_5
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          # Catatan: runner ini menjalankan tiap baris `script` sebagai perintah terpisah
+          # (`sh -c` per baris), sehingga sebagian besar rangkaian harus ditulis dalam satu
+          # baris; variabel antar-baris dan blok if/fi multi-baris tidak bertahan.
           script: |
-            set -uo pipefail
-            mkdir -p artifacts/emulator
-            adb wait-for-device
-            adb install -r artifacts/StokHP-debug.apk
-            adb shell am start -W -n com.stoky.kyy/.MainActivity
-            sleep 8
-            PID="$(adb shell pidof com.stoky.kyy | tr -d '\r')"
-            echo "PID aplikasi: $PID"
-            if [ -n "$PID" ]; then
-              adb forward tcp:9222 "localabstract:webview_devtools_remote_$PID"
-              echo "Daftar target WebView:"
-              curl -s http://127.0.0.1:9222/json/list || true
-            fi
-            STATUS=0
-            python3 tests/e2e/android_webview_smoke.py || STATUS=$?
-            adb exec-out screencap -p > artifacts/emulator/layar-akhir.png || true
-            adb logcat -d > artifacts/emulator/logcat.txt || true
-            adb shell dumpsys activity activities > artifacts/emulator/aktivitas.txt 2>/dev/null || true
-            echo "Status skenario emulator: $STATUS"
-            exit "$STATUS"
+            set -uo pipefail; mkdir -p artifacts/emulator; adb wait-for-device; adb install -r artifacts/StokHP-debug.apk; adb shell am start -W -n com.stoky.kyy/.MainActivity; sleep 8; PID="$(adb shell pidof com.stoky.kyy | tr -d '\r')"; echo "PID aplikasi: $PID"; if [ -n "$PID" ]; then adb forward tcp:9222 "localabstract:webview_devtools_remote_$PID"; echo "Daftar target WebView:"; curl -s http://127.0.0.1:9222/json/list || true; fi; STATUS=0; python3 tests/e2e/android_webview_smoke.py || STATUS=$?; adb exec-out screencap -p > artifacts/emulator/layar-akhir.png || true; adb logcat -d > artifacts/emulator/logcat.txt || true; adb shell dumpsys activity activities > artifacts/emulator/aktivitas.txt 2>/dev/null || true; echo "Status skenario emulator: $STATUS"; exit "$STATUS"
 
       - name: Unggah bukti uji emulator
         if: always()
