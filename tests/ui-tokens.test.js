@@ -102,7 +102,7 @@ const html = read('www/index.html');
 
   await test('theme-color tetap sinkron dengan skrip tema', () => {
     assert.match(html, /id="themeColorMeta" name="theme-color" content="#f2f6fb"/);
-    assert.match(read('www/js/05-export-settings.js'), /meta\.content = dark ? '#08111e' : '#f2f6fb'/);
+    assert.match(read('www/js/05-export-settings.js'), /meta\.content = dark \? '#08111e' : '#f2f6fb'/);
   });
 
   await test('modernisasi v2.0: lapisan neo-v2 terdaftar, token lengkap, mark merek sinkron, dan gerak hemat', () => {
