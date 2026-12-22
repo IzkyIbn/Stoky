@@ -116,7 +116,12 @@ const blok = (sel) => {
   console.log('\nJembatan DevTools dan salinan native');
   await test('jembatan Chrome DevTools hanya dibuka untuk build debug', () => {
     assert.match(mainNative, /import android\.webkit\.WebView;/);
-    assert.match(mainNative, /if \(BuildConfig\.DEBUG\) \{\s*WebView\.setWebContentsDebuggingEnabled\(true\);\s*\}/);
+    assert.match(mainNative, /import android\.content\.pm\.ApplicationInfo;/);
+    assert.match(mainNative, /if \(\(getApplicationInfo\(\)\.flags & ApplicationInfo\.FLAG_DEBUGGABLE\) != 0\) \{\s*WebView\.setWebContentsDebuggingEnabled\(true\);\s*\}/);
+    // Kelas BuildConfig tidak dibangkitkan modul app; memakainya menggagalkan build debug (tertangkap CI).
+    // Komentar boleh menyebut namanya, jadi yang diperiksa hanya baris kode.
+    const kodeNative = mainNative.split('\n').filter((baris) => !baris.trim().startsWith('//')).join('\n');
+    assert.equal(/BuildConfig/.test(kodeNative), false, 'MainActivity tidak boleh memakai BuildConfig di kode');
   });
   await test('dua salinan MainActivity tetap identik dan kurung kurawalnya seimbang', () => {
     const lain = read('android/app/src/main/java/com/stoky/kyy/MainActivity.java');

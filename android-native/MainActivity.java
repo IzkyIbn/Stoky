@@ -1,5 +1,6 @@
 package com.stoky.kyy;
 
+import android.content.pm.ApplicationInfo;
 import android.content.res.Configuration;
 import android.media.MediaScannerConnection;
 import android.os.Bundle;
@@ -15,7 +16,9 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Jembatan Chrome DevTools hanya dibuka pada build debug supaya tahap uji emulator
         // di CI bisa memeriksa WebView lewat CDP. APK rilis tetap tertutup.
-        if (BuildConfig.DEBUG) {
+        // Penanda build debug dibaca dari ApplicationInfo.FLAG_DEBUGGABLE, bukan BuildConfig:
+        // modul app tidak membangkitkan kelas BuildConfig sehingga build debug gagal dikompilasi.
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true);
         }
         registerPlugin(MlOcrPlugin.class);
