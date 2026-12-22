@@ -1,0 +1,324 @@
+/* ==========================================================================================
+   Stoky Tampilan v4 - "Gelap Biru-Teal" (perombakan UI/UX menyeluruh)
+
+   Cara kerja
+   ----------
+   Berkas ini dimuat SESUDAH css/neo-v3.css (lihat urutan <link> di www/index.html) dan
+   mengangkat bahasa tampilan ke satu bahasa yang sama di seluruh layar:
+     1. bentuk  : sudut membulat besar, tepi tipis beraksen, bayangan lembut berlapis
+     2. bahan   : kartu kaca memakai pilihan pengguna (--kaca-permukaan + --kaca-skala), jadi
+                  tingkat "Kaca & warna" tetap yang menentukan kepekatan dan kekuatan buram
+     3. angka   : angka besar dan tebal untuk KPI, ringkasan pintar, dan cincin progres
+     4. cincin  : cincin progres distribusi stok; angkanya dihitung saat jalan, jadi nilainya
+                  ditulis www/js/03-inventory.js ke --v4-ring-aman
+     5. tombol tengah bulat: tab tengah bilah bawah menjadi tombol bundar terangkat
+     6. gerak   : animasi masuk berurutan, tekan tombol, dan sapuan cincin; dipatuhi
+                  prefers-reduced-motion dan tetap aman di WebView lama (minSdk 22)
+
+   Yang sengaja TIDAK diubah karena dikunci uji lain
+   ------------------------------------------------
+     - token aksen (--accent, --accent-2, --accent-strong, --accent-soft, --btn-primary-bg)
+       beserta kontrasnya (tests/e2e/audit_kaca_warna.py)
+     - kepekatan dan kekuatan buram permukaan kaca (--frost, --frost-strong, --kaca-a,
+       --kaca-skala) pada .topbar, .rail, dan .bottom-nav
+     - ubin KPI (.kpi-tile), kartu terbuka (.card-open), dan kartu hasil pencarian
+       (.search-result-card) tetap tanpa buram kaca (kriteria kaca & warna issue #35)
+     - tanda fokus, sasaran sentuh 44 px, dan gulir halus global tidak disentuh
+   Semua warna di bawah diturunkan dari token tema yang sudah ada lewat color-mix, jadi tema
+   terang dan gelap memakai aturan yang sama tanpa nilai warna baru.
+   ========================================================================================== */
+
+/* ---------- 1. Token v4 ---------- */
+/* Token ini khusus lapisan v4 (awalan --v4-) supaya tidak bertabrakan dengan token tema. */
+:root{
+  --v4-radius-hero: 28px;
+  --v4-radius-card: 24px;
+  --v4-radius-tile: 20px;
+  --v4-radius-ctrl: 14px;
+  --v4-hair: color-mix(in srgb, var(--accent) 30%, var(--border));
+  --v4-track: color-mix(in srgb, var(--border-strong) 55%, transparent);
+  --v4-air: radial-gradient(118% 86% at 88% -12%, color-mix(in srgb, var(--accent-2) 22%, transparent), transparent 60%);
+  --v4-grad-hero: linear-gradient(132deg, color-mix(in srgb, var(--accent) 15%, transparent) 0%, transparent 46%, color-mix(in srgb, var(--accent-2) 14%, transparent) 100%);
+  --v4-grad-tile: linear-gradient(152deg, var(--surface) 0%, color-mix(in srgb, var(--surface-2) 86%, var(--accent) 7%) 58%, color-mix(in srgb, var(--surface-2) 84%, var(--accent-2) 12%) 100%);
+  --v4-grad-line: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, transparent) 26%, color-mix(in srgb, var(--accent-2) 62%, transparent) 74%, transparent);
+  --v4-grad-fab: var(--btn-primary-bg);
+  --v4-fab-fg: var(--btn-primary-fg);
+  --v4-buram-kartu: 18px;
+  --v4-edge: inset 0 1px 0 color-mix(in srgb, #ffffff 46%, transparent);
+  --v4-glow-card: 0 10px 26px color-mix(in srgb, var(--text) 7%, transparent);
+  --v4-glow-soft: 0 12px 30px color-mix(in srgb, var(--accent) 18%, transparent);
+  --v4-glow-teal: 0 12px 30px color-mix(in srgb, var(--accent-2) 20%, transparent);
+  --v4-stat: clamp(24px, 6.4vw, 32px);
+  --v4-stat-sm: clamp(18px, 5vw, 23px);
+  --v4-press: .965;
+  --v4-spring: cubic-bezier(.22, 1.2, .36, 1);
+  --v4-dur: .42s;
+  --v4-ring: 54px;
+  --v4-ring-lebar: 7px;
+}
+/* Tema gelap: tepi dan cahaya disesuaikan supaya tidak terlihat seperti garis putih pucat. */
+html[data-theme="dark"], html[data-theme-effective="dark"]{
+  --v4-hair: color-mix(in srgb, var(--accent) 26%, var(--border));
+  --v4-edge: inset 0 1px 0 color-mix(in srgb, #ffffff 9%, transparent);
+  --v4-glow-card: 0 12px 30px rgba(0, 0, 0, .40);
+  --v4-glow-soft: 0 14px 34px rgba(0, 0, 0, .46);
+  --v4-glow-teal: 0 12px 32px color-mix(in srgb, var(--accent-2) 24%, transparent);
+}
+
+/* ---------- 2. Kartu kaca: satu bahan untuk semua layar ---------- */
+/* Termasuk .card (dipakai beranda, analitik, saran, catatan, pengaturan), strip dasbor, kartu
+   pengaturan, kartu pintar, dan modal. Ubin KPI, kartu terbuka, dan kartu hasil pencarian
+   sengaja dilewati: ketiganya wajib tetap tanpa buram kaca (kriteria #35). */
+.card:not(.kpi-tile):not(.card-open):not(.search-result-card):not(.dash-strip),
+.dash-strip,
+.settings-card,
+.suggest-group,
+.folder-group,
+.smart-snapshot,
+.smart-metric,
+.health-bar-card,
+.modal{
+  border:var(--garis-hair) solid var(--v4-hair);
+  border-radius:var(--v4-radius-card);
+  background:var(--kaca-permukaan);
+  -webkit-backdrop-filter:blur(calc(var(--v4-buram-kartu) * var(--kaca-skala)));
+  backdrop-filter:blur(calc(var(--v4-buram-kartu) * var(--kaca-skala)));
+  box-shadow:var(--v4-glow-card), var(--v4-edge);
+}
+/* Kartu terbuka (rincian barang di Stok) dan kartu hasil pencarian tetap pekat, tetapi tetap
+   ikut bentuk, tepi aksen, dan bayangan v4 supaya tidak terlihat dari versi lama. */
+.card-open,
+.search-result-card{
+  border:var(--garis-hair) solid var(--v4-hair);
+  border-radius:var(--v4-radius-card);
+  box-shadow:var(--v4-glow-card), var(--v4-edge);
+}
+.card-open{background:linear-gradient(150deg, var(--surface) 0%, color-mix(in srgb, var(--surface-2) 88%, var(--accent) 6%) 100%)}
+.search-result-card{background:linear-gradient(150deg, var(--surface) 0%, color-mix(in srgb, var(--surface-2) 90%, var(--accent-2) 8%) 100%)}
+.modal{border-radius:var(--v4-radius-hero)}
+.suggest-disclaimer{border-radius:var(--v4-radius-card)}
+
+/* ---------- 3. Suasana: strip dasbor, kepala layar, dan judul bagian ---------- */
+.dash-strip{
+  position:relative;
+  overflow:hidden;
+  border-radius:var(--v4-radius-hero);
+  /* Warna kaca tetap dari pilihan pengguna; gradasi aksen hanya lapisan tipis di atasnya agar
+     tingkat "Kaca & warna" mengubah strip dasbor sama seperti kartu lain. */
+  background-color:var(--kaca-permukaan);
+  background-image:var(--v4-air), var(--v4-grad-hero);
+}
+.dash-strip::before{
+  content:"";
+  position:absolute;
+  inset:0 0 auto 0;
+  height:2px;
+  background:var(--v4-grad-line);
+  pointer-events:none;
+}
+.dash-title > span:first-child{font-size:clamp(19px,3.6vw,26px);font-weight:900;letter-spacing:-.03em}
+.v-badge{
+  border:var(--garis-hair) solid var(--v4-hair);
+  border-radius:99px;
+  background:linear-gradient(100deg, color-mix(in srgb, var(--accent) 18%, transparent), color-mix(in srgb, var(--accent-2) 18%, transparent));
+}
+.section-intro > div > h1, .section-intro h1{font-size:clamp(17px,3vw,22px);font-weight:900;letter-spacing:-.02em}
+.section-intro{border-radius:var(--v4-radius-card)}
+
+/* ---------- 4. Angka besar: KPI dan ringkasan pintar ---------- */
+/* Ubin KPI tetap pekat (tanpa buram kaca) tetapi memakai bahan v4 dan angka v4. */
+.kpi-tile{
+  position:relative;
+  overflow:hidden;
+  border:var(--garis-hair) solid var(--v4-hair);
+  border-radius:var(--v4-radius-tile);
+  background:var(--v4-grad-tile);
+  box-shadow:var(--v4-glow-card), var(--v4-edge);
+}
+.kpi-tile::after{
+  content:"";
+  position:absolute;
+  right:-20px;
+  bottom:-26px;
+  width:86px;
+  height:86px;
+  border-radius:50%;
+  background:radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%);
+  pointer-events:none;
+}
+.kpi-tile::before{
+  content:"";
+  position:absolute;
+  inset:0 0 auto 0;
+  height:2px;
+  background:var(--v4-grad-line);
+  opacity:.75;
+  pointer-events:none;
+}
+.kpi-tile.active-filter{
+  border-color:color-mix(in srgb, var(--accent) 55%, var(--border));
+  box-shadow:var(--v4-glow-soft), var(--v4-edge);
+}
+.kpi-val{font-size:var(--v4-stat);line-height:1.12;letter-spacing:-.05em}
+.kpi-lbl{color:var(--text-2)}
+.kpi-sub{color:var(--muted)}
+.smart-metric strong{font-size:var(--v4-stat-sm);letter-spacing:-.02em}
+.smart-metric{
+  border-radius:var(--v4-radius-tile);
+  border-color:var(--v4-hair);
+}
+.smart-snapshot{border-radius:var(--v4-radius-card)}
+
+/* ---------- 5. Cincin progres distribusi stok ---------- */
+/* Tata letak kartu kesehatan stok: cincin di kiri, keterangan dan bilah di kanan.
+   Susunan grid dipakai supaya markup yang ada tidak perlu dibungkus ulang. */
+.health-bar-card{
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  grid-template-areas:
+    "ring meta"
+    "ring track";
+  align-items:center;
+  column-gap:var(--space-13px);
+  row-gap:var(--space-7px);
+  border-radius:var(--v4-radius-tile);
+}
+.health-bar-card .health-meta{grid-area:meta;margin-bottom:0}
+.health-bar-card .seg-track{grid-area:track;border-radius:99px;background:var(--v4-track)}
+.health-ring{
+  grid-area:ring;
+  width:var(--v4-ring);
+  height:var(--v4-ring);
+  border-radius:50%;
+  background:conic-gradient(from 0deg, var(--ok) 0 var(--v4-ring-aman,0%), var(--v4-track) var(--v4-ring-aman,0%) 100%);
+  -webkit-mask:radial-gradient(circle at center, transparent calc(50% - var(--v4-ring-lebar)), #000 calc(50% - var(--v4-ring-lebar) + 1px));
+  mask:radial-gradient(circle at center, transparent calc(50% - var(--v4-ring-lebar)), #000 calc(50% - var(--v4-ring-lebar) + 1px));
+}
+.seg-track{height:var(--ukuran-8px)}
+
+/* ---------- 6. Tombol, kolom isian, dan label ---------- */
+.btn{border-radius:var(--v4-radius-ctrl);box-shadow:var(--v4-glow-card)}
+.btn-primary{box-shadow:var(--v4-glow-soft), var(--v4-edge)}
+.btn-soft{border-radius:var(--v4-radius-ctrl)}
+.ico-btn{border-radius:var(--v4-radius-ctrl)}
+.input, .select, .textarea{
+  border-radius:var(--v4-radius-ctrl);
+  border-color:var(--v4-hair);
+  background:color-mix(in srgb, var(--surface) 92%, var(--accent) 8%);
+}
+.theme-option, .tampilan-options .theme-option{border-radius:var(--v4-radius-ctrl)}
+.pill{border-radius:99px}
+.folder-group, .suggest-group{border-radius:var(--v4-radius-card)}
+
+/* ---------- 7. Bilah bawah dan tombol tengah bulat ---------- */
+/* Kepekatan dan buram bilah bawah TIDAK disentuh (diatur --frost-strong dan --kaca-skala);
+   yang ditambahkan hanya garis aksen atas, bayangan berlapis, dan bentuk tab. */
+.bottom-nav{
+  border-radius:var(--v4-radius-hero);
+  box-shadow:var(--v4-glow-card), var(--v4-edge);
+}
+.bottom-nav::before{
+  content:"";
+  position:absolute;
+  inset:0 12% auto 12%;
+  height:2px;
+  background:var(--v4-grad-line);
+  pointer-events:none;
+}
+.bottom-nav .m-tab{border-radius:var(--v4-radius-ctrl)}
+/* Tab tengah jadi tombol bundar terangkat. Warnanya memakai gradasi tombol utama yang sudah
+   diuji kontrasnya (--btn-primary-bg + --btn-primary-fg), bukan warna baru. */
+.bottom-nav .m-tab.home-tab,
+.bottom-nav .m-tab.home-tab.active{
+  width:var(--ukuran-60px);
+  height:var(--ukuran-60px);
+  min-height:var(--ukuran-60px);
+  justify-self:center;
+  border-radius:50%;
+  background:var(--v4-grad-fab);
+  color:var(--v4-fab-fg);
+  box-shadow:var(--v4-glow-soft), var(--v4-edge);
+  transform:translateY(-16px);
+  z-index:1;
+}
+.bottom-nav .m-tab.home-tab svg{width:var(--ukuran-20px);height:var(--ukuran-20px);color:var(--v4-fab-fg)}
+.bottom-nav .m-tab.home-tab span{color:var(--v4-fab-fg);font-size:var(--fs-9px);letter-spacing:.02em}
+.bottom-nav .m-tab.home-tab:active{transform:translateY(-13px) scale(.95)}
+.m-badge{
+  border-color:var(--v4-hair);
+  background:var(--v4-grad-fab);
+  color:var(--v4-fab-fg);
+}
+.rail{border-radius:var(--v4-radius-card)}
+.rail-btn{border-radius:var(--v4-radius-ctrl)}
+.rail-btn.active{
+  background:linear-gradient(100deg, color-mix(in srgb, var(--accent) 16%, transparent), color-mix(in srgb, var(--accent-2) 12%, transparent));
+  box-shadow:inset 3px 0 var(--accent);
+}
+.topbar::after{
+  content:"";
+  position:absolute;
+  inset:auto 0 -1px 0;
+  height:2px;
+  background:var(--v4-grad-line);
+  pointer-events:none;
+}
+.topbar{position:sticky}
+
+/* ---------- 8. Gerak: animasi penuh, hormat pada prefers-reduced-motion ---------- */
+@keyframes v4-pop{from{opacity:0;transform:translateY(9px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes v4-rise{from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:none}}
+@keyframes v4-fade{from{opacity:0}to{opacity:1}}
+@keyframes v4-ring-masuk{from{opacity:0;transform:rotate(-140deg) scale(.7)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: no-preference){
+  .kpi-grid > .kpi-tile{animation:v4-pop .46s var(--v4-spring) backwards}
+  .kpi-grid > .kpi-tile:nth-child(2){animation-delay:.06s}
+  .kpi-grid > .kpi-tile:nth-child(3){animation-delay:.12s}
+  .kpi-grid > .kpi-tile:nth-child(4){animation-delay:.18s}
+  .health-bar-card{animation:v4-fade .5s ease-out .16s backwards}
+  .health-ring{animation:v4-ring-masuk .62s var(--v4-spring) .18s backwards}
+  .smart-snapshot{animation:v4-fade .5s ease-out .22s backwards}
+  .view.active > .card, .view.active > .settings-card, .view.active > .suggest-group, .view.active > .an-grid{
+    animation:v4-rise .44s var(--v4-spring) backwards;
+  }
+  .view.active > .card:nth-of-type(2), .view.active > .settings-card:nth-of-type(2){animation-delay:.07s}
+  .view.active > .card:nth-of-type(3){animation-delay:.14s}
+  .bottom-nav .m-tab.home-tab{animation:v4-fade .4s ease-out .1s backwards}
+  .kpi-tile:active{transform:scale(var(--v4-press))}
+  .card-open:active, .search-result-card:active{transform:scale(.99)}
+  .btn:active, .ico-btn:active{transform:scale(var(--v4-press))}
+  .seg-ok, .seg-low, .seg-out{transition:width var(--v4-dur) var(--ease)}
+}
+@media (prefers-reduced-motion: reduce){
+  .kpi-grid > .kpi-tile, .health-bar-card, .health-ring, .smart-snapshot,
+  .view.active > .card, .view.active > .settings-card, .view.active > .suggest-group,
+  .view.active > .an-grid, .bottom-nav .m-tab.home-tab{
+    animation:none;
+    transition:none;
+  }
+}
+
+/* ---------- 9. Penyangga untuk perangkat tanpa buram kaca (WebView lama / minSdk 22) ---------- */
+/* Kalau buram kaca tidak didukung, permukaan kembali pekat supaya teks tidak tenggelam, dan
+   gerakanya tetap aman karena hanya memakai transform dan opacity. */
+@supports not ((-webkit-backdrop-filter: blur(2px)) or (backdrop-filter: blur(2px))){
+  .card:not(.kpi-tile):not(.card-open):not(.search-result-card),
+  .dash-strip, .settings-card, .suggest-group, .folder-group, .smart-snapshot, .smart-metric,
+  .health-bar-card, .modal{
+    background:var(--surface);
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+  }
+}
+
+/* ---------- 10. Cetak ---------- */
+@media print{
+  .card, .kpi-tile, .dash-strip, .settings-card, .suggest-group, .folder-group, .smart-snapshot,
+  .smart-metric, .health-bar-card, .modal{
+    background:var(--surface) !important;
+    box-shadow:none !important;
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+  }
+  .kpi-tile::after, .dash-strip::before, .kpi-tile::before, .topbar::after, .bottom-nav::before{display:none}
+}

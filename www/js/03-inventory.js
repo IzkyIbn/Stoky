@@ -186,6 +186,7 @@ function bukaFolderKategori(nama) {
           const s = statusOf(it); if (s === 'OUT') out++; else if (s === 'LOW') low++; else if (s === 'WATCH') watch++; else ok++;
         }
         const total = Math.max(1, items.length);
+        const amanPct = items.length ? Math.round((ok / total) * 100) : 0;
         $('stockThresholdHint').textContent = `Default barang baru: menipis ≤${stockSettings.low} pcs · aman ≥${stockSettings.safe} pcs. Per barang bisa berbeda.`;
         $('kpiSku').textContent = items.length;
         $('kpiUnitsSub').textContent = `${units} pcs total`;
@@ -197,7 +198,8 @@ function bukaFolderKategori(nama) {
         $('segOk').style.width = `${(ok / total) * 100}%`;
         $('segLow').style.width = `${((low + watch) / total) * 100}%`;
         $('segOut').style.width = `${(out / total) * 100}%`;
-        $('healthText').textContent = `${items.length ? Math.round((ok / total) * 100) : 0}% aman`;
+        $('healthText').textContent = `${amanPct}% aman`;
+        $('healthRing').style.setProperty('--v4-ring-aman', `${amanPct}%`);
 
         const stVal = $('fStatus').value;
         document.querySelectorAll('[data-kpi]').forEach(tile => tile.classList.toggle('active-filter', tile.dataset.kpi === stVal));
