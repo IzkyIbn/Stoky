@@ -26,6 +26,29 @@ Jika sebelumnya menyimpan keystore Base64 sebagai `STOKY_RELEASE_KEYSTORE_BASE64
 
 Setiap run memakai versionCode dan tag unik berformat `v<versi>`, dengan `<versi>` sama seperti versionName APK, sehingga tag, judul rilis, versi aplikasi, dan nama berkas APK selalu sejalan. GitHub Release dibuat sebagai rilis biasa (bukan prerelease) setelah verifikasi signing berhasil. Jika GitHub Secrets belum lengkap, workflow sengaja gagal sebelum build/publish; tidak ada fallback debug. GitHub Actions membutuhkan `contents: write` untuk menerbitkan Release.
 
+## CI bertahap (pemeriksaan sebelum rilis)
+
+`.github/workflows/ci-stages.yml` memeriksa setiap pull request dan setiap push ke `main`/`master` dalam tahap berurutan, dengan tiga uji yang berjalan paralel:
+
+1. **Tahap 1 — penjaga struktur & kontrak** (paling murah, jadi paling awal): seluruh berkas workflow harus YAML yang sah, semua skrip JavaScript lolos `node --check`, identitas aplikasi tetap `com.stoky.kyy` dengan label `Stoky`, dan `scripts/check-dom-contract.py` memastikan setiap id yang dipakai skrip ada di `www/index.html`.
+2. **Tahap 2 — uji paralel** (tiga runner sekaligus): `npm test`, uji Worker AI & izin (`tests/worker-multi-key.test.js`, `tests/permissions.test.js`), dan uji browser Playwright. Pada tahap ini hanya pemeriksaan sintaks skrip uji browser yang wajib; uji browser dijalankan sebagai informasi sampai skrip uji lama selesai disesuaikan.
+3. **Tahap 3 — build Android debug**: `npx cap sync android` lalu `./gradlew assembleDebug`, hanya pada `main`/`master` atau saat dipicu manual, karena tahap ini yang paling berat dan butuh Android SDK.
+4. **Tahap 4 — gerbang hasil**: satu pekerjaan yang merangkum hasil semua tahap; PR hanya hijau bila semua tahap yang diwajibkan lulus. Tahap 3 yang dilewati pada pull request dihitung sebagai "lewat", bukan gagal.
+
+Workflow ini hanya memeriksa. APK bertanda tangan tetap dibangun dan diterbitkan oleh `Build Release APK` (`build-apk.yml`) setelah perubahan masuk ke `main`, jadi tidak ada rilis ganda.
+
+### Menulis catatan rilis yang benar
+
+Body GitHub Release disusun `scripts/generate-release-notes.sh`. Bila badan pesan commit (atau pesan merge pull request) memuat penanda `Catatan rilis:` diikuti baris berawalan `-`, baris itulah yang dipakai apa adanya, contoh:
+
+```
+Catatan rilis:
+- Tab Stok kini menjelaskan daftar yang sedang disaring.
+- Pil penanda tab tidak lagi menggantung di antara dua tab.
+```
+
+Cara ini diutamakan karena isinya ditulis manusia, jadi rilis menyebut perubahan yang benar-benar terjadi. Bila penanda tidak ada, skrip kembali memakai ringkasan otomatis dari nama berkas dan judul commit; ringkasan otomatis itu bisa menyebut perubahan yang tidak terjadi, jadi pakai penanda di atas untuk rilis yang penting.
+
 ## Tanda tangan dan pembaruan
 
 APK Release harus ditandatangani dengan **keystore release yang sama** untuk pembaruan antarrilis. Jika sertifikat APK yang sudah terpasang berbeda (misalnya versi terpasang ditandatangani debug), Android mungkin menolak update; bila harus menghapus aplikasi lama lalu memasang yang baru, **uninstall menghapus seluruh data lokal**. Ekspor Backup JSON dari tab Stok terlebih dahulu, lalu impor kembali setelah instalasi. Backup memuat daftar barang, nama toko, dan ambang stok, tetapi tidak memuat log aktivitas.

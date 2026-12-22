@@ -1251,5 +1251,35 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
     assert.deepEqual(JSON.parse(vmIn(app, "JSON.stringify(brandOptions().slice(0, 3))")), ['Oppo', 'Vivo', 'Realme'], 'urutan daftar resmi tetap di depan');
   });
 
+  await test('tab Stok menjelaskan bila daftarnya sedang disaring kriteria dari tab Cari (bukan daftar nyangkut)', () => {
+    const app = buildApp();
+    vmIn(app, appItems([faceRow('s1', 'SKU-001', 'LCD+TS Oppo A16 ORI SUPER BLACK MEETOO', { category: 'LCD', brand: 'Oppo' })]));
+    assert.equal(app.els.stockFilterNote.classList.contains('hidden'), true, 'tanpa kriteria tersembunyi: penjelas disembunyikan');
+    assert.equal(app.els.stockFilterNoteText.textContent, '');
+
+    // Alur "Kelola Stok" dari tab Cari: nama barang mengisi kotak pencarian, lalu tab Stok dibuka.
+    vmIn(app, "$('qInput').value='LCD+TS Oppo A16 ORI SUPER BLACK MEETOO';renderInventory();");
+    assert.match(app.els.metaCount.textContent, /Menampilkan 1 dari 1 item/);
+    assert.equal(app.els.stockFilterNote.classList.contains('hidden'), false, 'penjelas tampil saat daftar disaring');
+    assert.match(app.els.stockFilterNoteText.textContent, /kata kunci “LCD\+TS Oppo A16 ORI SUPER BLACK MEETOO”/);
+
+    // Chip kategori/merek dari halaman Cari menyaring daftar yang sama, jadi ikut dilaporkan.
+    vmIn(app, "$('qInput').value='';$('fCat').value='LCD';$('fBrand').value='Oppo';renderInventory();");
+    assert.equal(app.els.stockFilterNote.classList.contains('hidden'), false);
+    assert.match(app.els.stockFilterNoteText.textContent, /kategori LCD · merek Oppo/);
+
+    // Tombol "Tampilkan semua" memakai perilaku Reset: daftar kembali utuh dan penjelas hilang.
+    app.els.stockFilterNoteClear.click();
+    assert.equal(app.els.qInput.value, ''); assert.equal(app.els.fCat.value, 'ALL'); assert.equal(app.els.fBrand.value, 'ALL');
+    assert.equal(app.els.stockFilterNote.classList.contains('hidden'), true, 'setelah dibersihkan: penjelas hilang');
+
+    // Aturan penjelas (bagian murni): hanya menyebut kriteria yang benar-benar aktif.
+    assert.equal(vmIn(app, "stockFilterNoteText('', 'ALL', 'ALL')"), '');
+    assert.equal(vmIn(app, "stockFilterNoteText('baterai', 'ALL', 'ALL')"), 'kata kunci “baterai”');
+    assert.equal(vmIn(app, "stockFilterNoteText('', 'LCD', 'Oppo')"), 'kategori LCD · merek Oppo');
+    const panjang = vmIn(app, `stockFilterNoteText('${'x'.repeat(60)}', 'ALL', 'ALL')`);
+    assert.ok(panjang.includes('…') && !/x{41}/.test(panjang), 'kata kunci panjang dipotong supaya penjelas tetap ringkas');
+  });
+
   console.log(`\n${pass} lulus, ${fail} gagal`); process.exit(fail ? 1 : 0);
 })();

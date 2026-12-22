@@ -31,3 +31,7 @@ Thumbs.db
 # Berkas lokal hasil olahan
 *.tmp
 stok-hp-bersih.csv
+
+# Sisa jalankan uji Python (pytest/Playwright)
+__pycache__/
+*.pyc

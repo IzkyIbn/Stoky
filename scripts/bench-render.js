@@ -1,4 +1,4 @@
-// Tolok ukur ringan untuk pengoptimalan Stokynew: kecepatan render daftar stok dan
+// Tolok ukur ringan untuk pengoptimalan Stoky: kecepatan render daftar stok dan
 // jumlah penulisan localStorage saat tidak ada data yang berubah.
 //
 // Jalankan (Opsional):

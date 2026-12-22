@@ -162,6 +162,41 @@ try {
   fs.writeFileSync(path.join(commits, 'docs/base.md'), 'updated'); git(commits, 'add', '.'); git(commits, 'commit', '-qm', 'Pintasan layar utama Android');
   const commitSummary = runNotes(commits, '1.1.0');
   assert.match(commitSummary, /Pintasan layar utama diminta lewat launcher Android/);
+
+  // Catatan rilis terkurasi pada badan pesan commit dipakai apa adanya,
+  // dan dugaan dari nama berkas tidak ikut ditulis.
+  const curated = path.join(notesTmp, 'curated'); fs.mkdirSync(curated); git(curated, 'init', '-q');
+  git(curated, 'config', 'user.email', 'test@example.invalid'); git(curated, 'config', 'user.name', 'Release Test');
+  fs.mkdirSync(path.join(curated, 'www', 'js'), { recursive: true });
+  fs.writeFileSync(path.join(curated, 'www/index.html'), '<html></html>');
+  fs.writeFileSync(path.join(curated, 'www/js/13-swipe-tabs.js'), '// lama');
+  git(curated, 'add', '.'); git(curated, 'commit', '-qm', 'baseline'); git(curated, 'tag', 'v1.0');
+  fs.writeFileSync(path.join(curated, 'www/index.html'), '<html><body></body></html>');
+  fs.writeFileSync(path.join(curated, 'www/js/13-swipe-tabs.js'), '// baru');
+  git(curated, 'add', '.');
+  git(curated, 'commit', '-qm', [
+    'Perbaiki tab Stok, tema, dan nota kasir',
+    '',
+    'Catatan rilis:',
+    '- Penanda rilis: nota filter stok dan kasir dibereskan.',
+    '- Pil penanda tab tidak lagi menggantung di antara dua tab.',
+    ''
+  ].join('\n'));
+  const curatedNotes = runNotes(curated, '1.6.7.1');
+  assert.match(curatedNotes, /Penanda rilis: nota filter stok dan kasir dibereskan/);
+  assert.match(curatedNotes, /Pil penanda tab tidak lagi menggantung di antara dua tab/);
+  assert.doesNotMatch(curatedNotes, /Impor nota kini mencocokkan barang dengan Stok/, 'heuristik nota tidak boleh ikut saat catatan rilis terkurasi ada');
+  assert.doesNotMatch(curatedNotes, /Tampilan Home dan Pengaturan dirapikan/);
+  assert.doesNotMatch(curatedNotes, /Kasir memperbarui informasi stok otomatis/);
+  assert.doesNotMatch(curatedNotes, /Full Changelog/);
+
+  // Blok catatan itu tidak boleh bocor ke rilis berikutnya.
+  git(curated, 'tag', 'v1.6.7.1');
+  fs.writeFileSync(path.join(curated, 'www/js/03-inventory.js'), '// baru');
+  git(curated, 'add', '.'); git(curated, 'commit', '-qm', 'Penyaring stok dijelaskan ke pengguna');
+  const rilisBerikut = runNotes(curated, '1.6.8.1');
+  assert.doesNotMatch(rilisBerikut, /Penanda rilis: nota filter stok/, 'catatan rilis rilis sebelumnya tidak boleh terbawa');
+  assert.match(rilisBerikut, /Tab Stok kini menjelaskan daftar yang sedang disaring/);
 } finally { fs.rmSync(notesTmp, { recursive: true, force: true }); }
 
 // Missing signing secrets must fail clearly before a build, never fall back to debug.

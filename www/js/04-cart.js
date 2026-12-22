@@ -81,7 +81,19 @@
         if (!e.target.closest('.search-wrap')) closePopovers();
       });
       document.addEventListener('keydown', (e) => { if (e.key === '/' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName || '')) { e.preventDefault(); switchView('viewSearch'); $('qInput').focus(); } });
-      $('searchResults').onclick = (e) => { const btn = e.target.closest('[data-search-manage]'); if (!btn) return; const it = items.find(x => x.id === btn.dataset.searchManage); if (!it) return; $('qInput').value = it.name; renderInventory(); switchView('viewStock'); requestAnimationFrame(() => document.querySelector(`[data-row-id="${CSS.escape(it.id)}"]`)?.scrollIntoView({block:'center',behavior:'smooth'})); };
+      // Baris yang baru dibuka dari tab Cari disorot sebentar supaya mata langsung menemukannya.
+      const focusStockRow = (id) => {
+        try {
+          const row = document.querySelector(`[data-row-id="${CSS.escape(id)}"]`);
+          if (!row) return;
+          if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          row.classList.add('row-focus');
+          setTimeout(() => row.classList.remove('row-focus'), 1600);
+        } catch (_) {}
+      };
+      // "Kelola Stok": kata kunci barang dipertahankan sebagai fokus kerja, dan tab Stok menampilkan
+      // penjelas bahwa daftarnya sedang disaring kriteria dari tab Cari (lihat #stockFilterNote).
+      $('searchResults').onclick = (e) => { const btn = e.target.closest('[data-search-manage]'); if (!btn) return; const it = items.find(x => x.id === btn.dataset.searchManage); if (!it) return; $('qInput').value = it.name; renderInventory(); switchView('viewStock'); requestAnimationFrame(() => focusStockRow(it.id)); };
       document.querySelectorAll('[data-stock-filter]').forEach(btn => { btn.onclick = () => { $('fStatus').value = btn.dataset.stockFilter; $('qInput').value = ''; $('fCat').value = $('fBrand').value = 'ALL'; renderInventory(); }; });
 
       /* Dashboard & Quick Triggers */
