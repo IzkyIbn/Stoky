@@ -20,6 +20,10 @@ yang terbaru berlaku. Jangan menghapus catatan lama; kalau sebuah temuan sudah b
 
 ## Isi catatan
 
+- `2026-12-22-putaran-13-token-desain.md` — putaran 13: 168 nilai lepas di
+  `www/css/styles.css` dipindah ke token desain (isi isu #30), penjaga `tests/token-desain.test.js`,
+  rekor nilai lepas 750 -> 582, banding tampilan identik, dan dua alat bantu yang sempat salah
+  hitung lalu diperbaiki.
 - `2026-12-22-putaran-12-modernisasi-tampilan-v2.md` — putaran 12: lapisan tampilan v2.0
   "Stoky Neo" (`www/css/neo-v2.css`, 16 token + 8 keyframes), mark merek kubus di 4 tempat
   dan 6 vektor Android, gerak hemat yang patuh gerak minimal; `www/css/styles.css` dibiarkan

@@ -169,7 +169,8 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
     assert.match(css, /@media\(max-width:640px\)\{[^}]*\.meta-links\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/s);
     assert.ok(css.includes('@media(max-height:600px) and (orientation:landscape)'));
     assert.ok(css.includes('.backdrop{align-items:flex-start;justify-content:center;overflow-y:auto'));
-    assert.ok(css.includes('.modal-body{min-height:0;padding-block:8px;gap:8px;overscroll-behavior:contain'));
+    // Nilai jarak boleh ditulis lepas atau lewat token jarak; yang dijaga sifatnya, bukan ejaannya.
+    assert.match(css, /\.modal-body\{min-height:0;padding-block:(var\(--space-2\)|8px);gap:(var\(--space-2\)|8px);overscroll-behavior:contain/, 'modal-body rapi di layar sempit');
     assert.match(css, /@media\(max-height:420px\) and \(orientation:landscape\)/);
   });
   await test('tema otomatis mengikuti sistem, pilihan manual eksplisit, dan plugin status bar native terdaftar', () => {

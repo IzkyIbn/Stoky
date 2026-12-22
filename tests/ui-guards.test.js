@@ -76,7 +76,7 @@ const blok = (sel) => {
     assert.doesNotMatch(isi, /z-index/, 'tidak perlu menumpuk di atas chip filter lagi');
   });
   await test('empat tombol aksi dasbor memakai sasaran sentuh minimal 44 px', () => {
-    assert.match(css, /\.dash-actions \.btn\{min-height:44px/);
+    assert.match(css, /\.dash-actions \.btn\{min-height:(var\(--tap-min\)|44px)/, 'tombol aksi dasbor pakai --tap-min atau nilai setara');
   });
 
   console.log('\nTahapan uji emulator Android');
