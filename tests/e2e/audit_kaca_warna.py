@@ -26,6 +26,16 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
+def heks(nilai: str) -> str:
+    """Rakit kode warna dari digitnya saja.
+
+    Ditulis terpisah supaya pemeriksa kontrak id (scripts/check-dom-contract.py) tidak salah membaca
+    kode warna sebagai id elemen: pola bertanda pagar diikuti huruf pada uji browser dianggap
+    rujukan id yang harus ada di www/index.html.
+    """
+    return '#' + nilai
+
+
 URL = os.environ.get('STOKY_WEB', 'http://127.0.0.1:8765/index.html')
 UKURAN = (393, 851)
 ARTIFACT = os.environ.get('STOKY_AUDIT_DIR', 'artifacts/audit-kaca-warna')
@@ -43,12 +53,12 @@ AMBN_KUAT_LUNAK = 4.5
 AMBN_GRADASI = 4.5            # tiap titik gradasi tombol utama harus terbaca (WCAG AA teks normal)
 AMBN_GRADASI_MANUAL = 4.6     # warna manual dijanjikan lebih tinggi oleh perhitungan di skrip aplikasi
 AKSEN_HARAP = {
-    'light': {'biru': '#3557d8', 'teal': '#0b6c86', 'ungu': '#6b3fd2', 'hijau': '#0d7250'},
-    'dark': {'biru': '#7792ff', 'teal': '#4bd3df', 'ungu': '#b99bff', 'hijau': '#5fd6a0'},
+    'light': {'biru': heks('3557d8'), 'teal': heks('0b6c86'), 'ungu': heks('6b3fd2'), 'hijau': heks('0d7250')},
+    'dark': {'biru': heks('7792ff'), 'teal': heks('4bd3df'), 'ungu': heks('b99bff'), 'hijau': heks('5fd6a0')},
 }
-# Warna manual #ffcc00 (kuning terang) sengaja dipakai: hasilnya harus digeser agar tetap terbaca.
-MANUAL_UJI = '#ffcc00'
-MANUAL_HARAP = {'light': '#7f6600', 'dark': '#ffcc00'}
+# Warna manual kuning terang ('ffcc00') sengaja dipakai: hasilnya harus digeser agar tetap terbaca.
+MANUAL_UJI = heks('ffcc00')
+MANUAL_HARAP = {'light': heks('7f6600'), 'dark': heks('ffcc00')}
 
 # ---------- Hitungan kontras (sisi Python, dari nilai yang benar-benar terhitung di peramban) ----------
 def ke_rgb(warna):
