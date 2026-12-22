@@ -104,6 +104,12 @@ jobs:
           set -euo pipefail
           node scripts/lint-tampilan-v3.mjs
 
+      - name: Periksa kesepakatan perombakan tampilan v4 (Gelap Biru-Teal)
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/lint-tampilan-v4.mjs
+
   # ------------------------------------------------- Tahap 2: uji paralel (3 runner)
   test-js:
     name: Tahap 2 · Uji logika aplikasi
