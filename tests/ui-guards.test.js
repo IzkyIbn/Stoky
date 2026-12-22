@@ -154,6 +154,37 @@ const blok = (sel) => {
     assert.equal((mainNative.match(/{/g) || []).length, (mainNative.match(/}/g) || []).length);
   });
 
+  console.log('\nDaftar Stok gaya folder & kolom angka otomatis');
+  await test('tab Stok punya tombol Folder/Tabel, wadah folder, dan penanda baris yang sama di kedua tampilan', () => {
+    const html = read('www/index.html');
+    for (const id of ['stockViewFolder', 'stockViewTable', 'folderToggleAll', 'stockTableWrap', 'stockFolders']) {
+      assert.ok(html.includes(`id="${id}"`), `#${id} hilang dari www/index.html`);
+    }
+    const inv = read('www/js/03-inventory.js');
+    assert.ok(inv.includes('data-row-id'), 'baris barang wajib memakai penanda data-row-id di mode folder maupun tabel');
+    // Mode folder membawa penanda yang sama, jadi hitungan baris & sorotan tujuan tidak boleh
+    // bergantung pada #tbody. Ini yang membuat tab Stok tidak lagi terlihat "nyangkut" di mode folder.
+    const e2e = read('tests/e2e/tab_nyangkut.py');
+    assert.match(e2e, /#stockFolders \[data-row-id\]/, 'uji tab harus menghitung baris di kedua tampilan');
+    assert.ok(!/querySelectorAll\('#tbody tr'\)/.test(e2e), 'uji tab tidak boleh menghitung hanya #tbody');
+  });
+  await test('kolom angka: 0 dikosongkan saat ditekan dan kembali ke 0 kalau ditinggal kosong', () => {
+    const core = read('www/js/02-core.js');
+    assert.match(core, /nilaiKolomSaatFokus/);
+    assert.match(core, /nilaiKolomSaatBlur/, 'aturan blur wajib ada supaya kolom yang ditinggal kosong tidak jadi kosong/NaN');
+    assert.match(core, /aktifkanKolomAngkaOtomatis/);
+    const init = read('www/js/09-init.js');
+    assert.match(init, /aktifkanKolomAngkaOtomatis\(document\.querySelectorAll\('input\.num\[type="number"\]'\)\)/,
+      'pemasangan kolom angka otomatis wajib terjadi saat aplikasi dibuka');
+    const html = read('www/index.html');
+    assert.match(html, /id="cBuy" class="input num" type="number"[^>]*value="0"/);
+  });
+  await test('skenario emulator menguji folder kategori dan kolom harga kosong', () => {
+    assert.match(smoke, /layar-folder-stok\.png/, 'bukti gambar folder wajib diambil');
+    assert.match(smoke, /angka 0 bawaan langsung hilang/, 'skenario kolom Modal wajib diuji di emulator');
+    assert.match(smoke, /kembali ke 0/, 'skenario kolom ditinggal kosong wajib diuji di emulator');
+  });
+
   console.log(`\n${pass} lulus, ${fail} gagal`);
   if (fail) process.exit(1);
 })();

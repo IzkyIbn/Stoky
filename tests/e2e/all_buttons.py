@@ -18,8 +18,13 @@ with sync_playwright() as pw:
     tx=lambda:p.inner_text('#toast')
     def _own(sel):
         E("(s=>{let e=null;try{e=document.querySelector(s)}catch(_){return}const v=e&&e.closest('.view');if(v&&!v.classList.contains('active'))switchView(v.id)})(%s)"%json.dumps(sel))
-    def click(sel,**k): _own(sel); return p.click(sel,**k)
+    def click(sel,first=False,**k):
+        _own(sel)
+        return (p.locator(sel).first if first else p.locator(sel)).click(**k)
     def fill(sel,val): _own(sel); return p.fill(sel,val)
+    # Aksi barang (tambah/kurang/keranjang/edit/hapus) sama di tampilan folder maupun tabel:
+    # dipilih lewat penanda baris, bukan lewat #tbody yang kosong saat folder dipakai.
+    def aksi_baris(act): return f'[data-row-id] button[data-act={act}]'
     # --- Header ---
     click('#settingsEditLogoBtn'); ok('logo toko -> editor logo',openm()==['storeLogoModal'],openm()); click('#cancelStoreLogoBtn'); ok('batal logo menutup',openm()==[])
     click('#settingsEditLogoBtn'); click('#resetStoreLogoBtn'); ok('reset logo -> status logo bawaan','bawaan' in p.inner_text('#storeLogoStatus'))
@@ -95,12 +100,12 @@ with sync_playwright() as pw:
     click('#labelModal .btn-primary'); ok('Cetak memanggil window.print',E('window.__pr')==1); closeall()
     # baris: + - keranjang edit hapus
     go('viewStock'); fill('#qInput','Barang Uji'); q0=E("items.find(i=>i.name==='Barang Uji').qty")
-    click('#tbody button[data-act=inc]'); ok('tombol + stok',E("items.find(i=>i.name==='Barang Uji').qty")==q0+1)
-    click('#tbody button[data-act=dec]'); ok('tombol − stok',E("items.find(i=>i.name==='Barang Uji').qty")==q0)
-    click('#tbody button[data-act=cart]'); ok('tombol keranjang',E("cart.length")==1)
-    click('#tbody button[data-act=edit]'); ok('tombol edit -> form terisi',openm()==['crudModal'] and p.input_value('#cName')=='Barang Uji'); fill('#cName','Barang Uji 2'); click('#crudModal .btn-primary'); ok('simpan edit',E("items.some(i=>i.name==='Barang Uji 2')"))
-    fill('#qInput','Barang Uji 2'); click('#tbody button[data-act=del]'); ok('hapus -> konfirmasi',openm()==['confirmModal']); click('#confirmModal .btn:has-text("Batal")'); ok('batal hapus: barang tetap',E("items.some(i=>i.name==='Barang Uji 2')"))
-    click('#tbody button[data-act=del]'); click('#cfOk'); ok('konfirmasi hapus: barang hilang',not E("items.some(i=>i.name==='Barang Uji 2')"))
+    click(aksi_baris('inc'),first=True); ok('tombol + stok',E("items.find(i=>i.name==='Barang Uji').qty")==q0+1)
+    click(aksi_baris('dec'),first=True); ok('tombol − stok',E("items.find(i=>i.name==='Barang Uji').qty")==q0)
+    click(aksi_baris('cart'),first=True); ok('tombol keranjang',E("cart.length")==1)
+    click(aksi_baris('edit'),first=True); ok('tombol edit -> form terisi',openm()==['crudModal'] and p.input_value('#cName')=='Barang Uji'); fill('#cName','Barang Uji 2'); click('#crudModal .btn-primary'); ok('simpan edit',E("items.some(i=>i.name==='Barang Uji 2')"))
+    fill('#qInput','Barang Uji 2'); click(aksi_baris('del'),first=True); ok('hapus -> konfirmasi',openm()==['confirmModal']); click('#confirmModal .btn:has-text("Batal")'); ok('batal hapus: barang tetap',E("items.some(i=>i.name==='Barang Uji 2')"))
+    click(aksi_baris('del'),first=True); click('#cfOk'); ok('konfirmasi hapus: barang hilang',not E("items.some(i=>i.name==='Barang Uji 2')"))
     E("document.getElementById('qInput').value='';renderInventory()")
     # --- Kasir ---
     go('viewCart'); E("cart=[];renderCart()"); click('#modeInBtn'); ok('mode Restock',E("cartMode")=='IN'); click('#modeOutBtn'); ok('mode Jual',E("cartMode")=='OUT')

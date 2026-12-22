@@ -401,3 +401,38 @@ tbody tr.row-focus td{background:var(--accent-soft)!important;box-shadow:inset 3
 .bottom-nav .nav-indicator{position:absolute;left:0;bottom:5px;height:3px;border-radius:999px;background:var(--accent);opacity:.85;pointer-events:none;transition:transform .26s cubic-bezier(.22,.61,.36,1),width .26s cubic-bezier(.22,.61,.36,1)}
 @media(prefers-reduced-motion:reduce){.view.swipe-in-next,.view.swipe-in-prev{animation:none}.bottom-nav .nav-indicator{transition:none}}
 @media print{.view.swipe-in-next,.view.swipe-in-prev{animation:none}}
+
+/* Daftar Stok gaya folder kategori. Barang dikelompokkan dari field category yang sudah ada, jadi
+   kategori baru otomatis muncul sebagai folder baru tanpa migrasi data. Baris tabel tetap ada dan
+   bisa dipilih lewat tombol Tampilan. */
+.stock-view-switch{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:10px;margin-top:10px;border-top:1px dashed var(--border)}
+.stock-view-lbl{font:800 9.5px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+.view-chip{min-height:31px;padding:0 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text-2);font-size:10.5px;font-weight:800;cursor:pointer;touch-action:manipulation}
+.view-chip:hover{border-color:var(--accent-border);color:var(--accent)}
+.view-chip.active{border-color:var(--accent);background:var(--accent);color:var(--accent-contrast);box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 20%,transparent)}
+.view-chip-ghost{margin-left:auto;background:transparent}
+.folder-tree{display:flex;flex-direction:column;gap:8px;padding:10px}
+.folder-group{border:1px solid var(--border);border-radius:14px;background:var(--surface);overflow:hidden;transition:border-color .18s ease,box-shadow .18s ease}
+.folder-group.terbuka{border-color:var(--accent-border);box-shadow:0 3px 12px rgba(25,52,91,.045)}
+.folder-head{display:flex;align-items:center;gap:9px;width:100%;min-height:54px;padding:8px 12px;border:0;background:transparent;color:var(--text);text-align:left;cursor:pointer;font-family:inherit;touch-action:manipulation}
+.folder-head:hover{background:var(--surface-2)}
+.folder-chevron{width:13px;height:13px;flex:0 0 auto;color:var(--muted);transition:transform .18s ease}
+.folder-group.terbuka .folder-chevron{transform:rotate(90deg)}
+.folder-ico{width:30px;height:30px;flex:0 0 30px;color:var(--accent)}
+.folder-ico .badan{fill:currentColor;fill-opacity:.15;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+.folder-ico .depan{fill:var(--surface-2);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+.folder-ico .glif{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.folder-teks{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.folder-nama{font-size:12.5px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.folder-rinci{font-size:9.5px;color:var(--muted)}
+.folder-jumlah{flex:0 0 auto;padding:3px 9px;border:1px solid var(--accent-border);border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:10px;font-weight:850}
+.folder-isi{display:flex;flex-direction:column;gap:8px;padding:0 9px 9px;border-top:1px solid var(--border)}
+.folder-group:not(.terbuka) .folder-isi{display:none}
+.folder-item{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);transition:border-color .2s ease,box-shadow .2s ease}
+.folder-item.row-focus{border-color:var(--accent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.folder-item-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.folder-item-nama{font-size:12px;font-weight:780;color:var(--text);line-height:1.4}
+.folder-item-sku{font-size:9.5px;color:var(--muted)}
+.folder-item-meta{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.folder-item-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:7px;border-top:1px dashed var(--border)}
+@media(max-width:640px){.folder-tree{padding:8px}.folder-head{padding:8px 10px}.folder-item{padding:9px}}
