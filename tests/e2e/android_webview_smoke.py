@@ -161,7 +161,7 @@ def jalankan(klien, versi, halaman_url):
     ev("switchView('viewStock')")
     klien.tunggu(250)
     sebelum = ev(BARIS_STOK)
-    klien.klik('#openAddBtn')
+    klien.klik('#openAddBtn', cek="document.getElementById('crudModal').classList.contains('open')")
     klien.tunggu(300)
     klien.isi('#cName', 'Barang Emulator')
     klien.isi('#cSku', SKU_UJI)
@@ -170,7 +170,7 @@ def jalankan(klien, versi, halaman_url):
     klien.isi('#cSafeQty', '3')
     klien.isi('#cBuy', '11000')
     klien.isi('#cSell', '15000')
-    klien.klik('#crudForm button[type="submit"]')
+    klien.klik('#crudForm button[type="submit"]', cek=f"items.some(i => i.sku === '{SKU_UJI}')")
     klien.tunggu(500)
     tersimpan = ev(f"items.some(i => i.sku === '{SKU_UJI}')")
     if not tersimpan:
@@ -258,7 +258,7 @@ def jalankan(klien, versi, halaman_url):
         lewat('screenshot folder Stok gagal diambil', exc)
 
     # ---- Kolom Modal/Jual: angka 0 langsung hilang saat kolom ditekan ----
-    klien.klik('#openAddBtn')
+    klien.klik('#openAddBtn', cek="document.getElementById('crudModal').classList.contains('open')")
     klien.tunggu(400)
     awal_modal = ev("document.getElementById('cBuy').value")
     ev("document.getElementById('cBuy').focus()")
@@ -282,7 +282,7 @@ def jalankan(klien, versi, halaman_url):
     klien.isi('#cSku', SKU_HARGA)
     ev("(() => { const k = document.getElementById('cBuy'); k.focus(); k.value = ''; k.blur(); })()")
     klien.tunggu(200)
-    klien.klik('#crudForm button[type="submit"]')
+    klien.klik('#crudForm button[type="submit"]', cek=f"items.some(i => i.sku === '{SKU_HARGA}')")
     klien.tunggu(500)
     tersimpan_harga = ev(f"""(() => {{ const i = items.find(x => x.sku === '{SKU_HARGA}');
       return i ? {{ modal: i.buy_price, jual: i.sell_price }} : null; }})()""")
@@ -294,11 +294,15 @@ def jalankan(klien, versi, halaman_url):
        not [e for e in klien.galat_js() if 'crudModal' in e or 'buy_price' in e], klien.galat_js()[:2])
 
     # ---- Nama hanya spasi harus ditolak (regresi putaran 4) ----
-    klien.klik('#openAddBtn')
+    klien.klik('#openAddBtn', cek="document.getElementById('crudModal').classList.contains('open')")
     klien.tunggu(300)
     klien.isi('#cName', '     ')
-    klien.klik('#crudForm button[type="submit"]')
-    klien.tunggu(400)
+    # Ketukan Simpan harus benar-benar sampai: kalau ketukan meleset, penolakan nama kosong akan
+    # tampak "lulus" padahal aplikasinya tidak pernah menerima ketukan itu.
+    TOLAK_NAMA_KOSONG = "document.getElementById('toast').textContent.includes('wajib diisi')"
+    klien.klik('#crudForm button[type="submit"]', cek=TOLAK_NAMA_KOSONG)
+    klien.tunggu(300)
+    ok('ketukan Simpan diterima aplikasi walau nama hanya spasi', ev(TOLAK_NAMA_KOSONG), keadaan_modal(klien))
     ok('nama hanya spasi ditolak dan modal tetap terbuka', ev("document.getElementById('crudModal').classList.contains('open')"))
     ok('tidak ada barang tanpa nama yang masuk daftar', ev("!items.some(i => !String(i.name).trim())"))
     ev("closeModal('crudModal')")

@@ -36,6 +36,28 @@
         });
       };
 
+      // Di WebView Android, ketukan bisa hilang kalau isi daftar digambar ulang tepat setelah jari
+      // menekan: peristiwa "click" tidak pernah sampai ke tombol yang ditekan, sehingga tombolnya
+      // tampak tidak bereaksi walaupun sudah ditekan. Karena itu nilai tombol dicatat saat jari
+      // MENEKAN, lalu dijalankan saat jari MENGANGKAT, selama jarinya tidak menggeser layar
+      // (menggulir baris tombol tetap aman karena geseran lebih dari 14 piksel diabaikan).
+      const pasangAksiKetuk = (pemilih, ambilNilai, jalankan) => {
+        const GERAK_MAKS = 14;
+        let catat = null;
+        document.addEventListener('pointerdown', (e) => {
+          if (e.button) { catat = null; return; }
+          const el = e.target && e.target.closest ? e.target.closest(pemilih) : null;
+          catat = el ? { x: e.clientX, y: e.clientY, nilai: ambilNilai(el) } : null;
+        }, true);
+        document.addEventListener('pointerup', (e) => {
+          const c = catat; catat = null;
+          if (!c || c.nilai == null) return;
+          if (Math.abs(e.clientX - c.x) > GERAK_MAKS || Math.abs(e.clientY - c.y) > GERAK_MAKS) return;
+          jalankan(c.nilai);
+        }, true);
+        document.addEventListener('pointercancel', () => { catat = null; }, true);
+      };
+
       // Pola sorotan disusun sekali per kata kunci, bukan sekali per baris/kolom (daftar bisa ribuan baris).
       const hlCache = new Map();
       const hlPattern = (term) => {
