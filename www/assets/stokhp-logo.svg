@@ -1,6 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="StokHP">
-  <rect width="64" height="64" rx="17" fill="#172941"/>
-  <rect x="21" y="9" width="22" height="46" rx="6" fill="none" stroke="#fff" stroke-width="3.2"/>
-  <path d="M27 23h10M27 30h10M27 37h7" fill="none" stroke="#74e3ea" stroke-width="3" stroke-linecap="round"/>
-  <path d="M29 47h6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Stoky">
+  <title>Stoky</title>
+  <defs>
+    <linearGradient id="stoky-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#24466f"/>
+      <stop offset=".6" stop-color="#172941"/>
+      <stop offset="1" stop-color="#0e1b2c"/>
+    </linearGradient>
+    <radialGradient id="stoky-glow" cx=".28" cy=".18" r=".72">
+      <stop offset="0" stop-color="#74e3ea" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#74e3ea" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#stoky-bg)"/>
+  <rect width="64" height="64" rx="16" fill="url(#stoky-glow)"/>
+  <rect x="1.75" y="1.75" width="60.5" height="60.5" rx="14.25" fill="none" stroke="#74e3ea" stroke-opacity=".35" stroke-width="1.5"/>
+  <path d="M32 15 L51 24.5 L32 34 L13 24.5 Z" fill="#74e3ea"/>
+  <path d="M13 24.5 L32 34 L32 52 L13 42.5 Z" fill="#ffffff" fill-opacity=".94"/>
+  <path d="M51 24.5 L32 34 L32 52 L51 42.5 Z" fill="#ffffff" fill-opacity=".55"/>
 </svg>

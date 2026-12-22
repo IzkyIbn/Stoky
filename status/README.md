@@ -20,6 +20,10 @@ yang terbaru berlaku. Jangan menghapus catatan lama; kalau sebuah temuan sudah b
 
 ## Isi catatan
 
+- `2026-12-22-putaran-12-modernisasi-tampilan-v2.md` — putaran 12: lapisan tampilan v2.0
+  "Stoky Neo" (`www/css/neo-v2.css`, 16 token + 8 keyframes), mark merek kubus di 4 tempat
+  dan 6 vektor Android, gerak hemat yang patuh gerak minimal; `www/css/styles.css` dibiarkan
+  identik dengan `main`.
 - `2026-12-22-putaran-11-aksesibilitas-dan-linter.md` — putaran 11: audit aksesibilitas peramban
   (nama kontrol & label kolom) 16 temuan -> 0, penjaga statis berkas tampilan, dan linter ringan
   skrip aplikasi; keduanya ikut `npm test` dan CI bertahap.

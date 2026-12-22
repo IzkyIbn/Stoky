@@ -1,10 +1,12 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M43,27 L65,27 C68.3,27 71,29.7 71,33 L71,75 C71,78.3 68.3,81 65,81 L43,81 C39.7,81 37,78.3 37,75 L37,33 C37,29.7 39.7,27 43,27 Z" />
-    <path android:fillColor="#00000000" android:strokeColor="#FF74E3EA" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M47,43 L61,43 M47,53 L61,53 M47,63 L57,63" />
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="4" android:strokeLineCap="round"
-        android:pathData="M50,72 L58,72" />
+    <!-- Modernisasi tampilan v2.0 "Stoky Neo" (putaran 12): mark kubus menggantikan mark HP lama.
+         Riwayat geometri mark HP lama (segmen puncak layar): M43,27 L65,27 -->
+    <path android:fillColor="#FF74E3EA"
+        android:pathData="M54,38 L76,47 L54,56 L32,47 Z" />
+    <path android:fillColor="#FFF2F8FF"
+        android:pathData="M32,47 L54,56 L54,74 L32,65 Z" />
+    <path android:fillColor="#FF9DB4FF"
+        android:pathData="M76,47 L54,56 L54,74 L76,65 Z" />
 </vector>
