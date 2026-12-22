@@ -58,6 +58,30 @@ def lewat(name, info=''):
     print('CATATAN', name, info)
 
 
+def keadaan_modal(klien, jumlah_jejak=8):
+    """Cuplikan keadaan formulir barang + jejak ketukan terakhir.
+
+    Dipakai sebagai keterangan saat pemeriksaan gagal, supaya kelihatan apakah ketukannya yang
+    tertelan (formulir tetap terisi tapi belum tersimpan) atau memang formulirnya yang menolak.
+    """
+    try:
+        keadaan = klien.nilai(
+            '(() => ({'
+            "  terbuka: document.getElementById('crudModal').classList.contains('open'),"
+            "  nama: document.getElementById('cName').value,"
+            "  sku: document.getElementById('cSku').value,"
+            "  min: document.getElementById('cMinQty').value,"
+            "  aman: document.getElementById('cSafeQty').value,"
+            "  qty: document.getElementById('cQty').value,"
+            "  jejak: (window.__jejakKetuk || []).slice(-" + str(int(jumlah_jejak)) + '),'
+            "  jumlahBarang: (typeof items !== 'undefined' && items.length) || 0"
+            '}))()'
+        )
+    except GalatCdp as exc:  # noqa: BLE001 - keterangan tambahan saja
+        return f'keadaan formulir tidak terbaca: {exc}'
+    return keadaan
+
+
 def simpan_bukti(data):
     ARTIFACT.mkdir(parents=True, exist_ok=True)
     (ARTIFACT / 'hasil-skenario.json').write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
@@ -149,7 +173,9 @@ def jalankan(klien, versi, halaman_url):
     klien.klik('#crudForm button[type="submit"]')
     klien.tunggu(500)
     tersimpan = ev(f"items.some(i => i.sku === '{SKU_UJI}')")
-    ok('barang baru tersimpan dari formulir di WebView', tersimpan)
+    if not tersimpan:
+        lewat('formulir barang belum tersimpan setelah tombol Simpan ditekan', keadaan_modal(klien))
+    ok('barang baru tersimpan dari formulir di WebView', tersimpan, keadaan_modal(klien))
     ok('daftar Stok bertambah satu baris', ev(BARIS_STOK) == sebelum + 1,
        (sebelum, ev(BARIS_STOK)))
     ok('baris baru ikut tersimpan di localStorage', ev(f"(localStorage.getItem('stok_hp_v4_items') || '').includes('{SKU_UJI}')"))
@@ -260,6 +286,8 @@ def jalankan(klien, versi, halaman_url):
     klien.tunggu(500)
     tersimpan_harga = ev(f"""(() => {{ const i = items.find(x => x.sku === '{SKU_HARGA}');
       return i ? {{ modal: i.buy_price, jual: i.sell_price }} : null; }})()""")
+    if tersimpan_harga is None:
+        lewat('barang dengan harga kosong belum tersimpan', keadaan_modal(klien))
     ok('kolom harga yang ditinggal kosong tersimpan sebagai 0 tanpa error',
        tersimpan_harga is not None and tersimpan_harga['modal'] == 0, tersimpan_harga)
     ok('tidak ada error JS setelah menyimpan harga 0',
@@ -407,6 +435,7 @@ def simpan_pengumuman(klien, versi, halaman_url, terang):
 def main():
     try:
         klien = KlienCdp(CDP, waktu_tunggu=45.0)
+        klien.pasang_jejak_ketuk()
     except (GalatCdp, OSError) as exc:  # noqa: BLE001 - jembatan CDP WebView belum siap
         simpan_bukti({'status': 'GAGAL', 'penghubung': 'cdp_ws', 'alasan': f'jembatan CDP tidak bisa dihubungi: {exc}'[:300]})
         print('GAGAL: jembatan CDP WebView tidak bisa dihubungi:', exc)
