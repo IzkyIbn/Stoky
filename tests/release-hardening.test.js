@@ -16,10 +16,20 @@ const iconVerifyScript = path.join(root, 'scripts/verify-apk-icon-resources.sh')
 const signingSource = fs.readFileSync(signingScript, 'utf8');
 const configSource = fs.readFileSync(path.join(root, 'www/js/01-config.js'), 'utf8');
 const injectScript = path.join(root, 'scripts/inject-ai-token.mjs');
+const berkasVersi = fs.readFileSync(path.join(root, 'android/version.properties'), 'utf8');
+
+// Nomor versi hanya boleh ada di android/version.properties, lalu dibaca Gradle dan ditimpa
+// workflow rilis. build.gradle tidak boleh lagi menyimpan angka versi sendiri.
+assert.match(berkasVersi, /^versionCode=100005$/m);
+assert.match(berkasVersi, /^versionName=1\.6-release\.5\.1$/m);
+assert.match(gradle, /rootProject\.file\("version\.properties"\)/);
+assert.match(gradle, /versionCode versiCode\.toInteger\(\)/);
+assert.match(gradle, /versionName versiName/);
+assert.doesNotMatch(gradle, /versionCode 100005/);
+assert.doesNotMatch(gradle, /versionName "1\.6-release\.5\.1"/);
+assert.match(gradle, /GradleException\("android\/version\.properties tidak ada/);
 
 // Release mode stays optimized and signs with protected GitHub Actions inputs.
-assert.match(gradle, /versionCode 100005/);
-assert.match(gradle, /versionName "1\.6-release\.5\.1"/);
 assert.match(gradle, /minifyEnabled true/);
 assert.match(gradle, /shrinkResources true/);
 assert.match(gradle, /proguard-android-optimize\.txt/);
@@ -34,7 +44,13 @@ assert.match(workflow, /node-version: 20/);
 assert.match(workflow, /workflow_dispatch:/);
 assert.match(workflow, /branches: \[main, master\]/);
 assert.match(workflow, /permissions:\n  contents: write/);
-assert.match(workflow, /VERSION_CODE=\$\(\(100005 \+ RUN_NUMBER\)\)/);
+assert.match(workflow, /sed -n 's\/\^versionCode=\/\/p' android\/version\.properties/);
+assert.match(workflow, /VERSION_CODE=\$\(\(DASAR_KODE \+ RUN_NUMBER\)\)/);
+assert.match(workflow, /name: Tulis versi run ini ke android\/version\.properties/);
+assert.match(workflow, /grep -qx "versionCode=\$\{VERSION_CODE\}" "\$F"/);
+assert.doesNotMatch(workflow, /sed -i -E "s\/versionCode/);
+assert.doesNotMatch(workflow, /sed -i -E "s\/versionCode/);
+assert.doesNotMatch(workflow, /sed -i -E "s\/versionName/);
 assert.match(workflow, /assembleRelease/);
 assert.doesNotMatch(workflow, /assembleDebug|apk\/debug\/app-debug\.apk|StokHP-debug/);
 assert.match(workflow, /applicationId proyek berubah/);
@@ -111,6 +127,7 @@ assert.ok(verifyPosition >= 0 && verifyPosition < uploadPosition, 'artifact must
 assert.ok(verifyPosition < releasePosition, 'GitHub Release must be created only after full APK verification');
 
 assert.match(panduan, /APK \\?\*\*release bertanda tangan release/);
+assert.match(panduan, /Satu-satunya sumber nomor versi APK adalah `android\/version\.properties`/);
 assert.match(panduan, /Settings → Secrets and variables → Actions/);
 assert.match(panduan, /bukan hanya tautan Full Changelog/);
 assert.match(panduan, /uninstall menghapus seluruh data lokal/);

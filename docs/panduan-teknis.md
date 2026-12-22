@@ -207,7 +207,7 @@ Urutan memanfaatkan SKU kategori/model yang cocok dan di bawah ambang stok lokal
 - Android menyerahkan permintaan kepada launcher default, yang meminta persetujuan pengguna. Aplikasi tidak bisa menambahkan ikon tanpa persetujuan. Jika launcher menolak/tidak mendukung pin, aplikasi memberi pesan yang jelas; jika pintasan sudah ada, aplikasi memberi tahu.
 - Pada Xiaomi 2201117TG yang terhubung saat revisi, perangkat melaporkan Android 16 / API 36 dan launcher default **Infinity-X Launcher** (`com.android.launcher3`). API pin shortcut tersedia di Android modern, tetapi dialog launcher dan penambahan pintasan belum bisa diuji langsung di perangkat ini; kompatibilitas aktual diperiksa saat tombol ditekan.
 - Tidak ada izin Android baru yang ditambahkan; manifest app tetap hanya meminta `INTERNET`.
-- Versi sumber APK: `1.6-release.5.1` (versionCode `100005`). APK Release final baru dapat diterbitkan setelah GitHub Actions memvalidasi signing key release.
+- Satu-satunya sumber nomor versi APK adalah `android/version.properties` (`versionName`, `versionCode`), yang dibaca Gradle untuk build lokal maupun tahap Android di CI. Workflow `Build Release APK` menimpa berkas itu dengan nomor run (`1.6.<nomor-run>.<percobaan>`) sebelum `assembleRelease`, lalu memeriksa versi di dalam APK. APK Release final baru dapat diterbitkan setelah GitHub Actions memvalidasi signing key release.
 
 ## Kebijakan SKU & Data Bersih
 

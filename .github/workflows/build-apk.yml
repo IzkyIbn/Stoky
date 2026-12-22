@@ -40,7 +40,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION_CODE=$((100005 + RUN_NUMBER))
+          # Nomor dasar versi hanya ada di android/version.properties, supaya tidak ada dua angka
+          # yang bisa berbeda antara build lokal, Gradle, dan rilis.
+          DASAR_KODE="$(sed -n 's/^versionCode=//p' android/version.properties | tr -d '[:space:]')"
+          case "$DASAR_KODE" in
+            ''|*[!0-9]*) echo "Gagal: versionCode dasar tidak sah di android/version.properties."; exit 1 ;;
+          esac
+          VERSION_CODE=$((DASAR_KODE + RUN_NUMBER))
           VERSION_NAME="1.6.${RUN_NUMBER}.${RUN_ATTEMPT}"
           APK_FILENAME="StokHP-${VERSION_NAME}.apk"
           RELEASE_TAG="v${VERSION_NAME}"
@@ -234,15 +240,21 @@ jobs:
             sed -i '/dependencies {/a \    implementation "com.google.mlkit:text-recognition:16.0.1"' "$G"
           fi
 
-      - name: Update versionName & versionCode
+      - name: Tulis versi run ini ke android/version.properties
         env:
           VERSION_NAME: ${{ steps.version.outputs.name }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           set -euo pipefail
-          G="android/app/build.gradle"
-          sed -i -E "s/versionCode[[:space:]]+[0-9]+/versionCode ${VERSION_CODE}/" "$G"
-          sed -i -E "s/versionName[[:space:]]+\"[^\"]+\"/versionName \"${VERSION_NAME}\"/" "$G"
+          # Versi tidak lagi disunting di dalam build.gradle: berkas ini satu-satunya sumbernya,
+          # dan Gradle membacanya saat konfigurasi.
+          F="android/version.properties"
+          test -f "$F" || { echo "Gagal: $F tidak ada sehingga nomor versi rilis tidak bisa disetel."; exit 1; }
+          printf '# Ditulis workflow Build Release APK untuk run ini.\nversionCode=%s\nversionName=%s\n' \
+            "$VERSION_CODE" "$VERSION_NAME" > "$F"
+          grep -qx "versionCode=${VERSION_CODE}" "$F" || { echo "Gagal: versionCode tidak masuk ke $F."; exit 1; }
+          grep -qx "versionName=${VERSION_NAME}" "$F" || { echo "Gagal: versionName tidak masuk ke $F."; exit 1; }
+          echo "PASS: $F memakai versionCode ${VERSION_CODE} dan versionName ${VERSION_NAME}."
 
       - name: Suntikkan token Worker AI saat build (dari GitHub Secrets)
         env:
