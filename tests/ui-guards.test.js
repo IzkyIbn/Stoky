@@ -113,7 +113,9 @@ const blok = (sel) => {
   });
   await test('skrip skenario emulator memakai klien CDP sendiri dan tidak punya jalan pintas SKIP', () => {
     assert.match(smoke, /STOKY_CDP/);
-    assert.match(smoke, /from cdp_ws import GalatCdp, KlienCdp/);
+    // Daftar kelas yang diimpor boleh bertambah (mis. GalatSambungan untuk galat transport);
+    // yang dijaga adalah kliennya tetap dari cdp_ws, bukan pustaka luar.
+    assert.match(smoke, /from cdp_ws import [A-Za-z, ]*KlienCdp/);
     assert.match(smoke, /screencap|tangkapan_layar/);
     // Komentar boleh menjelaskan alasan historisnya, jadi yang diperiksa hanya baris kode.
     const kodeSmoke = smoke.split('\n').filter((baris) => !baris.trim().startsWith('#')).join('\n');
@@ -122,6 +124,17 @@ const blok = (sel) => {
     assert.match(smoke, /daftar saran tidak menutupi chip filter/);
     assert.match(smoke, /minimal 44 px/);
     assert.match(smoke, /if __name__ == '__main__':/);
+  });
+  await test('pengulangan skenario emulator hanya untuk galat transport, bukan kegagalan aplikasi', () => {
+    // Jembatan DevTools di emulator bisa putus sendiri; itu bukan tanda aplikasinya salah. Fakta
+    // putus ditandai di bukti, dan hanya penanda itulah yang boleh memicu percobaan kedua.
+    assert.match(smoke, /'galat_transport': TRANSPORT\[0\]/);
+    assert.match(smoke, /TRANSPORT\[0\] = True/);
+    const tahap = workflowEmulator.split('uji-emulator:')[1].split('ringkas:')[0];
+    assert.match(tahap, /"galat_transport": true/);
+    assert.match(tahap, /percobaan 2/);
+    assert.match(tahap, /ram-size: 4096M/);
+    assert.match(tahap, /pm disable-user --user 0 com\.google\.android\.gms/);
   });
   await test('klien CDP emulator hanya memakai modul bawaan Python', () => {
     assert.match(cdp, /class KlienCdp/);
