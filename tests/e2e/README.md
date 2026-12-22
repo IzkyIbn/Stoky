@@ -6,17 +6,17 @@ Uji browser opsional (Python + Playwright, Chromium). Bukan bagian dari `npm tes
     python3 tests/e2e/all_buttons.py 1280   # desktop
     python3 tests/e2e/all_buttons.py 390    # lebar HP
 - `python3 tests/e2e/search_cost.py`  # harga modal di pencarian, debounce, batas kartu
+- `python3 tests/e2e/backup_restore.py` # cadangan/pulihkan + audit semua tombol (ikut CI Tahap 2)
 - `python3 tests/e2e/tab_nyangkut.py` # tab, nota filter, dan pil indikator (folder & tabel)
-- `python3 tests/e2e/ketukan_digambar_ulang.py` # ketukan yang tertelan saat daftar digambar ulang
 
-`ketukan_digambar_ulang.py` menjaga perbaikan Issue #15: tombol +1/-1, kasir, judul folder, baris
-keranjang, dan "Kelola Stok" harus tetap bekerja walau daftarnya digambar ulang atau tata letaknya
-bergeser antara jari menekan dan mengangkat. Selain tiga perlakuan itu, berkas ini juga mengirim
-urutan tekan-ulang-angkat yang berhenti di pointerup tanpa click, meniru WebView Android: pada
-kode sebelum perbaikan, seluruh pemeriksaan itu gagal (tanpa perbaikan, satu ketukan hanya
-dikerjakan lewat peristiwa click). Uji yang sama memastikan satu ketukan tidak dihitung dua kali
-dan ketukan cepat berturut-turut atau aktivasi lewat papan tuts tetap dihitung. Alamat situs bisa
-diarahkan dengan `STOKY_WEB` (mis. ke salinan versi lama untuk memastikan uji ini memang bisa gagal).
+Di akhir `backup_restore.py` ada audit semua tombol: setiap tombol diberi penanda `data-audit`
+saat identitasnya dibaca, lalu elemennya dicari ulang tepat sebelum diklik. Cara ini menggantikan
+penomoran urut hasil `querySelectorAll('button')` yang mudah meleset karena satu aksi sering
+menggambar ulang daftar, sehingga audit lama melaporkan kegagalan palsu ("Cannot read properties of
+undefined"). Tombol yang hilang/nonaktif setelah render ulang, atau milik modal yang tertutup,
+dilewati dengan alasan yang dicetak; tombol tanpa nama aksesibel tetap dilaporkan sebagai
+kegagalan. Pesan bawaan peramban "An invalid form control with name=... is not focusable" yang
+muncul saat audit menekan tombol Simpan modal tertutup tidak dihitung sebagai galat aplikasi.
 
 Daftar Stok punya dua tampilan: folder per kategori (bawaan) dan tabel datar. Keduanya memakai
 penanda `data-row-id` yang sama, jadi uji di atas menghitung baris dan menyorot baris tujuan lewat

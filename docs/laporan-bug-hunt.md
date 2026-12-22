@@ -5,8 +5,8 @@ Dokumen ini merangkum hasil audit bug, perbaikan, dan pengoptimalan pada aplikas
 ## 1. Ringkasan
 
 - Audit menemukan **13 temuan**: 1 tinggi, 6 sedang, 6 rendah. Tidak ada temuan kritis.
-- **12 temuan diperbaiki** dengan perubahan minimal (BUG-01 s.d. BUG-12), masing-masing punya uji regresi.
-- **1 temuan sengaja tidak diperbaiki** (BUG-13) karena nomor versi memang ditulis ulang oleh workflow saat build.
+- **13 temuan diperbaiki** dengan perubahan minimal (BUG-01 s.d. BUG-13), masing-masing punya uji regresi.
+- BUG-13 semula ditahan; sekarang diperbaiki lewat satu sumber nomor versi `android/version.properties` (isu #17).
 - Setelah perbaikan dan pengoptimalan: `npm test` hijau — **137 lulus / 0 gagal** (`tests/run-tests.js`), **26 lulus / 0 gagal** (`tests/sku-utils.test.js`), plus uji release-hardening dan permissions lulus.
 
 ## 2. Daftar bug dan status perbaikan
@@ -25,11 +25,11 @@ Dokumen ini merangkum hasil audit bug, perbaikan, dan pengoptimalan pada aplikas
 | BUG-10 | rendah | Field merek pada form barang tidak dirapikan spasi sehingga merek ".." kembar | `www/js/05-export-settings.js` | diperbaiki |
 | BUG-11 | rendah | Pilihan pemisah kolom CSV tidak punya efek yang terlihat pengguna | `www/js/05-export-settings.js` | diperbaiki |
 | BUG-12 | rendah | Field CSV berapit kutip yang diawali spasi terbaca sebagai kolom terpisah | `www/js/csv-utils.js` | diperbaiki |
-| BUG-13 | rendah | `versionCode`/`versionName` di `android/app/build.gradle` selalu tertinggal dari nomor rilis | `.github/workflows/build-apk.yml` menulis ulang nilainya tiap build | tidak diperbaiki (lihat catatan) |
+| BUG-13 | rendah | `versionCode`/`versionName` di `android/app/build.gradle` selalu tertinggal dari nomor rilis | `android/version.properties` jadi satu sumber versi; workflow rilis menimpa berkas itu, bukan menyunting Gradle | diperbaiki |
 
 ### Catatan BUG-13
 
-Workflow `Build Release APK` menulis `versionCode` dan `versionName` sendiri dari nomor run sebelum `assembleRelease`, jadi nilai di berkas Gradle hanya nilai cadangan untuk build lokal. Mengubahnya tidak memperbaiki perilaku apa pun dan justru berisiko bentrok saat merge dengan perubahan lain, jadi dibiarkan apa adanya.
+Sebelumnya workflow `Build Release APK` menyunting `versionCode`/`versionName` di dalam `android/app/build.gradle` dengan `sed`, sehingga ada dua tempat menulis versi dan angka di Gradle selalu tertinggal dari nomor rilis. Sekarang nomor versi hanya ada di `android/version.properties`: Gradle membacanya (dan gagal dengan pesan jelas kalau berkas itu hilang atau isinya tidak sah), sementara workflow rilis menuliskan nomor run ke berkas yang sama sebelum `assembleRelease`, lalu memeriksa versi di dalam APK seperti biasa. Tidak ada lagi angka versi di `build.gradle`.
 
 ## 3. Hasil pengujian setelah perbaikan
 
@@ -137,4 +137,4 @@ Putaran ini menutup sisa yang dilaporkan pada §7 tanpa mengubah perilaku aplika
 
 - Branch: `chore/rapikan-rujukan-id` dari `main` `daf714a`; pull request [#10](https://github.com/IzkyIbn/Stoky/pull/10) berisi commit, catatan uji, dan hasil `CI Bertahap`.
 - Merge ke `main` menunggu lampu hijau pemilik repo. Setiap push ke `main` memicu `Build Release APK`, jadi merge putaran ini akan menerbitkan rilis tersendiri walau isi aplikasinya sama dengan v1.6.22.1.
-- Usulan yang belum diputuskan: memberi `paths-ignore` pada `Build Release APK` supaya perubahan dokumen/uji saja tidak menerbitkan APK baru. Usulan ini belum dijalankan karena mengubah perilaku rilis yang sekarang.
+- `paths-ignore` pada `Build Release APK` sempat diusulkan di sini dan belum diputuskan; putaran berikutnya menjalankannya (isu #18, PR [#19](https://github.com/IzkyIbn/Stoky/pull/19)) sehingga perubahan dokumen/status/uji tidak lagi menerbitkan APK baru.

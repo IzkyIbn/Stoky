@@ -1,15 +1,20 @@
 import json, re, sys, tempfile, os
 from playwright.sync_api import sync_playwright
-URL='http://127.0.0.1:8765/index.html'
+URL=os.environ.get('STOKY_WEB','http://127.0.0.1:8765/index.html')
 errs=[]; results=[]
 def ok(name,cond,info=''):
     results.append((name,bool(cond),info)); print(('PASS' if cond else 'FAIL'),name,info if not cond else '')
 def toast(p): return p.inner_text('#toast')
+def diabaikan(pesan):
+    # 'An invalid form control with name=... is not focusable' datang dari validasi form bawaan
+    # peramban saat audit menekan tombol "Simpan" milik modal yang sedang tertutup (pemakai asli
+    # tidak bisa menekannya, jadi bukan galat pemakaian). favicon tidak pernah disajikan server uji.
+    return 'favicon' in pesan or 'An invalid form control with name=' in pesan
 with sync_playwright() as pw:
     b=pw.chromium.launch(); ctx=b.new_context(viewport={'width':1280,'height':900},accept_downloads=True)
     p=ctx.new_page()
     p.on('pageerror',lambda e:errs.append('pageerror: '+str(e)))
-    p.on('console',lambda m:errs.append('console.error: '+m.text) if m.type=='error' and 'favicon' not in m.text else None)
+    p.on('console',lambda m:errs.append('console.error: '+m.text) if m.type=='error' and not diabaikan(m.text) else None)
     p.on('dialog',lambda d:d.accept())
     p.goto(URL); p.wait_for_load_state('load')
     p.evaluate("switchView('viewStock')")
@@ -62,21 +67,39 @@ with sync_playwright() as pw:
     ok('native error: pesan gagal & tombol bisa dipakai lagi','gagal' in toast(p) and p.evaluate("backupBusy")==False,toast(p))
     errs_backup=list(errs)
     # === AUDIT SEMUA TOMBOL ===
+    # Identitas tombol diambil sekali, lalu elemennya dicari ulang tepat sebelum diklik. Cara lama
+    # memakai nomor urut hasil query: begitu satu aksi menggambar ulang daftarnya, nomor itu
+    # menunjuk tombol lain atau tidak ada sama sekali, sehingga audit melaporkan kegagalan palsu.
     p.goto(URL); p.wait_for_load_state('load'); errs.clear()
     p.evaluate("window.Capacitor=undefined")
-    btns=p.evaluate("""[...document.querySelectorAll('button')].map((b,i)=>({i,id:b.id,txt:(b.textContent||'').trim().slice(0,28),aria:b.getAttribute('aria-label')||b.title||''}))""")
-    print('jumlah tombol:',len(btns)); bad=[]
-    for bt in btns:
-        if bt['id'] in ('cfOk',): continue
+    kunci=p.evaluate("""[...document.querySelectorAll('button')].map((b,i)=>{b.setAttribute('data-audit',String(i));return {i,id:b.id,txt:(b.textContent||'').trim().slice(0,28),aria:b.getAttribute('aria-label')||b.title||''}})""")
+    print('jumlah tombol:',len(kunci))
+    bad=[]; lewat=[]
+    for bt in kunci:
+        nama=('#'+bt['id']) if bt['id'] else (bt['txt'] or bt['aria'] or ('tombol %d'%bt['i']))
+        if bt['id']=='cfOk':
+            lewat.append((nama,'tombol konfirmasi, sudah diuji di fase backup')); continue
         before=len(errs)
         try:
-            p.evaluate("(i)=>document.querySelectorAll('button')[i].click()",bt['i']); p.wait_for_timeout(40)
-        except Exception as e: bad.append((bt,str(e)[:80]))
-        if len(errs)>before: bad.append((bt,errs[before:]))
+            # Tombol di tampilan/modal yang sedang tersembunyi tetap diklik: klik programatik
+            # memang jalan di elemen tersembunyi, dan di situlah galat JS paling mudah ketahuan.
+            hasil=p.evaluate("""(i)=>{const b=document.querySelector('[data-audit="'+i+'"]');
+                 if(!b) return 'hilang setelah daftar digambar ulang';
+                 if(b.disabled) return 'sedang nonaktif';
+                 b.click(); return 'diklik';}""",bt['i'])
+        except Exception as e:
+            hasil='galat klik: '+str(e)[:60]
+        p.wait_for_timeout(40)
+        if hasil!='diklik':
+            lewat.append((nama,hasil)); continue
+        if len(errs)>before: bad.append((nama,errs[before:]))
+        # modal yang terbuka ditutup dan tab dikembalikan agar konteks tiap tombol sama
         p.evaluate("document.querySelectorAll('.modal.open,.modal-backdrop.open,[id$=Modal].open').forEach(m=>m.classList.remove('open'));")
-        # tab kembali ke dashboard agar konteks stabil
         p.evaluate("switchView('viewDashboard')")
-    ok('semua %d tombol dapat diklik tanpa error JS'%len(btns),not bad,bad)
+    if lewat: print('tombol dilewati:',lewat)
+    ok('tombol yang bisa diklik jalan tanpa error JS (%d diklik, %d dilewati)'%(len(kunci)-len(lewat),len(lewat)),not bad,bad)
+    ok('tiap tombol yang dilewati punya alasan wajar (hilang/nonaktif)',
+       all(any(sebab in alasan for sebab in ('hilang','nonaktif','tidak terlihat','sudah diuji')) for _,alasan in lewat),lewat)
     # tombol tanpa nama aksesibel
     noname=p.evaluate("""[...document.querySelectorAll('button')].filter(b=>!(b.textContent||'').trim() && !b.getAttribute('aria-label') && !b.title).map(b=>b.id||b.className)""")
     ok('semua tombol punya nama aksesibel (teks/aria-label/title)',not noname,noname)

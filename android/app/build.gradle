@@ -5,6 +5,21 @@ def releaseKeystorePassword = System.getenv("STOKY_KEYSTORE_PASSWORD")
 def releaseKeyAlias = System.getenv("STOKY_KEY_ALIAS")
 def releaseKeyPassword = System.getenv("STOKY_KEY_PASSWORD")
 
+// Nomor versi ditulis sekali saja di android/version.properties: dibaca di sini untuk build
+// lokal, dan ditimpa workflow rilis dengan nomor run saat menerbitkan APK. Tidak ada nilai
+// cadangan berupa angka di berkas ini, supaya tidak pernah ada dua versi yang bisa berbeda.
+def berkasVersi = rootProject.file("version.properties")
+if (!berkasVersi.exists()) {
+    throw new GradleException("android/version.properties tidak ada; nomor versi APK hanya ada di berkas itu.")
+}
+def propertiVersi = new Properties()
+berkasVersi.withInputStream { propertiVersi.load(it) }
+def versiCode = propertiVersi.getProperty("versionCode")?.trim()
+def versiName = propertiVersi.getProperty("versionName")?.trim()
+if (!versiCode?.isInteger() || !versiName) {
+    throw new GradleException("android/version.properties harus memuat versionCode (angka) dan versionName.")
+}
+
 android {
     namespace "com.stoky.kyy"
     compileSdk rootProject.ext.compileSdkVersion
@@ -12,8 +27,8 @@ android {
         applicationId "com.stoky.kyy"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 100005
-        versionName "1.6-release.5.1"
+        versionCode versiCode.toInteger()
+        versionName versiName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
