@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kebijakan jaringan Stoky.
+
+     Aplikasi hanya bicara lewat HTTPS:
+       * cleartextTrafficPermitted="false" memblokir semua alamat http:// sehingga teks nota tidak
+         pernah dikirim tanpa enkripsi;
+       * trust-anchors hanya memuat sertifikat sistem, bukan sertifikat yang dipasang pengguna,
+         supaya sambungan ke Worker AI tidak bisa disadap lewat sertifikat buatan di jaringan
+         yang tidak aman.
+
+     Worker AI milik pemilik aplikasi (divine-river-db90.ibnusholeh152.workers.dev) didaftarkan
+     terpisah agar aturan HTTPS-nya tegas terbaca. Alamat Worker juga dipakai app versi ini di
+     www/js/01-config.js (AI_ENDPOINT). Tidak ada kunci rahasia di dalam berkas ini. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">divine-river-db90.ibnusholeh152.workers.dev</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

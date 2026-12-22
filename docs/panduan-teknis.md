@@ -126,6 +126,49 @@ Pemeriksaan yang sama berlaku untuk semua jalur:
 - Bila alat Google Search ditolak atau kuotanya habis, pemeriksaan berjalan dengan pengetahuan model saja dan status menyebut "tanpa pencarian web".
 - Satu analisis memeriksa maksimal 300 tipe unik (5 permintaan x 60).
 
+## Pengaturan "Kaca & warna" (putaran #35)
+
+Di Pengaturan, kartu **Kaca & warna** mengatur rupa lapisan kaca dan warna aksen aplikasi. Semua pilihan
+disimpan lokal di perangkat/browser itu saja (tidak ikut backup JSON) dan langsung berlaku tanpa memuat ulang
+halaman:
+
+- **Tingkat kaca**: Tinggi, Sedang, Ringan, Mati. Tiap tingkat hanya mengganti token `--kaca-a` dan
+  `--kaca-blur`, jadi keburaman kartu berubah seragam tanpa mengubah tata letak. Tingkat **Mati** membuat latar
+  pekat dan tanpa buram, juga berguna untuk perangkat lambat.
+- **Aksen warna**: 4 preset (Biru, Teal, Ungu, Hijau) sebagai blok CSS `html[data-warna="..."]` beserta varian
+  tema gelapnya, plus **pilih warna manual**. Warna manual dihitung saat itu juga: digeser menuju sisi yang aman
+  sampai kontrasnya memenuhi ambang (aksen >= 5.2:1 di atas permukaan tema, aksen kuat >= 5.6:1 terang / 6.8:1
+  gelap, tiap titik gradasi tombol utama >= 4.6:1 dengan warna teksnya). Tombol **Kembali ke biru** menghapus
+  simpanan warna manual.
+- **Hormat preferensi sistem**: aturan `@media print` menghilangkan buram kaca agar cetakan tetap rapi, dan
+  `@media (prefers-reduced-motion: reduce)` mematikan transisi. Tema gelap mengikuti mode sistem maupun pilihan
+  manual seperti sebelumnya.
+- Pilihan aksen bisa dipindah dengan tombol panah/Home/End (peran `radio` dengan tabindex bergilir), jadi tetap
+  bisa dipakai tanpa menyentuh layar.
+
+Penjaga otomatis: `scripts/lint-tampilan-v3.mjs` memeriksa aturan CSS (setiap tingkat kaca ada, aturan gelap
+mengikuti pola yang sama, tanpa warna lepas), `tests/tampilan-v3.test.js` menguji CSS + logika pemilihan warna
+(dengan DOM tiruan), dan `tests/e2e/audit_kaca_warna.py` mengukur keadaan nyata di peramban (4 tingkat x 4 aksen
+x 2 tema, warna manual, cetak, gerak hemat, sakelar OCR) lalu menyimpan tangkapan layar sebagai bukti.
+
+## OCR pintar: bawaan di perangkat, bantuan awan hanya bila kamu nyalakan
+
+Aplikasi menambah satu sakelar **Bantuan OCR awan** di Pengaturan (peran `switch`, bawaan **nonaktif**):
+
+- **Bawaan (nonaktif)**: pembacaan nota berjalan penuh di perangkat (ML Kit di APK, Tesseract di browser).
+  Tidak ada foto yang dikirim ke Worker saat sakelar mati, dan tidak ada biaya kuota AI.
+- **Saat dinyalakan**: bila hasil baca di perangkat dianggap lemah (mis. baris terbaca kurang dari ambang,
+  atau ada foto yang gagal), satu kiriman dikirim ke Worker `AI_ENDPOINT` untuk menambah baris. Kiriman itu hanya
+  memuat foto yang sedang dibaca (`imageCandidates`/`imageData`/`imageOcrTexts`), bukan seluruh data stok. Hasil
+  awan hanya dipakai bila menambah baris baru; kegagalan jaringan tidak menghapus hasil perangkat.
+- **Catatan privasi & biaya**: foto nota keluar dari perangkat hanya saat sakelar menyala. Kuota/kunci Gemini ada
+  di sisi Worker (`docs/worker-ai-keys.md`), **tidak ada kunci rahasia di dalam APK**. Tangkapan layar pada
+  pengujian dipakai sebagai bukti dan bukan data toko Kyy.
+- **Kebijakan jaringan**: APK memakai `network_security_config.xml` (dua salinan: `android/app/src/main/res/xml/`
+  dan `android-native/res/xml/`) yang melarang cleartext (`cleartextTrafficPermitted="false"`), hanya memercayai
+  sertifikat sistem, dan hanya mengizinkan domain Worker yang dikonfigurasi. Manifest menyambungkannya tanpa izin
+  baru. Fitur inti stok/keranjang/catatan tetap offline-first.
+
 ## AI online (Cloudflare Worker v9 + Gemini)
 Paket ini menyertakan Worker **v9** di `worker.js` dan `www/worker/worker.js`; keduanya identik. Versi ini mendukung banyak kunci Gemini sekaligus (rotasi + pindah kunci otomatis + opsi paralel); panduan memasang kuncinya ada di [`docs/worker-ai-keys.md`](worker-ai-keys.md). Untuk mengaktifkan pembacaan nota dan verifikasi merek/tipe HP:
 1. Di Cloudflare Dashboard, buka Worker yang alamatnya dikonfigurasi sebagai `AI_ENDPOINT` di `www/js/01-config.js`, lalu ganti kodenya dengan salah satu salinan `worker.js` dari paket ini dan pilih **Deploy**.

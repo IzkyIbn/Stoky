@@ -98,6 +98,12 @@ jobs:
           set -euo pipefail
           node scripts/lint-www.mjs
 
+      - name: Periksa kesepakatan kaca & warna dan OCR pintar
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/lint-tampilan-v3.mjs
+
   # ------------------------------------------------- Tahap 2: uji paralel (3 runner)
   test-js:
     name: Tahap 2 · Uji logika aplikasi
@@ -235,6 +241,28 @@ jobs:
           python3 tests/e2e/audit_tampilan.py || STATUS=1
           kill "$SERVER" 2>/dev/null || true
           exit $STATUS
+
+      - name: Audit fitur kaca & warna (4 tingkat kaca, 4 aksen, warna manual)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8765 --directory www &
+          SERVER=$!
+          sleep 2
+          export STOKY_WEB=http://127.0.0.1:8765/index.html
+          export STOKY_AUDIT_DIR=artifacts/audit-kaca-warna
+          STATUS=0
+          python3 tests/e2e/audit_kaca_warna.py || STATUS=1
+          kill "$SERVER" 2>/dev/null || true
+          exit $STATUS
+
+      - name: Simpan bukti audit kaca & warna (tangkapan layar & laporan)
+        if: always()
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: bukti-audit-kaca-warna
+          path: artifacts/audit-kaca-warna/
+          if-no-files-found: warn
 
       - name: Simpan bukti audit (tangkapan layar & laporan)
         if: always()
