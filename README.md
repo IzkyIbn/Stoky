@@ -6,7 +6,7 @@
 Catat barang, modal, dan penjualan langsung dari HP atau komputer.
 
 ![Platform](https://img.shields.io/badge/platform-Android%20%7C%20Web-3DDC84?logo=android&logoColor=white)
-![Versi](https://img.shields.io/badge/versi-1.6-blue)
+![Versi](https://img.shields.io/badge/versi-1.7-blue)
 
 </div>
 

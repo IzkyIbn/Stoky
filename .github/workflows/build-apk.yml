@@ -47,7 +47,7 @@ jobs:
             ''|*[!0-9]*) echo "Gagal: versionCode dasar tidak sah di android/version.properties."; exit 1 ;;
           esac
           VERSION_CODE=$((DASAR_KODE + RUN_NUMBER))
-          VERSION_NAME="1.6.${RUN_NUMBER}.${RUN_ATTEMPT}"
+          VERSION_NAME="1.7.${RUN_NUMBER}.${RUN_ATTEMPT}"
           APK_FILENAME="StokHP-${VERSION_NAME}.apk"
           RELEASE_TAG="v${VERSION_NAME}"
           {
