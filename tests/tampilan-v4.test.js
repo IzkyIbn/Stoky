@@ -97,6 +97,19 @@ test('kartu kaca memakai token permukaan pengguna dan buram ikut pengaturan kaca
     'pengucualian kartu kaca belum lengkap');
 });
 
+test('kartu kaca tidak kehilangan warna kaca pilihan pengguna', () => {
+  const kaca = ['.card', '.dash-strip', '.settings-card', '.suggest-group', '.folder-group',
+    '.smart-snapshot', '.smart-metric', '.health-bar-card', '.modal'];
+  const sasaran = (b) => b.replace(/:[\w-]+(\([^()]*\))?/g, '').trim();
+  const hilang = aturan
+    .filter((r) => r.selector && /(^|;|\s)background\s*:(?![\w-])/.test(r.body) && !/var\(--kaca-permukaan\)/.test(r.body))
+    .flatMap((r) => bagianSelektor(r.selector))
+    .filter((b) => !/::/.test(b) && kaca.includes(sasaran(b)));
+  assert.deepStrictEqual(hilang, [], 'kartu kaca kehilangan warna kaca: ' + hilang.join(', '));
+  assert.ok(/background-color:var\(--kaca-permukaan\)/.test(bersih), 'strip dasbor tidak memakai warna kaca');
+  assert.ok(/background-image:var\(--v4-air\), var\(--v4-grad-hero\)/.test(bersih), 'gradasi strip dasbor bukan lapisan terpisah');
+});
+
 test('tombol tengah bulat memakai gradasi tombol utama yang sudah diuji kontrasnya', () => {
   assert.ok(/--v4-grad-fab:\s*var\(--btn-primary-bg\)/.test(bersih), '--v4-grad-fab tidak mengacu ke --btn-primary-bg');
   assert.ok(/--v4-fab-fg:\s*var\(--btn-primary-fg\)/.test(bersih), '--v4-fab-fg tidak mengacu ke --btn-primary-fg');

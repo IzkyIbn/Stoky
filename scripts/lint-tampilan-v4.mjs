@@ -33,6 +33,9 @@ const TOKEN_DIKUNCI = [
 ];
 const PERMUKAAN_DIKUNCI = ['.topbar', '.rail', '.bottom-nav'];
 const KARTU_TANPA_BURAM = ['.kpi-tile', '.card-open', '.search-result-card'];
+// Permukaan yang memakai kaca pilihan pengguna: warna kacanya wajib dipertahankan.
+const PERMUKAAN_KACA = ['.card', '.dash-strip', '.settings-card', '.suggest-group', '.folder-group',
+  '.smart-snapshot', '.smart-metric', '.health-bar-card', '.modal'];
 const SIFAT_TERKUNCI = /(backdrop-filter|background|background-color)\s*:/;
 // Token yang ditulis saat aplikasi jalan (bukan di CSS), jadi nilai cadangannya wajib ada.
 const TOKEN_RUNTIME = ['--v4-ring-aman'];
@@ -153,6 +156,22 @@ export const periksaTampilanV4 = (opsi = {}) => {
   periksa('kekuatan buram kartu v4 ikut pengaturan kaca pengguna',
     /backdrop-filter:blur\(calc\(var\(--v4-buram-kartu\) \* var\(--kaca-skala\)\)\)/.test(css4),
     'buram kartu v4 tidak mengikuti --kaca-skala');
+
+  // Singkatan `background` menimpa warna kaca sekaligus. Kartu kaca tidak boleh kehilangannya.
+  const kacaHilang = [];
+  for (const r of aturan) {
+    if (!r.selector || !/(^|;|\s)background\s*:(?![\w-])/.test(r.body)) continue;
+    if (/var\(--kaca-permukaan\)/.test(r.body)) continue;
+    for (const bagian of bagianSelektor(r.selector)) {
+      if (punyaPseudoElemen(bagian)) continue;
+      if (PERMUKAAN_KACA.includes(sasaranAkhir(bagian))) kacaHilang.push(bagian);
+    }
+  }
+  periksa('kartu kaca tidak kehilangan warna kaca pilihan pengguna karena singkatan background',
+    kacaHilang.length === 0, kacaHilang.join(' | '));
+  periksa('strip dasbor memakai warna kaca pilihan pengguna dengan gradasi sebagai lapisan terpisah',
+    /background-color:var\(--kaca-permukaan\)/.test(css4) && /background-image:var\(--v4-air\), var\(--v4-grad-hero\)/.test(css4),
+    'strip dasbor belum memakai warna kaca + gradasi terpisah');
 
   // 6. Cincin progres distribusi.
   const aturanCincin = aturan.find((r) => r.selector === '.health-ring');

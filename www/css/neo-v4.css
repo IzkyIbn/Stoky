@@ -38,7 +38,7 @@
   --v4-hair: color-mix(in srgb, var(--accent) 30%, var(--border));
   --v4-track: color-mix(in srgb, var(--border-strong) 55%, transparent);
   --v4-air: radial-gradient(118% 86% at 88% -12%, color-mix(in srgb, var(--accent-2) 22%, transparent), transparent 60%);
-  --v4-grad-hero: linear-gradient(132deg, color-mix(in srgb, var(--accent) 15%, var(--surface)) 0%, var(--surface) 46%, color-mix(in srgb, var(--accent-2) 14%, var(--surface)) 100%);
+  --v4-grad-hero: linear-gradient(132deg, color-mix(in srgb, var(--accent) 15%, transparent) 0%, transparent 46%, color-mix(in srgb, var(--accent-2) 14%, transparent) 100%);
   --v4-grad-tile: linear-gradient(152deg, var(--surface) 0%, color-mix(in srgb, var(--surface-2) 86%, var(--accent) 7%) 58%, color-mix(in srgb, var(--surface-2) 84%, var(--accent-2) 12%) 100%);
   --v4-grad-line: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, transparent) 26%, color-mix(in srgb, var(--accent-2) 62%, transparent) 74%, transparent);
   --v4-grad-fab: var(--btn-primary-bg);
@@ -103,7 +103,10 @@ html[data-theme="dark"], html[data-theme-effective="dark"]{
   position:relative;
   overflow:hidden;
   border-radius:var(--v4-radius-hero);
-  background:var(--v4-air), var(--v4-grad-hero);
+  /* Warna kaca tetap dari pilihan pengguna; gradasi aksen hanya lapisan tipis di atasnya agar
+     tingkat "Kaca & warna" mengubah strip dasbor sama seperti kartu lain. */
+  background-color:var(--kaca-permukaan);
+  background-image:var(--v4-air), var(--v4-grad-hero);
 }
 .dash-strip::before{
   content:"";
