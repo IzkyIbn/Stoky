@@ -21,15 +21,15 @@ with sync_playwright() as pw:
     def click(sel,**k): _own(sel); return p.click(sel,**k)
     def fill(sel,val): _own(sel); return p.fill(sel,val)
     # --- Header ---
-    click('#brandLogoBtn'); ok('logo toko -> editor logo',openm()==['storeLogoModal'],openm()); click('#cancelStoreLogoBtn'); ok('batal logo menutup',openm()==[])
-    click('#brandLogoBtn'); click('#resetStoreLogoBtn'); ok('reset logo -> status logo bawaan','bawaan' in p.inner_text('#storeLogoStatus'))
+    click('#settingsEditLogoBtn'); ok('logo toko -> editor logo',openm()==['storeLogoModal'],openm()); click('#cancelStoreLogoBtn'); ok('batal logo menutup',openm()==[])
+    click('#settingsEditLogoBtn'); click('#resetStoreLogoBtn'); ok('reset logo -> status logo bawaan','bawaan' in p.inner_text('#storeLogoStatus'))
     click('#saveStoreLogoBtn'); ok('simpan logo menutup & toast',openm()==[] and 'Logo' in tx(),tx())
-    ok('logo: tombol pilih gambar memicu input file',(lambda: (E("window.__f=0;document.getElementById('storeLogoFile').addEventListener('click',e=>{window.__f++;e.preventDefault()})"),click('#brandLogoBtn'),click('#chooseStoreLogoBtn'),E('window.__f'))[-1])()==1); closeall()
-    click('#editStoreBtn'); ok('edit nama toko -> modal',openm()==['storeModal']); fill('#storeInput','Toko Uji'); click('#storeForm button[type=submit], #storeModal .btn-primary'); ok('simpan nama toko',p.inner_text('#storeNameDisplay')=='Toko Uji' and openm()==[],p.inner_text('#storeNameDisplay'))
-    click('#themeBtn'); ok('tombol tema membuka menu',not E("document.getElementById('themeMenu').classList.contains('hidden')"))
+    ok('logo: tombol pilih gambar memicu input file',(lambda: (E("window.__f=0;document.getElementById('storeLogoFile').addEventListener('click',e=>{window.__f++;e.preventDefault()})"),click('#settingsEditLogoBtn'),click('#chooseStoreLogoBtn'),E('window.__f'))[-1])()==1); closeall()
+    click('#settingsEditStoreBtn'); ok('edit nama toko -> modal',openm()==['storeModal']); fill('#storeInput','Toko Uji'); click('#storeForm button[type=submit], #storeModal .btn-primary'); ok('simpan nama toko',p.inner_text('#storeNameDisplay')=='Toko Uji' and openm()==[],p.inner_text('#storeNameDisplay'))
+    ok('tema: tiga pilihan tampil sebagai radiogroup',E("document.querySelectorAll('.theme-options [role=radio]').length")==3)
     for k,v in [('Dark','dark'),('Light','light'),('System','system')]:
-        if E("document.getElementById('themeMenu').classList.contains('hidden')"): click('#themeBtn')
-        click(f'#theme{k}Btn'); ok(f'tema {v}',E("document.documentElement.getAttribute('data-theme')")==v)
+        click(f'#theme{k}Btn')
+        ok(f'tema {v}',E("document.documentElement.getAttribute('data-theme')")==v and E(f"document.getElementById('theme{k}Btn').getAttribute('aria-checked')")=='true')
     if E("!!document.getElementById('shortcutBtn').offsetWidth"):
         n=len(dialogs); click('#shortcutBtn'); p.wait_for_timeout(100); ok('pintasan -> petunjuk (dialog)',len(dialogs)==n+1)
     else: print('SKIP shortcutBtn disembunyikan CSS pada layar sempit (disengaja)')
@@ -70,7 +70,7 @@ with sync_playwright() as pw:
             click('#'+bid); ok(f'{bid} -> stok terfilter {st}',view()==exp and E("document.getElementById('fStatus').value")==st,(view(),))
         else: print('SKIP (tidak tampak di layar ini)',bid)
     go('viewDashboard'); click('#dashKasirBtn'); ok('dashKasirBtn -> Kasir',view()=='viewCart')
-    go('viewDashboard'); click('#dashExportBtn'); ok('dashExportBtn -> modal ekspor',openm()==['exportModal']); closeall()
+    # Dashboard tidak lagi punya pintu ekspor; tombol ekspor kini di tab Stok (diuji di bagian Stok).
     go('viewDashboard'); click('#openSuggestionsDash'); ok('openSuggestionsDash -> Saran',view()=='viewSuggestions')
     for k in E("[...document.querySelectorAll('[data-kpi]')].map(t=>t.dataset.kpi)"):
         go('viewDashboard')

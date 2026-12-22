@@ -67,7 +67,14 @@ Catatan: selisih waktu render untuk pencarian berkata kunci masih dalam kisaran 
 
 ## 6. Status pengiriman
 
-Perbaikan, uji, dan pengoptimalan sudah selesai di ruang kerja. Pengiriman ke GitHub (branch, pull request, merge ke `main`, lalu menjalankan `Build Release APK` sampai hijau) belum dijalankan pada dokumen versi ini, sehingga tautan PR/commit/run workflow belum ada di sini dan akan ditambahkan setelah pengiriman selesai.
+Pengiriman ke GitHub sudah dijalankan untuk putaran 2 (perbaikan "nyangkut" dan CI bertahap):
+
+- Branch kerja `fix/tab-nyangkut-dan-ci-bertahap`, dibuat dari `main` `3ebdbeca`.
+- Pull request [#9](https://github.com/IzkyIbn/Stoky/pull/9) — di-merge ke `main` pada 22 Desember 2026 (merge commit `daf714a`).
+- Workflow `CI Bertahap` pada PR: run [`50959019830`](https://github.com/IzkyIbn/Stoky/actions/runs/50959019830) hijau; pada `main`: run [`50959512560`](https://github.com/IzkyIbn/Stoky/actions/runs/50959512560) hijau, termasuk tahap build Android.
+- Rilis APK: run [`50959512528`](https://github.com/IzkyIbn/Stoky/actions/runs/50959512528) menghasilkan rilis [v1.6.22.1](https://github.com/IzkyIbn/Stoky/releases/tag/v1.6.22.1) dengan aset `StokHP-1.6.22.1.apk`.
+
+Putaran 3 (sisa rujukan id usang dan konsistensi dokumen ini) dikerjakan di branch `chore/rapikan-rujukan-id`; tautan PR-nya dicatat di §8 setelah pengiriman putaran 3 selesai.
 
 ## 7. Putaran 2 — keluhan "nyangkut" dari pemakaian di HP (22 Desember 2026)
 
@@ -78,7 +85,7 @@ Keluhan Aku Kamu: aplikasi terasa "nyangkut" pada pemakaian di HP, dengan tangka
 | BUG-14: pil indikator tab bisa menggantung di antara dua tab bila jari menyentuh lagi di tengah animasi keluar | Tinggi | Diperbaiki |
 | BUG-15: tab Stok tampak "kehilangan barang" karena penyaring halaman Cari masih aktif tanpa penjelasan | Tinggi | Diperbaiki |
 | BUG-16: tidak ada pemeriksaan kontrak id antara skrip dan `www/index.html`, sehingga id yang diganti bisa lolos ke APK | Sedang | Diperbaiki (penjaga CI) |
-| BUG-17: uji browser lama menyentuh `#brandLogoBtn` yang sudah tidak ada di `www/index.html` | Sedang | Dibiarkan, dilaporkan (lihat catatan) |
+| BUG-17: uji browser lama menyentuh `#brandLogoBtn` yang sudah tidak ada di `www/index.html` | Sedang | Diperbaiki (putaran 3) |
 | BUG-18: nama repo pada catatan rilis dan dokumen masih tertulis `Stokynew` | Rendah | Diperbaiki |
 | BUG-19: seluruh pemeriksaan menumpuk di satu pekerjaan CI, sehingga umpan balik lambat dan build berat ikut jalan untuk perubahan kecil | Sedang | Diperbaiki (CI bertahap) |
 
@@ -89,7 +96,7 @@ Keluhan Aku Kamu: aplikasi terasa "nyangkut" pada pemakaian di HP, dengan tangka
 
 ### Catatan BUG-17
 
-`tests/e2e/all_buttons.py` masih menunjuk `#brandLogoBtn`, sedangkan `www/index.html` sekarang memakai `#settingsEditLogoBtn`. Kondisi ini sama pada commit `main` sebelum perbaikan (diperiksa ulang pada salinan bersih), jadi bukan akibat perubahan putaran ini. Uji itu belum diwajibkan di CI (statusnya informasional) sampai id-nya disesuaikan. `tests/e2e/backup_restore.py` juga mencatat satu kegagalan pra-eksisting karena plugin `CsvExport` tidak ada di peramban biasa.
+`tests/e2e/all_buttons.py` menunjuk `#brandLogoBtn`, sedangkan `www/index.html` sekarang memakai `#settingsEditLogoBtn`. Kondisi ini sama pada commit `main` sebelum perbaikan (diperiksa ulang pada salinan bersih), jadi bukan akibat perubahan putaran 2. Putaran 3 memperbaiki seluruh rujukan yang sudah mati dan menambah penjaga otomatis supaya tidak terulang (lihat §8). `tests/e2e/backup_restore.py` masih mencatat satu kegagalan pra-eksisting karena plugin `CsvExport` tidak ada di peramban biasa.
 
 ### Perbaikan dan bukti
 
@@ -100,5 +107,28 @@ Keluhan Aku Kamu: aplikasi terasa "nyangkut" pada pemakaian di HP, dengan tangka
 
 ### Pemeriksaan baru yang murah
 
-- `scripts/check-dom-contract.py` memastikan semua id yang dipakai skrip benar-benar ada di `www/index.html` (155 id pada putaran ini). Pemeriksaan ini menjadi tahap pertama CI supaya kesalahan seperti BUG-17 tertangkap lebih awal.
+- `scripts/check-dom-contract.py` memastikan semua id yang dipakai skrip benar-benar ada di `www/index.html` (155 id pada putaran ini). Pemeriksaan ini menjadi tahap pertama CI supaya kesalahan seperti BUG-17 tertangkap lebih awal. Sejak putaran 3, pemeriksaan yang sama juga menelusuri rujukan id di `tests/e2e/*.py` dan menolak lima nama id lama yang sudah dihentikan.
 - `.github/workflows/ci-stages.yml` membagi pemeriksaan menjadi tahap berurutan dan paralel; lihat `docs/panduan-teknis.md`.
+
+## 8. Putaran 3 — membereskan sisa rujukan id usang (22 Desember 2026)
+
+Putaran ini menutup sisa yang dilaporkan pada §7 tanpa mengubah perilaku aplikasi.
+
+| Temuan | Tingkat | Status |
+| --- | --- | --- |
+| BUG-17 (lanjutan): empat rujukan id mati di uji browser: `#brandLogoBtn`, `#editStoreBtn`, `#themeBtn`/`#themeMenu`, `#dashExportBtn` | Sedang | Diperbaiki |
+| Penjaga id belum memeriksa berkas uji browser, sehingga rujukan mati seperti BUG-17 tidak tertangkap CI | Sedang | Diperbaiki |
+| BUG-18 (lanjutan): tautan/status pengiriman di dokumen repo masih menyebut pengiriman belum dijalankan | Rendah | Diperbaiki |
+
+### Yang diubah
+
+- `tests/e2e/all_buttons.py`: tombol logo dan nama toko kini diambil dari `#settingsEditLogoBtn` dan `#settingsEditStoreBtn`; pemeriksaan tema mengikuti pilihan langsung (radiogroup `#themeSystemBtn`, `#themeLightBtn`, `#themeDarkBtn`) termasuk `aria-checked`; baris pemeriksaan pintu ekspor dari Dashboard diganti catatan karena pintu ekspor sekarang ada di tab Stok (`#openExportBtn`, sudah diuji di bagian Stok).
+- `scripts/check-dom-contract.py`: menelusuri rujukan id di `tests/e2e/*.py` (melewati id hasil rakitan templat dan rujukan kelas) dan menolak nama id lama `brandLogoBtn`, `editStoreBtn`, `themeBtn`, `themeMenu`, `dashExportBtn` di `www/` maupun `tests/e2e/`.
+- `docs/laporan-bug-hunt.md` dan `RELEASE-NOTES.md`: status pengiriman dan catatan rujukan id disesuaikan dengan keadaan setelah putaran 2.
+
+### Bukti
+
+- `tests/e2e/all_buttons.py`: **79 lulus, 0 gagal** pada lebar 1280 dan 393 (sebelumnya berhenti di `#brandLogoBtn`).
+- `tests/e2e/tab_nyangkut.py` (16) dan `tests/e2e/search_cost.py` tetap lulus.
+- `scripts/check-dom-contract.py`: 155 id skrip lulus, 0 rujukan id mati di `tests/e2e`, 5 nama id lama bersih.
+- Uji negatif: menambahkan kembali salah satu id lama atau id mati ke berkas uji browser membuat pemeriksaan ini gagal (kode keluar 1).
