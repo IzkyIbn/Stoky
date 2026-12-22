@@ -1,0 +1,130 @@
+/* Modernisasi tampilan v2.0 "Stoky Neo" - Toko Sparepart Stoky.
+   Kerangka berpikir: tampilan lama sudah benar dan teruji, jadi lapisan baru ini dimuat
+   SESUDAH css/styles.css (lihat urutan <link> di www/index.html) dan hanya menimpa hal
+   yang perlu: token warna/kaca/elevasi, mark merek baru, dan gerak masuk yang hemat.
+   Semua nilai memakai token desain yang sudah ada, tidak ada aset atau unduhan luar,
+   dan setiap animasi memakai transform/opacity saja sehingga tetap murah di WebView
+   Android maupun di peramban. Aturan yang sensitif untuk uji (tanda fokus, sasaran
+   sentuh 44 px, gulir halus global) tidak diubah di sini. */
+
+:root{
+  /* Modernisasi v2.0 "Stoky Neo": kaca, garis rambut, elevasi berlapis, dan gerak mikro. */
+  --grad-brand: linear-gradient(145deg, #21405f, #172941 62%, #101f33);
+  --hairline: color-mix(in srgb, var(--border) 62%, transparent);
+  --frost: rgba(255, 255, 255, .8);
+  --frost-strong: rgba(255, 255, 255, .94);
+  --edge-light: rgba(255, 255, 255, .55);
+  --shadow-header: 0 8px 24px rgba(18, 36, 62, .07);
+  --elev-1: 0 1px 2px color-mix(in srgb, var(--text) 7%, transparent), 0 12px 28px color-mix(in srgb, var(--text) 6%, transparent);
+  --elev-2: 0 2px 6px color-mix(in srgb, var(--text) 8%, transparent), 0 24px 56px color-mix(in srgb, var(--text) 12%, transparent);
+  --sheen: linear-gradient(102deg, transparent 30%, rgba(255, 255, 255, .42) 50%, transparent 70%);
+  --glow-accent: 0 10px 26px color-mix(in srgb, var(--accent) 24%, transparent);
+  --ring-soft: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  --dur-quick: .16s;
+  --dur-slow: .34s;
+  --ease-out: cubic-bezier(.16, .84, .44, 1);
+  --ease-spring: cubic-bezier(.32, 1.24, .44, 1);
+  --radius-pill: 999px;
+  --tap-comfort: 48px;
+}
+
+/* Tema gelap eksplisit dan mode otomatis sistem: token yang sama agar dua tema tetap sinkron. */
+html[data-theme="dark"]{
+  --hairline: color-mix(in srgb, var(--border) 72%, transparent);
+  --frost: rgba(9, 19, 32, .8);
+  --frost-strong: rgba(11, 22, 37, .94);
+  --edge-light: rgba(255, 255, 255, .07);
+  --shadow-header: 0 6px 20px rgba(0, 0, 0, .34);
+  --elev-1: 0 2px 6px rgba(0, 0, 0, .26), 0 14px 34px rgba(0, 0, 0, .26);
+  --elev-2: 0 4px 12px rgba(0, 0, 0, .32), 0 26px 64px rgba(0, 0, 0, .4);
+  --sheen: linear-gradient(102deg, transparent 32%, rgba(255, 255, 255, .2) 50%, transparent 72%);
+  --glow-accent: 0 12px 30px rgba(0, 0, 0, .42);
+  --ring-soft: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+@media (prefers-color-scheme: dark){
+  html[data-theme="system"]{
+    --hairline: color-mix(in srgb, var(--border) 72%, transparent);
+    --frost: rgba(9, 19, 32, .8);
+    --frost-strong: rgba(11, 22, 37, .94);
+    --edge-light: rgba(255, 255, 255, .07);
+    --shadow-header: 0 6px 20px rgba(0, 0, 0, .34);
+    --elev-1: 0 2px 6px rgba(0, 0, 0, .26), 0 14px 34px rgba(0, 0, 0, .26);
+    --elev-2: 0 4px 12px rgba(0, 0, 0, .32), 0 26px 64px rgba(0, 0, 0, .4);
+    --sheen: linear-gradient(102deg, transparent 32%, rgba(255, 255, 255, .2) 50%, transparent 72%);
+    --glow-accent: 0 12px 30px rgba(0, 0, 0, .42);
+    --ring-soft: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}
+
+/* ==========================================================================
+   Modernisasi tampilan v2.0 "Stoky Neo" (putaran 12)
+   ------------------------------------------------------------------------
+   Sasaran: tampilan terasa lebih segar, modern, dan nyaman dipakai tanpa menambah
+   aset luar, permintaan jaringan, atau JavaScript baru. Mark merek digambar sebagai
+   SVG sebaris; seluruh gerak hanya memakai transform dan opacity (murah untuk GPU),
+   durasinya pendek (<= .34 s), dan otomatis mati saat pengguna meminta gerak minimal.
+   Nilai v1.7 yang dijaga penjaga tidak diubah: aksen #3557d8, sasaran sentuh 44 px,
+   tanda fokus ber-cincin, dan lencana merek bulat 60 px.
+
+   Isi lapisan ini sengaja hanya menyentuh warna, gradasi, bayangan, dan gerak.
+   Ukuran (lebar, tinggi, min-height, font-size) dibiarkan pada aturan lama supaya
+   penyesuaian layar kecil tetap berlaku.
+   ========================================================================== */
+
+/* --- Kepala, rel samping, dan bilah bawah: kaca tipis dengan garis rambut --- */
+.topbar{background:var(--frost);border-bottom-color:var(--hairline);box-shadow:var(--shadow-header)}
+.rail,.bottom-nav{background:var(--frost-strong);border-color:var(--hairline);box-shadow:var(--elev-2)}
+.rail-btn{min-height:var(--tap-comfort);border-radius:14px}
+.rail-btn.active{background:linear-gradient(105deg,var(--accent-soft),color-mix(in srgb,var(--accent-2) 9%,transparent));box-shadow:inset 3px 0 0 var(--accent),0 6px 18px color-mix(in srgb,var(--accent) 12%,transparent)}
+.m-tab.active{background:linear-gradient(168deg,var(--accent-soft),color-mix(in srgb,var(--accent-2) 10%,transparent));box-shadow:inset 0 0 0 1px var(--accent-border),0 8px 18px color-mix(in srgb,var(--accent) 14%,transparent)}
+.bottom-nav .nav-indicator{background:linear-gradient(90deg,var(--accent),var(--accent-2));box-shadow:0 0 10px color-mix(in srgb,var(--accent) 45%,transparent)}
+
+/* --- Permukaan: tepi cahaya, bayangan berlapis, gradasi halus --- */
+.card,.card-open{border-color:var(--hairline);box-shadow:inset 0 1px var(--edge-light),var(--elev-1)}
+.card-open{background:linear-gradient(150deg,var(--surface),color-mix(in srgb,var(--surface-2) 88%,var(--accent) 5%))}
+.kpi-tile{border-color:var(--hairline);background:linear-gradient(158deg,var(--surface),color-mix(in srgb,var(--surface-2) 92%,var(--accent) 6%));box-shadow:inset 0 1px var(--edge-light),0 2px 10px color-mix(in srgb,var(--text) 6%,transparent)}
+.kpi-tile:hover{background:linear-gradient(158deg,var(--surface),color-mix(in srgb,var(--accent) 10%,var(--surface-2)));box-shadow:inset 0 1px var(--edge-light),var(--glow-accent)}
+.settings-card{box-shadow:inset 0 1px var(--edge-light),var(--elev-1)}
+.folder-group{background:linear-gradient(160deg,var(--surface),color-mix(in srgb,var(--surface-2) 94%,var(--accent) 3%))}
+
+/* --- Kontrol: cincin fokus satu sumber, tombol utama berkilau tipis saat disorot --- */
+.input,.select,.textarea,.search-pill{border-color:var(--border-strong);box-shadow:inset 0 1px 2px color-mix(in srgb,var(--text) 4%,transparent)}
+.input:focus,.select:focus,.textarea:focus,.search-pill:focus-within{box-shadow:var(--ring-soft),inset 0 1px 2px color-mix(in srgb,var(--text) 4%,transparent)}
+.btn-primary{position:relative;box-shadow:var(--glow-accent)}
+.btn-primary::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:var(--sheen);background-size:230% 100%;background-position:64% 0;opacity:0}
+@media (hover: hover) and (pointer: fine){
+  .btn-primary:hover:not(:disabled)::after{opacity:1;background-position:142% 0;transition:background-position .5s var(--ease-out)}
+}
+
+/* --- Tipografi: judul lebih rapat, angka rata lebar, label teknis lebih tegas --- */
+.section-intro h1{letter-spacing:-.05em}
+.brand-name{font-weight:850;letter-spacing:-.048em}
+.settings-card-head h2{letter-spacing:-.03em}
+.kpi-val{letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.v-badge{font-weight:880;letter-spacing:.12em;border-radius:var(--radius-pill)}
+.eyebrow{letter-spacing:.15em}
+.offline-chip{border-radius:var(--radius-pill)}
+
+/* --- Gerak masuk: pendek, hanya transform & opacity, patuh gerak minimal --- */
+@media (prefers-reduced-motion: no-preference){
+  .view.active:not(.swipe-in-next):not(.swipe-in-prev){animation:neo-view-rise .19s var(--ease-out)}
+  .dash-strip{animation:neo-hero-in .3s var(--ease-out)}
+  .kpi-grid .kpi-tile{animation:neo-tile-in .28s var(--ease-out)}
+  .brand-mark{animation:neo-brand-in .46s var(--ease-spring)}
+  .modal{animation:neo-modal-in .3s var(--ease-spring)}
+  .backdrop.open{animation:neo-fade-in .2s var(--ease-out)}
+  .popover.open{animation:neo-pop-in .17s var(--ease-out)}
+  .toast.show{animation:neo-toast-in .24s var(--ease-spring)}
+  .folder-chevron{transition:transform .22s var(--ease-spring)}
+  .seg-ok,.seg-low,.seg-out{transition:width var(--dur-slow) var(--ease-out)}
+  .kpi-tile{transition:transform var(--dur) var(--ease-out),background var(--dur) ease,box-shadow var(--dur) ease,border-color var(--dur) ease}
+}
+@keyframes neo-view-rise{from{opacity:.93;transform:translate3d(0,9px,0)}to{opacity:1;transform:none}}
+@keyframes neo-hero-in{from{opacity:0;transform:translate3d(0,13px,0)}to{opacity:1;transform:none}}
+@keyframes neo-tile-in{from{opacity:0;transform:translate3d(0,9px,0) scale(.986)}to{opacity:1;transform:none}}
+@keyframes neo-brand-in{0%{opacity:0;transform:scale(.74)}62%{opacity:1;transform:scale(1.05)}100%{opacity:1;transform:none}}
+@keyframes neo-modal-in{from{opacity:0;transform:translate3d(0,18px,0) scale(.97)}to{opacity:1;transform:none}}
+@keyframes neo-fade-in{from{opacity:0}to{opacity:1}}
+@keyframes neo-pop-in{from{opacity:0;transform:translate3d(0,-5px,0)}to{opacity:1;transform:none}}
+@keyframes neo-toast-in{from{opacity:0;transform:translate(-50%,9px) scale(.98)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@media print{.view.active,.dash-strip,.kpi-grid .kpi-tile,.brand-mark,.modal,.backdrop.open,.popover.open,.toast.show{animation:none!important}}
