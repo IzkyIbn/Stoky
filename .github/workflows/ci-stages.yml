@@ -180,6 +180,8 @@ jobs:
           python3 -m http.server 8765 --directory www &
           SERVER=$!
           sleep 2
+          # Pelabuhan ditulis eksplisit supaya uji tidak bergantung pada nilai bawaan tiap skrip.
+          export STOKY_WEB=http://127.0.0.1:8765/index.html
           STATUS=0
           python3 tests/e2e/tab_nyangkut.py || STATUS=1
           python3 tests/e2e/search_cost.py || STATUS=1
@@ -218,9 +220,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m http.server 8799 --directory www &
+          python3 -m http.server 8765 --directory www &
           SERVER=$!
           sleep 2
+          export STOKY_WEB=http://127.0.0.1:8765/index.html
+          export STOKY_AUDIT_DIR=artifacts/audit-tampilan
           STATUS=0
           python3 tests/e2e/audit_tampilan.py || STATUS=1
           kill "$SERVER" 2>/dev/null || true

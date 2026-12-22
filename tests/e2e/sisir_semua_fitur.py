@@ -15,7 +15,7 @@
 # Modal dan Jual) supaya tidak mengulang bug kontras tema gelap.
 #
 # Jalankan dari akar repo:
-#   python3 -m http.server 8791 --directory www &
+#   python3 -m http.server 8765 --directory www &
 #   python3 tests/e2e/sisir_semua_fitur.py
 import json
 import os
@@ -23,7 +23,7 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-URL = os.environ.get('STOKY_WEB', 'http://127.0.0.1:8791/index.html')
+URL = os.environ.get('STOKY_WEB', 'http://127.0.0.1:8765/index.html')
 UKURAN = (393, 851)
 ARTIFACT = os.environ.get('STOKY_ARTIFACT_DIR', 'artifacts/sisir')
 

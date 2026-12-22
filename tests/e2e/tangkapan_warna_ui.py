@@ -3,13 +3,13 @@
 #
 # Gambar disimpan sebagai JPEG agar ringan dipakai sebagai bukti di laporan dan komentar PR.
 # Jalankan dari akar repo:
-#   python3 -m http.server 8791 --directory www &
+#   python3 -m http.server 8765 --directory www &
 #   python3 tests/e2e/tangkapan_warna_ui.py
 import os
 
 from playwright.sync_api import sync_playwright
 
-URL = os.environ.get('STOKY_WEB', 'http://127.0.0.1:8791/index.html')
+URL = os.environ.get('STOKY_WEB', 'http://127.0.0.1:8765/index.html')
 KELUARAN = os.environ.get('STOKY_TANGKAPAN_DIR', 'artifacts/tangkapan-warna')
 UKURAN = (393, 851)
 

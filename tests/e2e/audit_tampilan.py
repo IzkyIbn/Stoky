@@ -11,7 +11,7 @@
 # Tangkapan layar tiap tab disimpan sebagai bukti sebelum/sesudah.
 #
 # Jalankan dari akar repo:
-#   python3 -m http.server 8799 --directory www &
+#   python3 -m http.server 8765 --directory www &
 #   python3 tests/e2e/audit_tampilan.py
 import json
 import os
@@ -19,7 +19,7 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-URL = os.environ.get('STOKY_WEB', 'http://127.0.0.1:8799/index.html')
+URL = os.environ.get('STOKY_WEB', 'http://127.0.0.1:8765/index.html')
 UKURAN = (393, 851)
 ARTIFACT = os.environ.get('STOKY_AUDIT_DIR', 'artifacts/audit-tampilan')
 MIN_SENTUH = 44.0
