@@ -180,7 +180,9 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
     const config = fs.readFileSync(path.join(root, 'www/js/01-config.js'), 'utf8');
     const main = fs.readFileSync(path.join(root, 'android-native/MainActivity.java'), 'utf8');
     const plugin = fs.readFileSync(path.join(root, 'android-native/AppThemePlugin.java'), 'utf8');
-    assert.match(html, /<html lang="id" data-theme="system">/);
+    // Atribut tambahan (data-kaca, data-warna) boleh menyusul setelah data-theme="system"; pilihan
+    // awalnya ditulis di sini supaya tema/kaca tidak berkedip saat aplikasi dibuka.
+    assert.match(html, /<html lang="id" data-theme="system"[^>]*>/);
     assert.match(html, /id="themeSystemBtn"[^>]*>[^]*Otomatis/); assert.match(html, /id="themeLightBtn"[^>]*>[^]*Terang/); assert.match(html, /id="themeDarkBtn"[^>]*>[^]*Gelap/);
     assert.match(css, /@media \(prefers-color-scheme: dark\) \{\s*html\[data-theme="system"\]/); assert.match(html, /id="viewSettings"/); assert.match(css, /\.theme-options \.theme-option/); assert.match(css, /--accent-contrast:/); assert.match(css, /--danger-contrast:/);
     assert.match(theme, /matchMedia\('\(prefers-color-scheme: dark\)'\)/); assert.match(theme, /addEventListener\('change', handleSystemThemeChange\)/); assert.match(theme, /localStorage\.removeItem\(K_THEME\)/);

@@ -157,6 +157,17 @@
           const analysis=analyzeReceiptText(text,getKnownReceiptNames()); prevItems=analysis.items.map((item,index)=>({...item,min_qty:stockSettings.low,safe_qty:stockSettings.safe,sku:`OCR-${String(index+1).padStart(3,'0')}`})); renderPreview();
           $('ocrStatus').textContent=(prevItems.length?`OCR pintar selesai ${photoTexts.filter(Boolean).length}/${files.length} foto. ${analysis.summary}. Sistem memilih varian gambar berdasarkan kecocokan struktur dan total nota; hasil tetap perlu diperiksa. Baris kuning perlu dicek.`:`Teks terbaca dari ${photoTexts.filter(Boolean).length}/${files.length} foto, tetapi pola barang belum dikenali. Periksa atau koreksi teks OCR lalu tekan Buat Pratinjau.`)+(failedPhotos.length?` Gagal membaca: ${failedPhotos.join(', ')}.`:'');
           if(prevItems.length) toast(`${prevItems.length} barang terdeteksi`);
+          // OCR pintar (06e): bila sakelar "bantuan awan" menyala dan hasil perangkat kurang yakin,
+          // foto dibaca ulang lewat Worker. Bila sakelar mati, gagal, atau tidak menambah baris,
+          // hasil perangkat tetap dipakai dan tidak ada foto yang dikirim.
+          if(typeof ocrAwanNaikkanHasil === 'function'){
+            const naik=await ocrAwanNaikkanHasil(files,prevItems.length,failedPhotos.length,t=>{$('ocrStatus').textContent=t;});
+            if(naik&&naik.items.length){
+              prevItems=naik.items.map(item=>({...item,min_qty:stockSettings.low,safe_qty:stockSettings.safe})); renderPreview();
+              $('ocrStatus').textContent=`Bantuan awan dipakai: ${prevItems.length} barang terbaca dari ${naik.jumlahFoto} foto. Hasil tetap perlu diperiksa; baris kuning perlu dicek.`;
+              toast(`${prevItems.length} barang terbaca lewat bantuan awan`);
+            }
+          }
         }catch(err){$('ocrStatus').textContent=err.message||'OCR gagal.';toast(err.message||'Gagal membaca nota');}
         finally{ try{ if(worker) await worker.terminate(); }catch(_){} btn.disabled=false;btn.textContent='✦ Baca Nota (OCR)'; receiptJobBusy=false; }
       };

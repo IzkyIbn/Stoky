@@ -11,6 +11,13 @@
       const K_STOCK_VIEW = 'stok_hp_v4_stock_view';   // cara membaca daftar Stok: folder kategori atau tabel
       const STOCK_SETTINGS_DEFAULT = { low: 3, safe: 6 };
 
+      // Pengaturan tampilan v3 "Kaca & warna" (issue #35) dan sakelar OCR pintar.
+      // Semuanya disimpan lokal di perangkat ini saja, sama seperti pengaturan lain.
+      const K_KACA = 'stok_hp_v4_tampilan_kaca';
+      const K_WARNA = 'stok_hp_v4_tampilan_warna';
+      const K_WARNA_MANUAL = 'stok_hp_v4_tampilan_warna_manual';
+      const K_OCR_AWAN = 'stok_hp_v4_ocr_awan';
+
       // Alamat Worker AI dipasang tetap di sini: pengguna tidak perlu mengisi pengaturan apa pun.
       // AI_APP_TOKEN sengaja dibiarkan kosong di repo ini. Nilainya diisi otomatis saat build dari
       // GitHub Actions Secret "AI_APP_TOKEN" (lihat scripts/inject-ai-token.mjs yang dipanggil workflow Build Release APK),

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="system">
+<html lang="id" data-theme="system" data-kaca="sedang" data-warna="biru">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,6 +9,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/stokhp-logo.svg">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/neo-v2.css">
+  <link rel="stylesheet" href="css/neo-v3.css">
 </head>
 <body>
 
@@ -360,6 +361,42 @@
               <button id="themeDarkBtn" class="theme-option" type="button" role="radio" aria-checked="false"><span class="theme-option-icon" aria-hidden="true">☾</span><span class="theme-option-copy"><strong>Gelap</strong><small>Selalu gunakan tema gelap</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
             </div>
           </section>
+          <section class="card settings-card" aria-labelledby="kacaWarnaTitle">
+            <div class="settings-card-head"><div><span class="eyebrow">TAMPILAN</span><h2 id="kacaWarnaTitle">Kaca &amp; warna</h2><p>Atur seberapa tembus pandang panel aplikasi dan warna aksen tombol. Pilihan disimpan di perangkat ini saja.</p></div></div>
+            <div id="kacaOptions" class="tampilan-options" role="radiogroup" aria-label="Tingkat keburaman kaca">
+              <button id="kacaTinggiBtn" class="theme-option tampilan-option" type="button" role="radio" data-kaca-opsi="tinggi" aria-checked="false"><span class="tampilan-contoh tampilan-contoh-kaca-tinggi" aria-hidden="true"></span><span class="theme-option-copy"><strong>Kaca tinggi</strong><small>Paling bening, latar paling buram</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
+              <button id="kacaSedangBtn" class="theme-option tampilan-option" type="button" role="radio" data-kaca-opsi="sedang" aria-checked="true"><span class="tampilan-contoh tampilan-contoh-kaca-sedang" aria-hidden="true"></span><span class="theme-option-copy"><strong>Kaca sedang</strong><small>Seimbang, bawaan aplikasi</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
+              <button id="kacaRinganBtn" class="theme-option tampilan-option" type="button" role="radio" data-kaca-opsi="ringan" aria-checked="false"><span class="tampilan-contoh tampilan-contoh-kaca-ringan" aria-hidden="true"></span><span class="theme-option-copy"><strong>Kaca ringan</strong><small>Hampir pekat, tetap ada embun</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
+              <button id="kacaMatiBtn" class="theme-option tampilan-option" type="button" role="radio" data-kaca-opsi="mati" aria-checked="false"><span class="tampilan-contoh tampilan-contoh-kaca-mati" aria-hidden="true"></span><span class="theme-option-copy"><strong>Tanpa kaca</strong><small>Solid, paling hemat tenaga</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
+            </div>
+            <div id="warnaOptions" class="tampilan-options" role="radiogroup" aria-label="Warna aksen aplikasi">
+              <button id="warnaBiruBtn" class="theme-option tampilan-option" type="button" role="radio" data-warna-opsi="biru" aria-checked="true"><span class="tampilan-contoh tampilan-contoh-biru" aria-hidden="true"></span><span class="theme-option-copy"><strong>Biru</strong><small>Bawaan Stoky</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
+              <button id="warnaTealBtn" class="theme-option tampilan-option" type="button" role="radio" data-warna-opsi="teal" aria-checked="false"><span class="tampilan-contoh tampilan-contoh-teal" aria-hidden="true"></span><span class="theme-option-copy"><strong>Teal</strong><small>Biru kehijauan</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
+              <button id="warnaUnguBtn" class="theme-option tampilan-option" type="button" role="radio" data-warna-opsi="ungu" aria-checked="false"><span class="tampilan-contoh tampilan-contoh-ungu" aria-hidden="true"></span><span class="theme-option-copy"><strong>Ungu</strong><small>Lebih kalem dan lembut</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
+              <button id="warnaHijauBtn" class="theme-option tampilan-option" type="button" role="radio" data-warna-opsi="hijau" aria-checked="false"><span class="tampilan-contoh tampilan-contoh-hijau" aria-hidden="true"></span><span class="theme-option-copy"><strong>Hijau</strong><small>Bernuansa toko sparepart</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
+            </div>
+            <div class="tampilan-manual">
+              <label class="tampilan-manual-label" for="warnaManualInput">Warna sendiri</label>
+              <div class="tampilan-manual-row">
+                <input id="warnaManualInput" class="tampilan-warna-input" type="color" value="#3557d8" />
+                <button id="warnaManualTerapkanBtn" class="btn btn-soft" type="button">Pakai warna ini</button>
+                <button id="warnaManualResetBtn" class="btn btn-soft" type="button">Kembali ke biru</button>
+              </div>
+              <span id="warnaManualStatus" class="tampilan-manual-hint">Dipakai #3557d8 apa adanya</span>
+              <span class="tampilan-manual-hint">Warna pilihanmu dipakai untuk garis, tombol utama, dan penanda aktif. Kalau terlalu muda atau terlalu tua, Stoky menggesernya sedikit supaya tulisan tetap terbaca, dan catatan di atas menyebutkan warna yang akhirnya dipakai.</span>
+            </div>
+          </section>
+          <section class="card settings-card" aria-labelledby="ocrPintarTitle">
+            <div class="settings-card-head"><div><span class="eyebrow">PEMINDAI NOTA</span><h2 id="ocrPintarTitle">OCR pintar</h2><p>Foto nota dibaca di dalam perangkat lebih dulu. Bantuan awan hanya dipakai kalau kamu menyalakannya sendiri.</p></div></div>
+            <div class="settings-action-row"><button id="ocrAwanToggle" class="btn btn-soft" type="button" role="switch" aria-checked="false">◐ Bantuan awan: nonaktif · semua dibaca di perangkat</button></div>
+            <div class="ocr-pintar-note">
+              <strong>Bagaimana data notamu diperlakukan</strong>
+              <span>Bawaan: mesin OCR sudah menyatu dengan aplikasi (ML Kit). Tulisan di foto dibaca di dalam HP, foto tidak dikirim ke mana pun, dan hasilnya tetap jalan tanpa internet. Data stok, keranjang, dan penjualan tidak pernah ikut terkirim.</span>
+              <span>Kalau bantuan awan dinyalakan: saat hasil di perangkat kurang yakin, foto nota itu boleh dikirim ke Worker AI milikmu untuk dibaca ulang. Kirimannya memakai token yang sudah disuntikkan saat build, jadi tidak ada kunci rahasia di dalam file APK dan alamat Worker tidak bisa dipakai orang lain.</span>
+              <span>Biaya: bantuan awan memakai kuota internet HP dan kuota Worker milikmu (paket gratis Cloudflare punya batas harian). Kalau kuota habis atau Worker sedang tidak bisa dihubungi, Stoky otomatis kembali membaca di perangkat.</span>
+              <span id="ocrAwanStatus" class="tampilan-manual-hint">Status: semua foto dibaca di perangkat.</span>
+            </div>
+          </section>
           <section class="card settings-card settings-activity">
             <div class="settings-card-head"><div><span class="eyebrow">AKSES CEPAT</span><h2>Aktivitas &amp; pintasan</h2><p>Buka log atau minta launcher Android menambahkan Stoky ke layar utama. Launcher akan meminta konfirmasi.</p></div></div>
             <div class="settings-action-row"><button id="settingsActivityBtn" class="btn btn-soft" type="button" data-view="viewLogs">Buka log aktivitas <span aria-hidden="true">→</span></button><button id="shortcutBtn" class="btn btn-soft" type="button">Tambah ke layar utama</button></div>
@@ -592,12 +629,14 @@
   <script src="js/csv-utils.js"></script>
   <script src="js/backup-utils.js"></script>
   <script src="js/05-export-settings.js"></script>
+  <script src="js/05a-tampilan-v3.js"></script>
   <script src="js/06a-receipt-parser.js"></script>
   <script src="js/06b-ai-receipt.js"></script>
   <script src="js/06c-image-enhance.js"></script>
   <script src="js/06d-model-verify.js"></script>
   <script src="js/06-receipt-ocr.js"></script>
   <script src="js/07-ai.js"></script>
+  <script src="js/06e-ocr-pintar.js"></script>
   <script src="js/08-csv-import.js"></script>
   <script src="js/09-init.js"></script>
   <script src="js/10-suggestions-data.js"></script>
