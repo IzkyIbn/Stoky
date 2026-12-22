@@ -11,7 +11,8 @@ name: Uji Emulator Android
 # kalau APK debug sudah jadi. Karena itu hasilnya bisa dibaca sebagai job berurutan + paralel.
 #
 # Berkas ini tidak menyentuh build-apk.yml: build APK rilis bertanda tangan tetap diurus di sana
-# dan hanya berjalan di main/master. Runner emulator bersifat informasional (lihat STOKY_ALLOW_SKIP).
+# dan hanya berjalan di main/master. Tahap 4 memakai klien CDP sendiri (tests/e2e/cdp_ws.py, hanya
+# modul bawaan Python) dan tidak punya jalan pintas SKIP: kegagalan pemeriksaan = tahap gagal.
 
 on:
   workflow_dispatch:
@@ -242,18 +243,24 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Pasang Playwright (penghubung CDP)
+      - name: Pastikan klien CDP tanpa pustaka luar siap
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m pip install --quiet playwright
+          python3 - <<'PY'
+          import sys
+
+          sys.path.insert(0, 'tests/e2e')
+          import cdp_ws  # noqa: F401 - hanya memastikan klien CDP bisa dimuat
+
+          print('PASS: klien CDP WebSocket siap tanpa pustaka pihak ketiga.')
+          PY
 
       - name: Jalankan skenario aplikasi di emulator
         uses: reactivecircus/android-emulator-runner@v2.38.0
         env:
           STOKY_CDP: http://127.0.0.1:9222
           STOKY_ARTIFACT_DIR: artifacts/emulator
-          STOKY_ALLOW_SKIP: '1'
         with:
           api-level: 34
           target: google_apis
@@ -265,7 +272,7 @@ jobs:
           # (`sh -c` per baris), sehingga sebagian besar rangkaian harus ditulis dalam satu
           # baris; variabel antar-baris dan blok if/fi multi-baris tidak bertahan.
           script: |
-            set -uo pipefail; mkdir -p artifacts/emulator; adb wait-for-device; adb install -r artifacts/StokHP-debug.apk; adb shell am start -W -n com.stoky.kyy/.MainActivity; sleep 8; PID="$(adb shell pidof com.stoky.kyy | tr -d '\r')"; echo "PID aplikasi: $PID"; if [ -n "$PID" ]; then adb forward tcp:9222 "localabstract:webview_devtools_remote_$PID"; echo "Daftar target WebView:"; curl -s http://127.0.0.1:9222/json/list || true; fi; STATUS=0; python3 tests/e2e/android_webview_smoke.py || STATUS=$?; adb exec-out screencap -p > artifacts/emulator/layar-akhir.png || true; adb logcat -d > artifacts/emulator/logcat.txt || true; adb shell dumpsys activity activities > artifacts/emulator/aktivitas.txt 2>/dev/null || true; echo "Status skenario emulator: $STATUS"; exit "$STATUS"
+            set -uo pipefail; mkdir -p artifacts/emulator; adb wait-for-device; adb install -r artifacts/StokHP-debug.apk; adb shell am start -W -n com.stoky.kyy/.MainActivity; sleep 6; PID=""; for i in 1 2 3 4 5 6; do PID="$(adb shell pidof com.stoky.kyy | tr -d '\r')"; [ -n "$PID" ] && break; sleep 3; done; echo "PID aplikasi: $PID"; if [ -n "$PID" ]; then adb forward --remove tcp:9222 >/dev/null 2>&1 || true; adb forward tcp:9222 "localabstract:webview_devtools_remote_$PID"; for i in 1 2 3 4 5; do curl -sf http://127.0.0.1:9222/json/list >/dev/null && break; sleep 2; done; echo "Daftar target WebView:"; curl -s http://127.0.0.1:9222/json/list || true; fi; STATUS=0; python3 tests/e2e/android_webview_smoke.py || STATUS=$?; adb exec-out screencap -p > artifacts/emulator/layar-akhir.png || true; adb logcat -d > artifacts/emulator/logcat.txt || true; adb shell dumpsys activity activities > artifacts/emulator/aktivitas.txt 2>/dev/null || true; echo "Status skenario emulator: $STATUS"; exit "$STATUS"
 
       - name: Unggah bukti uji emulator
         if: always()

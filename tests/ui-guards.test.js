@@ -16,6 +16,7 @@ const settings = read('www/js/05-export-settings.js');
 const mainNative = read('android-native/MainActivity.java');
 const workflowEmulator = read('.github/workflows/android-emulator.yml');
 const smoke = read('tests/e2e/android_webview_smoke.py');
+  const cdp = read('tests/e2e/cdp_ws.py');
 
 const blok = (sel) => {
   const mulai = css.indexOf(sel);
@@ -110,14 +111,31 @@ const blok = (sel) => {
     assert.match(read('.github/workflows/build-apk.yml'), /name: Build Release APK/);
     assert.doesNotMatch(read('.github/workflows/build-apk.yml'), /assembleDebug/);
   });
-  await test('skrip skenario emulator membaca CDP, menulis bukti, dan boleh dilewati dengan jujur', () => {
+  await test('skrip skenario emulator memakai klien CDP sendiri dan tidak punya jalan pintas SKIP', () => {
     assert.match(smoke, /STOKY_CDP/);
-    assert.match(smoke, /connect_over_cdp/);
-    assert.match(smoke, /STOKY_ALLOW_SKIP/);
-    assert.match(smoke, /screencap|screenshot/);
-    assert.match(smoke, /sys\.exit\(1 if fails else 0\)/);
+    assert.match(smoke, /from cdp_ws import GalatCdp, KlienCdp/);
+    assert.match(smoke, /screencap|tangkapan_layar/);
+    // Komentar boleh menjelaskan alasan historisnya, jadi yang diperiksa hanya baris kode.
+    const kodeSmoke = smoke.split('\n').filter((baris) => !baris.trim().startsWith('#')).join('\n');
+    assert.doesNotMatch(kodeSmoke, /playwright|connect_over_cdp|STOKY_ALLOW_SKIP/,
+      'Playwright connect_over_cdp ditolak endpoint WebView Android dan SKIP menutupi kegagalan nyata');
     assert.match(smoke, /daftar saran tidak menutupi chip filter/);
     assert.match(smoke, /minimal 44 px/);
+    assert.match(smoke, /if __name__ == '__main__':/);
+  });
+  await test('klien CDP emulator hanya memakai modul bawaan Python', () => {
+    assert.match(cdp, /class KlienCdp/);
+    assert.match(cdp, /Sec-WebSocket-Accept/);
+    assert.match(cdp, /OPCODE_PONG/);
+    for (const pustaka of ['playwright', 'websockets', 'requests', 'selenium', 'websocket-client']) {
+      assert.doesNotMatch(cdp, new RegExp(`^\\s*(import|from)\\s+${pustaka}\\b`, 'm'), `klien CDP tidak boleh bergantung pada ${pustaka}`);
+    }
+    assert.doesNotMatch(workflowEmulator, /STOKY_ALLOW_SKIP/,
+      'tahap emulator harus benar-benar menjalankan pemeriksaan, bukan melewatinya');
+    const tahapEmulator = workflowEmulator.split('uji-emulator:')[1].split('ringkas:')[0];
+    assert.doesNotMatch(tahapEmulator, /pip install/,
+      'klien CDP hanya memakai modul bawaan Python, jadi tidak perlu memasang pustaka tambahan');
+    assert.match(tahapEmulator, /import cdp_ws/);
   });
 
   console.log('\nJembatan DevTools dan salinan native');

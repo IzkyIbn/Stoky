@@ -6,3 +6,31 @@ Uji browser opsional (Python + Playwright, Chromium). Bukan bagian dari `npm tes
     python3 tests/e2e/all_buttons.py 1280   # desktop
     python3 tests/e2e/all_buttons.py 390    # lebar HP
 - `python3 tests/e2e/search_cost.py`  # harga modal di pencarian, debounce, batas kartu
+- `python3 tests/e2e/tab_nyangkut.py` # tab, nota filter, dan pil indikator
+
+## Skenario di emulator Android (tanpa Playwright)
+
+`android_webview_smoke.py` menjalankan pemeriksaan yang sama di WebView aplikasi yang benar-benar
+terpasang di emulator. Penghubungnya `cdp_ws.py`, klien Chrome DevTools Protocol buatan sendiri
+yang hanya memakai modul bawaan Python (socket, base64, hashlib, json, struct). Playwright
+`connect_over_cdp` tidak dipakai karena endpoint WebView Android menolak permintaan
+`Browser.setDownloadBehavior`: "Browser context management is not supported". Karena itu pula
+tidak ada jalan pintas `STOKY_ALLOW_SKIP`; kalau jembatan CDP tidak bisa dipakai, tahap emulator
+di CI gagal, bukan lewat.
+
+    # di komputer dengan emulator/HP yang tersambung adb
+    adb install -r artifacts/StokHP-debug.apk
+    adb shell am start -W -n com.stoky.kyy/.MainActivity
+    PID="$(adb shell pidof com.stoky.kyy | tr -d '\r')"
+    adb forward tcp:9222 "localabstract:webview_devtools_remote_$PID"
+    STOKY_CDP=http://127.0.0.1:9222 STOKY_ARTIFACT_DIR=artifacts/emulator \
+      python3 tests/e2e/android_webview_smoke.py
+
+Keluaran: 31 pemeriksaan (PASS/FAIL) plus berkas `hasil-skenario.json` dan `layar-webview.png`
+di `STOKY_ARTIFACT_DIR`. Temuan tampilan yang sudah diketahui dicatat sebagai `CATATAN`, bukan
+kegagalan. Uji klien CDP-nya sendiri bisa dijalankan tanpa peramban Android, misalnya dengan
+Chromium headless yang membuka `http://127.0.0.1:8765/index.html`:
+
+    chrome --headless=new --no-sandbox --remote-debugging-port=9411 \
+      --user-data-dir=/tmp/profil-cdp --window-size=393,851 http://127.0.0.1:8765/index.html
+    STOKY_CDP=http://127.0.0.1:9411 python3 tests/e2e/android_webview_smoke.py
