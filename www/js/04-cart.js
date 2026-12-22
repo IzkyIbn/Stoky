@@ -108,7 +108,23 @@
       };
       // "Kelola Stok": kata kunci barang dipertahankan sebagai fokus kerja, dan tab Stok menampilkan
       // penjelas bahwa daftarnya sedang disaring kriteria dari tab Cari (lihat #stockFilterNote).
-      $('searchResults').onclick = (e) => { const btn = e.target.closest('[data-search-manage]'); if (!btn) return; const it = items.find(x => x.id === btn.dataset.searchManage); if (!it) return; $('qInput').value = it.name; bukaFolderKategori(it.category); renderInventory(); switchView('viewStock'); requestAnimationFrame(() => focusStockRow(it.id)); };
+      const bukaKelolaStok = (id) => {
+        const it = items.find(x => x.id === id); if (!it) return;
+        $('qInput').value = it.name; bukaFolderKategori(it.category); renderInventory(); switchView('viewStock');
+        requestAnimationFrame(() => focusStockRow(it.id));
+      };
+      $('searchResults').onclick = (e) => {
+        const btn = e.target.closest('[data-search-manage]'); if (!btn) return;
+        const kunci = `kelola:${btn.dataset.searchManage}`;
+        if (sudahDitanganiKetukan(kunci)) return;
+        bukaKelolaStok(btn.dataset.searchManage);
+      };
+      // Kartu hasil pencarian digambar ulang setiap kata kunci berubah, jadi tombol "Kelola Stok"
+      // juga dipasang pada jalur ketukan: id barangnya dicatat saat jari menekan, bukan mengangkat.
+      pasangAksiKetuk('#searchResults [data-search-manage]', (el) => el.dataset.searchManage, (id) => {
+        tandaiKetukan(`kelola:${id}`);
+        bukaKelolaStok(id);
+      });
       document.querySelectorAll('[data-stock-filter]').forEach(btn => { btn.onclick = () => { $('fStatus').value = btn.dataset.stockFilter; $('qInput').value = ''; $('fCat').value = $('fBrand').value = 'ALL'; renderInventory(); }; });
 
       /* Dashboard & Quick Triggers */

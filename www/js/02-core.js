@@ -58,6 +58,25 @@
         document.addEventListener('pointercancel', () => { catat = null; }, true);
       };
 
+      // Satu ketukan di WebView bisa sampai dua kali: lewat jalur ketukan di atas, lalu lewat
+      // peristiwa "click" biasa. Aksi yang sudah dijalankan jalur ketukan ditandai, dan jalur click
+      // untuk ketukan yang sama dilewati (tanpa penanda, satu ketukan bisa menambah stok dua kali).
+      // Penanda dibersihkan setiap masukan baru (pointerdown atau keydown), jadi menekan tombol yang
+      // sama dua kali dengan cepat, atau mengaktifkannya lewat papan tuts, tetap dihitung: yang
+      // ditahan hanya click susulan dari ketukan yang sama.
+      const penandaKetuk = { kunci: '', waktu: 0 };
+      const lupakanKetukan = () => { penandaKetuk.kunci = ''; };
+      document.addEventListener('pointerdown', lupakanKetukan, true);
+      document.addEventListener('keydown', lupakanKetukan, true);
+      const tandaiKetukan = (kunci) => { penandaKetuk.kunci = kunci; penandaKetuk.waktu = Date.now(); };
+      const sudahDitanganiKetukan = (kunci) => penandaKetuk.kunci === kunci && Date.now() - penandaKetuk.waktu < 700;
+      // Nilai pada jalur ketukan adalah teks (mis. "inc|itm-1"), karena elemennya bisa sudah diganti
+      // saat jari mengangkat. Pembelah ini memisahkan bagian aksi dari bagian penanda barang.
+      const pisahKunci = (nilai) => {
+        const teks = String(nilai ?? ''), batas = teks.indexOf('|');
+        return batas === -1 ? [teks, ''] : [teks.slice(0, batas), teks.slice(batas + 1)];
+      };
+
       // Pola sorotan disusun sekali per kata kunci, bukan sekali per baris/kolom (daftar bisa ribuan baris).
       const hlCache = new Map();
       const hlPattern = (term) => {
