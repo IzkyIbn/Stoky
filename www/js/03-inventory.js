@@ -220,7 +220,7 @@ function bukaFolderKategori(nama) {
         $('searchEmpty').textContent = !hasSearchCriteria ? 'Mulai dengan mengetik nama barang, SKU, atau merek.' : (filtered.length ? '' : 'Tidak ada barang yang cocok. Coba kata kunci atau filter lain.');
         $('searchResults').innerHTML = hasSearchCriteria ? filtered.slice(0, SEARCH_CARD_LIMIT).map(it => {
           const s = statusOf(it);
-          return `<article class="search-result-card"><div class="search-result-top"><div class="item-name-wrap"><h3>${hl(it.name, qRaw)}</h3><span class="search-result-sku mono">${hl(it.sku, qRaw)}</span></div><span class="badge ${statusBadgeClass(s)}">${statusLabel(s)} · ${it.qty} pcs</span></div><div class="search-result-tags"><span class="pill">${esc(it.category)}</span>${[...getItemBrands(it), ...getPartBrands(it)].map(b => `<span class="pill">${esc(b)}</span>`).join('')}</div><div class="search-result-foot"><div class="search-prices"><div><span>Harga modal</span><strong class="num">${rp(it.buy_price)}</strong></div><div><span>Harga jual</span><strong class="num">${rp(it.sell_price)}</strong></div></div><button class="btn btn-sm btn-soft" type="button" data-search-manage="${esc(it.id)}">Kelola Stok</button></div></article>`;
+          return `<article class="search-result-card"><div class="search-result-top"><div class="item-name-wrap"><h3>${hl(it.name, qRaw)}</h3><span class="search-result-sku mono">${hl(it.sku, qRaw)}</span></div><span class="badge ${statusBadgeClass(s)}">${statusLabel(s)} · ${it.qty} pcs</span></div><div class="search-result-tags"><span class="pill">${esc(it.category)}</span>${[...getItemBrands(it), ...getPartBrands(it)].map(b => `<span class="pill">${esc(b)}</span>`).join('')}</div><div class="search-result-foot"><div class="search-prices"><div><span>Harga modal</span><strong class="num harga-modal">${rp(it.buy_price)}</strong></div><div><span>Harga jual</span><strong class="num harga-jual">${rp(it.sell_price)}</strong></div></div><button class="btn btn-sm btn-soft" type="button" data-search-manage="${esc(it.id)}">Kelola Stok</button></div></article>`;
         }).join('') : '';
         // Baris tabel dan kartu folder memakai penanda yang sama (data-row-id) supaya hitungan baris,
         // sorotan "Kelola Stok", dan uji yang sudah ada tetap bekerja di kedua mode.
@@ -229,8 +229,8 @@ function bukaFolderKategori(nama) {
           return `<tr data-row-id="${esc(it.id)}">
             <td class="td-name"><div class="item-title item-name-wrap">${hl(it.name, qRaw)}</div><div class="item-sub mono item-name-wrap">${hl(it.sku, qRaw)}${it.notes ? ' &bull; ' + esc(it.notes) : ''}</div></td>
             <td class="td-tags"><span class="pill">${esc(it.category)}</span>${[...getItemBrands(it), ...getPartBrands(it)].map(b => `<span class="pill">${esc(b)}</span>`).join('')}</td>
-            <td class="td-prices text-right num"><span class="m-lbl">Modal: </span>${rp(it.buy_price)}</td>
-            <td class="td-prices text-right num" style="font-weight:700;color:var(--accent)"><span class="m-lbl">Jual: </span>${rp(it.sell_price)}</td>
+            <td class="td-prices text-right num harga-modal" data-harga="modal-baris"><span class="m-lbl">Modal: </span>${rp(it.buy_price)}</td>
+            <td class="td-prices text-right num harga-jual" data-harga="jual-baris" style="font-weight:700"><span class="m-lbl">Jual: </span>${rp(it.sell_price)}</td>
             <td class="td-qty text-center"><div class="stepper"><button class="step-btn" type="button" data-act="dec" data-id="${esc(it.id)}">&minus;</button><span class="step-val num">${it.qty}</span><button class="step-btn" type="button" data-act="inc" data-id="${esc(it.id)}">+</button></div></td>
             <td class="td-status text-center"><span class="badge ${statusBadgeClass(s)}">${statusLabel(s)}</span><small class="threshold-note">Aman ≥${thresholdSafe(it)} · tipis ≤${thresholdLow(it)}</small></td>
             <td class="td-act text-right"><div class="row-acts">
@@ -244,7 +244,7 @@ function bukaFolderKategori(nama) {
           const s = statusOf(it);
           return `<article class="folder-item" data-folder-item data-row-id="${esc(it.id)}">
             <div class="folder-item-head"><div class="item-name-wrap"><div class="folder-item-nama">${hl(it.name, qRaw)}</div><span class="folder-item-sku mono">${hl(it.sku, qRaw)}</span></div><span class="badge ${statusBadgeClass(s)}">${statusLabel(s)}</span></div>
-            <div class="folder-item-meta"><span class="pill">Modal ${rp(it.buy_price)}</span><span class="pill pill-accent">Jual ${rp(it.sell_price)}</span>${[...getItemBrands(it), ...getPartBrands(it)].map(b => `<span class="pill">${esc(b)}</span>`).join('')}<span class="item-sub">${Number(it.qty) || 0} pcs &bull; aman ≥${thresholdSafe(it)} &bull; tipis ≤${thresholdLow(it)}</span></div>
+            <div class="folder-item-meta"><span class="pill harga-modal">Modal ${rp(it.buy_price)}</span><span class="pill harga-jual">Jual ${rp(it.sell_price)}</span>${[...getItemBrands(it), ...getPartBrands(it)].map(b => `<span class="pill">${esc(b)}</span>`).join('')}<span class="item-sub">${Number(it.qty) || 0} pcs &bull; aman ≥${thresholdSafe(it)} &bull; tipis ≤${thresholdLow(it)}</span></div>
             <div class="folder-item-foot"><div class="stepper"><button class="step-btn" type="button" data-act="dec" data-id="${esc(it.id)}">&minus;</button><span class="step-val num">${it.qty}</span><button class="step-btn" type="button" data-act="inc" data-id="${esc(it.id)}">+</button></div><div class="row-acts">
               <button class="ico-btn" type="button" data-act="cart" data-id="${esc(it.id)}" title="Kasir">+</button>
               <button class="ico-btn" type="button" data-act="edit" data-id="${esc(it.id)}" title="Edit">&#9998;</button>
@@ -279,7 +279,13 @@ function bukaFolderKategori(nama) {
         $('stockTableWrap').classList.toggle('hidden', modeFolder);
         $('stockFolders').classList.toggle('hidden', !modeFolder || filtered.length === 0);
         $('folderToggleAll').classList.toggle('hidden', !modeFolder || filtered.length === 0);
-        $('folderToggleAll').textContent = grupFolder.some(g => folderTertutup.has(g.nama)) ? 'Buka semua' : 'Tutup semua';
+        // Tombol yang sama dipakai untuk dua arah aksi, jadi warnanya ikut arah aksinya: merah saat
+        // akan menutup semua folder, hijau saat akan membuka semuanya.
+        const tombolSemua = $('folderToggleAll');
+        const akanMembuka = grupFolder.some(g => folderTertutup.has(g.nama));
+        tombolSemua.textContent = akanMembuka ? 'Buka semua' : 'Tutup semua';
+        tombolSemua.classList.toggle('buka-semua', akanMembuka);
+        tombolSemua.classList.toggle('tutup-semua', !akanMembuka);
         renderChips();
       };
 

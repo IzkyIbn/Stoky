@@ -266,6 +266,28 @@ const blok = (sel) => {
       assert.ok(setelan.includes(`pasangAksiKetuk(${pemilih}`), `jalur ketukan hilang untuk ${pemilih}`);
     }
     assert.match(read('www/js/04-cart.js'), /pasangAksiKetuk\('#searchResults \[data-search-manage\]'/);
+    const saran = read('www/js/11-suggestions.js');
+    for (const pemilih of ["'[data-save-suggestion]'", "'[data-remove-suggestion]'"]) {
+      assert.ok(saran.includes(`pasangAksiKetuk(${pemilih}`), `jalur ketukan hilang untuk ${pemilih}`);
+    }
+    assert.match(saran, /sudahDitanganiKetukan\(`saran:\$\{id\}`\)/,
+      'satu ketukan pada tombol simpan saran tidak boleh dihitung dua kali oleh jalur click');
+  });
+  await test('warna tombol buka/tutup semua dan kolom Modal/Jual dijaga di CSS dan markup', () => {
+    // Permintaan Aku Kamu (22 Des 2026): "Tutup semua" merah, "Buka semua" hijau, kolom Modal hijau,
+    // kolom Jual merah. Penjaga ini memastikan pasangan warnanya tidak tertukar saat dirapikan lagi.
+    const css = read('www/css/styles.css');
+    assert.match(css, /\.view-chip-ghost\.tutup-semua\{[^}]*background:var\(--danger\)[^}]*color:var\(--danger-contrast\)/);
+    assert.match(css, /\.view-chip-ghost\.buka-semua\{[^}]*background:var\(--ok\)[^}]*color:var\(--ok-contrast\)/);
+    assert.match(css, /--ok-contrast:/, 'pasangan teks untuk warna hijau harus ada agar kontras tema gelap aman');
+    const stok = read('www/js/03-inventory.js');
+    assert.match(stok, /tombolSemua\.classList\.toggle\('buka-semua', akanMembuka\)/);
+    assert.match(stok, /tombolSemua\.classList\.toggle\('tutup-semua', !akanMembuka\)/);
+    const html = read('www/index.html');
+    assert.match(html, /class="text-right harga-modal-kepala"[^>]*>Modal</);
+    assert.match(html, /class="text-right harga-jual-kepala"[^>]*>Jual</);
+    assert.match(html, /class="field harga-modal"><label for="cBuy"[^>]*data-harga="label-modal"/);
+    assert.match(html, /class="field harga-jual"><label for="cSell"[^>]*data-harga="label-jual"/);
   });
   await test('uji ketukan digambar ulang jalan di tahap uji browser dan menguji ketukan ganda', () => {
     const stages = read('.github/workflows/ci-stages.yml');

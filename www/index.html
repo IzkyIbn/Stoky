@@ -256,8 +256,8 @@
                 <tr>
                   <th>Barang / SKU</th>
                   <th>Kategori &amp; Merek</th>
-                  <th class="text-right">Modal</th>
-                  <th class="text-right">Jual</th>
+                  <th class="text-right harga-modal-kepala" data-harga="kepala-modal">Modal</th>
+                  <th class="text-right harga-jual-kepala" data-harga="kepala-jual">Jual</th>
                   <th class="text-center">Stok</th>
                   <th class="text-center">Status</th>
                   <th class="text-right">Aksi</th>
@@ -297,7 +297,7 @@
             <h2 style="font-size:15px;font-weight:700;margin-bottom:4px">Ringkasan Antrean</h2>
             <div class="sum-line"><span>Mode</span><strong id="sumMode">Keluar / Jual</strong></div>
             <div class="sum-line"><span>Item</span><span id="sumQty" class="num">0 item (0 pcs)</span></div>
-            <div class="sum-line"><span>Total Modal</span><span id="sumCost" class="num">Rp 0</span></div>
+            <div class="sum-line"><span>Total Modal</span><span id="sumCost" class="num harga-modal">Rp 0</span></div>
             <div class="sum-line"><span>Estimasi Margin</span><span id="sumMargin" class="num" style="color:var(--ok);font-weight:700">Rp 0</span></div>
             <div class="sum-line total"><span>Total Nilai</span><span id="sumTotal" class="num">Rp 0</span></div>
             <div class="field" style="margin-top:6px">
@@ -489,8 +489,8 @@
           </div>
           <p class="threshold-help">Atur ambang khusus barang ini. Batas aman harus lebih tinggi daripada batas menipis.</p>
           <div class="form-grid">
-            <div class="field"><label for="cBuy">Modal (Rp)</label><input id="cBuy" class="input num" type="number" min="0" step="500" value="0" /></div>
-            <div class="field"><label for="cSell">Jual (Rp)</label><input id="cSell" class="input num" type="number" min="0" step="500" value="0" /></div>
+            <div class="field harga-modal"><label for="cBuy" data-harga="label-modal">Modal (Rp)</label><input id="cBuy" class="input num" type="number" min="0" step="500" value="0" data-harga="modal" /></div>
+            <div class="field harga-jual"><label for="cSell" data-harga="label-jual">Jual (Rp)</label><input id="cSell" class="input num" type="number" min="0" step="500" value="0" data-harga="jual" /></div>
           </div>
           <div class="field"><label for="cNotes">Catatan</label><textarea id="cNotes" class="textarea" rows="2"></textarea></div>
         </div>
