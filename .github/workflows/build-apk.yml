@@ -299,7 +299,14 @@ jobs:
           STOKY_KEY_ALIAS: ${{ secrets.STOKY_KEY_ALIAS }}
           STOKY_KEY_PASSWORD: ${{ secrets.STOKY_KEY_PASSWORD || secrets.STOKY_KEYSTORE_PASSWORD }}
         working-directory: android
-        run: chmod +x gradlew && ./gradlew --no-daemon assembleRelease
+        # Maven Central kadang menjawab 429; setelan ini menyuruh Gradle mencoba ulang unduhan
+        # sampai 5 kali supaya jawaban sementara tidak menggagalkan penerbitan rilis.
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=1000
+
 
       - name: Verifikasi signature release, package, versi, izin, dan ikon APK
         env:

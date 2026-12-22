@@ -191,7 +191,13 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          # Dependensi dari Maven Central kadang dijawab 429 (Too Many Requests). Gradle sendiri
+          # tidak mengulang unduhan repositori, sehingga satu jawaban sementara bisa memerahkan
+          # seluruh tahap tanpa ada yang salah di aplikasi. Dua setelan ini menyuruh Gradle mencoba
+          # ulang sampai 5 kali dengan jeda awal 1 detik.
+          ./gradlew assembleDebug --no-daemon \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=1000
 
       - name: Pastikan APK debug memakai identitas Stoky
         shell: bash
@@ -256,12 +262,20 @@ jobs:
           print('PASS: klien CDP WebSocket siap tanpa pustaka pihak ketiga.')
           PY
 
-      # Catatan keandalan tahap ini:
+      # Catatan keandalan tahap ini (rinciannya di scripts/emulator-bridge.sh dan
+      # scripts/jalankan-uji-emulator.sh, yang bisa dijalankan dan diperiksa dari lokal):
+      # - Emulator ditunggu sampai benar-benar selesai boot (sys.boot_completed=1) sebelum apa pun
+      #   dijalankan; dulu uji dimulai saat boot masih berjalan dan jembatan DevTools belum ada.
       # - Google Play services dinonaktifkan lebih dulu. Di emulator prosesnya kerap mati karena
       #   tekanan memori, dan karena WebView memakai penyedia font milik GMS, kematian itu ikut
       #   menyeret proses aplikasi (ActivityManager: "depends on provider ... in dying proc").
       #   Aplikasi ini tidak memakai layanan Google, jadi menonaktifkannya tidak mengurangi uji.
       # - RAM dan jumlah inti dinaikkan supaya pembunuhan proses karena memori tidak terjadi.
+      # - Jembatan DevTools dianggap siap hanya kalau proses aplikasi hidup, soket
+      #   `webview_devtools_remote_<PID>` ada di /proc/net/unix, `adb forward` menunjuk PID itu, dan
+      #   daftar target DevTools bisa dibaca. Kalau belum, aplikasi dijalankan ulang lalu dicoba lagi
+      #   (maksimal 3 percobaan), dan hasil pemeriksaannya ditulis ke
+      #   artifacts/emulator/diagnostik-jembatan.txt.
       # - Skenario diulang sekali HANYA kalau berhenti karena jalur transport DevTools putus
       #   (ditandai "galat_transport": true di bukti). Kegagalan pemeriksaan aplikasi tidak pernah
       #   diulang, jadi hasil merah tetap merah.
@@ -270,6 +284,8 @@ jobs:
         env:
           STOKY_CDP: http://127.0.0.1:9222
           STOKY_ARTIFACT_DIR: artifacts/emulator
+          # Dipakai klien CDP untuk menyegarkan adb forward kalau soket perlu dibangun ulang.
+          STOKY_CDP_REFRESH: bash scripts/emulator-bridge.sh --hanya-jembatan
         with:
           api-level: 34
           target: google_apis
@@ -281,10 +297,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           # Catatan: runner ini menjalankan tiap baris `script` sebagai perintah terpisah
-          # (`sh -c` per baris), sehingga sebagian besar rangkaian harus ditulis dalam satu
-          # baris; variabel antar-baris dan blok if/fi multi-baris tidak bertahan.
+          # (`sh -c` per baris), sehingga variabel antar-baris dan blok if/fi multi-baris tidak
+          # bertahan. Karena itu seluruh rangkaian tetap satu baris, tetapi isinya kini didelegasikan
+          # ke scripts/jalankan-uji-emulator.sh (+ scripts/emulator-bridge.sh) supaya bisa dibaca,
+          # dijalankan, dan diperiksa dari lokal tanpa menyalin ulang satu baris raksasa.
           script: |
-            set -uo pipefail; mkdir -p artifacts/emulator; adb wait-for-device; adb shell pm disable-user --user 0 com.google.android.gms >/dev/null 2>&1 || true; echo "Penyedia font Google Play services dinonaktifkan agar kematian prosesnya tidak menyeret aplikasi."; adb install -r artifacts/StokHP-debug.apk; adb shell am start -W -n com.stoky.kyy/.MainActivity; sleep 6; PID=""; for i in 1 2 3 4 5 6; do PID="$(adb shell pidof com.stoky.kyy | tr -d '\r')"; [ -n "$PID" ] && break; sleep 3; done; echo "PID aplikasi: $PID"; if [ -n "$PID" ]; then adb forward --remove tcp:9222 >/dev/null 2>&1 || true; adb forward tcp:9222 "localabstract:webview_devtools_remote_$PID"; for i in 1 2 3 4 5; do curl -sf http://127.0.0.1:9222/json/list >/dev/null && break; sleep 2; done; echo "Daftar target WebView:"; curl -s http://127.0.0.1:9222/json/list || true; fi; STATUS=0; python3 tests/e2e/android_webview_smoke.py || STATUS=$?; if [ "${STATUS:-0}" -ne 0 ] && grep -q '"galat_transport": true' artifacts/emulator/hasil-skenario.json 2>/dev/null; then echo "CATATAN: percobaan 1 berhenti karena jalur transport DevTools putus, bukan karena pemeriksaan aplikasi gagal."; cp artifacts/emulator/hasil-skenario.json artifacts/emulator/hasil-skenario-percobaan1.json || true; adb shell am force-stop com.stoky.kyy || true; sleep 2; adb shell am start -W -n com.stoky.kyy/.MainActivity; sleep 6; PID="$(adb shell pidof com.stoky.kyy | tr -d '\r')"; echo "PID aplikasi (percobaan 2): $PID"; if [ -n "$PID" ]; then adb forward --remove tcp:9222 >/dev/null 2>&1 || true; adb forward tcp:9222 "localabstract:webview_devtools_remote_$PID"; for i in 1 2 3 4 5; do curl -sf http://127.0.0.1:9222/json/list >/dev/null && break; sleep 2; done; fi; STATUS=0; python3 tests/e2e/android_webview_smoke.py || STATUS=$?; fi; adb exec-out screencap -p > artifacts/emulator/layar-akhir.png || true; adb logcat -d > artifacts/emulator/logcat.txt || true; adb shell dumpsys activity activities > artifacts/emulator/aktivitas.txt 2>/dev/null || true; echo "Status skenario emulator: $STATUS"; exit "$STATUS"
+            set -uo pipefail; mkdir -p artifacts/emulator; bash scripts/jalankan-uji-emulator.sh
 
       - name: Unggah bukti uji emulator
         if: always()
