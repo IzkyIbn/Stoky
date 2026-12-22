@@ -164,7 +164,7 @@
           <div class="search-wrap" id="invSearchWrap">
             <div class="search-pill">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--muted)"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input id="qInput" type="search" autocomplete="off" placeholder="Cari nama LCD, kompatibilitas, SKU, merek, atau catatan..." />
+              <input id="qInput" type="search" autocomplete="off" aria-label="Cari sparepart: nama, kompatibilitas, SKU, merek, atau catatan" placeholder="Cari nama LCD, kompatibilitas, SKU, merek, atau catatan..." />
               <span class="kbd-tag">/</span>
               <button id="qClearBtn" class="clear-btn hidden" type="button" aria-label="Hapus pencarian">&times;</button>
             </div>
@@ -282,13 +282,13 @@
             <div class="search-wrap" id="cartSearchWrap">
               <div class="search-pill">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--muted)"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input id="scanInput" class="mono" type="text" autocomplete="off" placeholder="Cari SKU / nama lalu Enter..." />
+                <input id="scanInput" class="mono" type="text" autocomplete="off" aria-label="Cari barang untuk keranjang: SKU atau nama, lalu Enter" placeholder="Cari SKU / nama lalu Enter..." />
                 <button id="scanClearBtn" class="clear-btn hidden" type="button" aria-label="Hapus pencarian kasir">&times;</button>
                 <button id="scanAddBtn" class="btn btn-sm btn-primary" type="button" style="border-radius:999px">Tambah</button>
               </div>
               <div id="cartPopover" class="popover" role="listbox"></div>
             </div>
-            <select id="cartPick" class="select"><option value="">+ Pilih barang dari daftar...</option></select>
+            <select id="cartPick" class="select" aria-label="Pilih barang dari daftar untuk keranjang"><option value="">+ Pilih barang dari daftar...</option></select>
             <div id="cartList"></div>
             <div id="cartEmpty" class="empty" style="padding:20px 8px">Antrean transaksi kosong.</div>
           </div>
@@ -318,8 +318,8 @@
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
             <h2 style="font-size:15px;font-weight:700">Audit Log Aktivitas</h2>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-              <input id="logSearch" class="input" type="search" placeholder="Cari log..." style="width:170px;height:34px;font-size:12px" />
-              <select id="logFilter" class="select" style="width:auto;height:34px;font-size:12px">
+              <input id="logSearch" class="input" type="search" aria-label="Cari catatan aktivitas" placeholder="Cari log..." style="width:170px;height:34px;font-size:12px" />
+              <select id="logFilter" class="select" aria-label="Saring catatan aktivitas" style="width:auto;height:34px;font-size:12px">
                 <option value="ALL">Semua</option>
                 <option value="SALE">Penjualan</option>
                 <option value="RESTOCK">Restock</option>
@@ -530,7 +530,7 @@
             <div class="receipt-pick-hint">Bisa memilih gambar dari penyimpanan atau membuka kamera untuk memotret nota langsung.</div>
           </div>
           <div id="ocrStatus" class="ocr-status" role="status">Siap membaca nota secara lokal. Pilih foto, lalu tekan “Baca Nota (OCR)”.</div>
-          <textarea id="photoText" class="textarea" rows="5" placeholder="Teks hasil pembacaan nota akan muncul di sini. Kamu juga bisa mengoreksinya sebelum diproses."></textarea>
+          <textarea id="photoText" class="textarea" rows="5" aria-label="Teks hasil pembacaan nota, bisa dikoreksi sebelum diproses" placeholder="Teks hasil pembacaan nota akan muncul di sini. Kamu juga bisa mengoreksinya sebelum diproses."></textarea>
           <div class="ocr-actions"><button id="runOcrBtn" class="btn btn-primary" type="button">✦ Baca Nota (OCR)</button><button id="runAiBtn" class="btn" type="button">✧ Baca Nota dengan AI</button><button id="processPhotoBtn" class="btn" type="button">Buat Pratinjau</button></div>
           <div class="receipt-pick-hint" style="margin-top:7px">OCR lokal mencoba gambar kontras normal dan hitam-putih, lalu memilih hasil yang paling cocok dengan pola barang, jumlah, harga, dan Total nota. Periksa serta edit baris kuning di pratinjau sebelum menyimpan. Foto diproses di perangkat; OCR browser memuat mesin Tesseract dari CDN bila diperlukan. Tombol AI adalah fitur terpisah yang mengirim foto ke Worker/Gemini dan membutuhkan internet.</div>
         </div>
@@ -543,7 +543,7 @@
           <div id="previewSkuWarning" class="pv-sku-warning hidden"></div>
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
             <span style="font-size:12px;font-weight:700">Konflik Nama Sama:</span>
-            <select id="conflictMode" class="select" style="width:auto;height:32px;font-size:12px">
+            <select id="conflictMode" class="select" aria-label="Cara menangani nama barang yang sama saat impor" style="width:auto;height:32px;font-size:12px">
               <option value="MERGE">Gabung (+Stok)</option>
               <option value="OVERWRITE">Timpa Data</option>
               <option value="SKIP">Lewati</option>

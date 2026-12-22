@@ -17,6 +17,14 @@ Ringkasnya: tampilan dirapikan jadi satu sistem (jarak, ukuran huruf, sudut, ger
 - Gulir halus global sengaja tidak dipakai: terbukti membuat lompatan gulir tak terduga dan merusak uji ketukan.
 - Penjaga baru: `scripts/lint-www.mjs` (token, sasaran sentuh, kontras, tanda fokus, larangan gulir halus) dan `tests/ui-tokens.test.js` (termasuk uji negatif: penjaga harus gagal kalau `--tap-min` diturunkan).
 
+## Aksesibilitas & penjaga mutu (v1.7, 22 Desember 2026)
+
+- **Nama kontrol untuk pembaca layar dirapikan.** Kotak cari sparepart, kotak pindai keranjang, pilihan barang, kotak cari catatan, penyaring catatan, teks hasil pembacaan nota, dan pilihan cara menangani konflik impor kini punya nama yang terbaca. Sebelumnya 16 temuan pada 8 tab × 2 tema; sekarang 0.
+- **Penjaga baru `tests/e2e/audit_aksesibilitas.py`** memeriksa nama kontrol, label kolom isian, alternatif gambar, urutan judul, `lang`, dan `tabindex` positif di dua tema, lalu dijalankan sebagai **job paralel di Tahap 2 CI** dengan artefak laporannya.
+- **Penjaga statis `tests/aksesibilitas.test.js`** membaca `www/index.html` langsung, jadi kontrol di dalam modal (yang tidak dibuka saat audit peramban) juga terjaga.
+- **Linter ringan `scripts/lint-js.mjs`** menutup celah yang tidak terlihat oleh `node --check`: sisa `debugger`, `var`, `eval`, `console.log`, spasi di akhir baris, tab mentah, indentasi ganjil, dan berkas `www/js/*.js` yang lupa didaftarkan di `www/index.html`. Ikut `npm test` dan langkah Tahap 1 CI.
+- Kedua penjaga baru punya **uji negatif**: penjaganya wajib gagal saat contoh yang sengaja dibuat cacat diuji.
+
 ## Verifikasi v1.7
 
 - `npm test`: 162 + 31 + 26 + 34 + 25 + 10 + 13 pemeriksaan lulus, 0 gagal (termasuk penjaga tampilan).

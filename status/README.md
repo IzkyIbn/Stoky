@@ -20,6 +20,9 @@ yang terbaru berlaku. Jangan menghapus catatan lama; kalau sebuah temuan sudah b
 
 ## Isi catatan
 
+- `2026-12-22-putaran-11-aksesibilitas-dan-linter.md` — putaran 11: audit aksesibilitas peramban
+  (nama kontrol & label kolom) 16 temuan -> 0, penjaga statis berkas tampilan, dan linter ringan
+  skrip aplikasi; keduanya ikut `npm test` dan CI bertahap.
 - `2026-12-22-putaran-10-modernisasi-tampilan.md` — putaran 10: sistem token tampilan v1.7,
   sasaran sentuh 44 px, kontras AA dijaga otomatis, uji browser CI memblokir, versi naik ke 1.7.
 - `2026-12-22-putaran-6-7-chip-dan-folder.md` — putaran 6–7: akar masalah ketukan chip filter

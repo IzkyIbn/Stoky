@@ -73,6 +73,12 @@ jobs:
             echo "OK    $f"
           done
 
+      - name: Periksa mutu skrip JavaScript (linter ringan)
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/lint-js.mjs
+
       - name: Validasi identitas aplikasi Stoky
         shell: bash
         run: |
@@ -238,6 +244,53 @@ jobs:
           path: artifacts/audit-tampilan/
           if-no-files-found: warn
 
+  # ------------------------------------- Tahap 2: audit aksesibilitas (peramban)
+  aksesibilitas-e2e:
+    name: Tahap 2 · Audit aksesibilitas
+    needs: guard
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Siapkan Playwright
+        shell: bash
+        run: |
+          set -uo pipefail
+          for coba in 1 2 3; do
+            if python3 -m pip install --quiet playwright && python3 -m playwright install --with-deps chromium; then
+              echo "PASS: Playwright siap pada percobaan $coba."
+              exit 0
+            fi
+            echo "Percobaan $coba belum berhasil, ulangi sebentar lagi."
+            sleep 10
+          done
+          echo "Gagal: Playwright tidak bisa disiapkan setelah tiga percobaan (infrastruktur)."
+          exit 1
+
+      - name: Audit aksesibilitas dua tema (nama kontrol, label kolom, judul, dasar)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8765 --directory www &
+          SERVER=$!
+          sleep 2
+          export STOKY_WEB=http://127.0.0.1:8765/index.html
+          export STOKY_AUDIT_DIR=artifacts/audit-aksesibilitas
+          STATUS=0
+          python3 tests/e2e/audit_aksesibilitas.py || STATUS=1
+          kill "$SERVER" 2>/dev/null || true
+          exit $STATUS
+
+      - name: Simpan laporan aksesibilitas
+        if: always()
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: bukti-audit-aksesibilitas
+          path: artifacts/audit-aksesibilitas/
+          if-no-files-found: warn
+
   # ------------------------------------------- Tahap 3: build Android (main/dispatch)
   android-sync:
     name: Tahap 3 · Build Android debug
@@ -313,7 +366,7 @@ jobs:
   # ---------------------------------------------------------- Tahap 4: gerbang hasil
   gate:
     name: Tahap 4 · Gerbang hasil
-    needs: [guard, test-js, test-worker, test-e2e, tampilan-e2e, android-sync]
+    needs: [guard, test-js, test-worker, test-e2e, tampilan-e2e, aksesibilitas-e2e, android-sync]
     if: always()
     runs-on: ubuntu-latest
 
@@ -326,6 +379,7 @@ jobs:
           HASIL_TEST_WORKER: ${{ needs.test-worker.result }}
           HASIL_TEST_E2E: ${{ needs.test-e2e.result }}
           HASIL_TAMPILAN: ${{ needs.tampilan-e2e.result }}
+          HASIL_AKSESIBILITAS: ${{ needs.aksesibilitas-e2e.result }}
           HASIL_ANDROID: ${{ needs.android-sync.result }}
         run: |
           set -euo pipefail
@@ -343,6 +397,7 @@ jobs:
           periksa "Tahap 2 uji Worker AI & izin" "$HASIL_TEST_WORKER"
           periksa "Tahap 2 uji browser" "$HASIL_TEST_E2E"
           periksa "Tahap 2 audit tampilan & sentuhan" "$HASIL_TAMPILAN"
+          periksa "Tahap 2 audit aksesibilitas" "$HASIL_AKSESIBILITAS"
           periksa "Tahap 3 build Android debug" "$HASIL_ANDROID"
           test "$GAGAL" -eq 0 || { echo "Gerbang hasil menutup: ada tahap yang gagal."; exit 1; }
           echo "PASS: semua tahap yang diwajibkan lulus."
