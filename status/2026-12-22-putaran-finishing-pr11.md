@@ -87,6 +87,12 @@ sudah dibetulkan:
   sempat menggeser letak chip, sehingga ketukan mendarat di tempat lain dan chip tidak berubah.
   Koordinat kini diukur tepat sebelum ketukan, dan jejak peristiwa (`pointerdown`, `touchstart`,
   `mousedown`, `click`) dicatat sebagai bukti kalau suatu saat gagal lagi.
+- Ketukan masih bisa mendarat buta kalau elemennya bergeser karena animasi perpindahan tab. Ini
+  bukan teori: run `50978122650` (setelah 2.4) gagal karena tombol tambah barang ditekan saat tombol
+  itu belum diam, sehingga modal tidak terbuka dan tujuh pemeriksaan lanjutannya ikut gagal. Fungsi
+  ketuk sekarang memeriksa dulu bahwa titik tengahnya benar-benar mengenai elemen yang dituju
+  (`elementFromPoint`), lalu mengukur ulang sampai enam kali; kalau tetap tertutup elemen lain,
+  ketukan dibatalkan dengan pesan yang jelas daripada menekan tempat yang salah.
 
 ### 2.4 Bukti dari emulator Android lewat CI
 
@@ -149,9 +155,13 @@ bukti tambahan sebelum diperbaiki.
    `webSocketDebuggerUrl` ke inang:porta `STOKY_CDP`, dengan asumsi kenamaan itu benar. Belum
    diuji pada WebView Android asli.
 4. **Waktu panas emulator.** PID aplikasi dan kesiapan DevTools socket kini dicoba berulang, tapi
-   jumlah percobaannya masih tebakan. Kalau CI pernah gagal karena jembatan belum siap, angkanya
-   perlu dinaikkan.
-5. **Usulan `paths-ignore` pada `Build Release APK`** supaya perubahan dokumen/uji saja tidak
+   jumlah percobaannya masih tebakan. Sudah sekali kejadian gagal karena masalah waktu, walau bukan
+   di bagian ini (lihat 2.3 butir ketiga). Kalau muncul lagi, angkanya perlu dinaikkan.
+5. **Kepekaan terhadap kecepatan emulator.** Skenario ini menekan tombol sungguhan di perangkat
+   sungguhan, jadi hasilnya bisa berbeda antar-run kalau animasi antarmuka belum selesai. Fungsi
+   ketuk sekarang mengukur ulang titik dan memastikan ketukan mengenai elemen yang dituju, dan
+   tombol yang tidak sempat terbuka akan dilaporkan sebagai gagal, bukan diabaikan.
+6. **Usulan `paths-ignore` pada `Build Release APK`** supaya perubahan dokumen/uji saja tidak
    menerbitkan APK baru: sudah diusulkan sejak putaran 2, belum diputuskan. Bukan bug, tapi
    perubahan perilaku rilis yang butuh persetujuan Aku Kamu.
 
@@ -175,6 +185,19 @@ Bukti yang dibaca dari artefak `bukti-emulator-android`:
   penghubung `cdp_ws`, perangkat Android 14 WebView `Chrome/113.0.5672.136`.
 - `layar-webview.png` 684.617 byte, `layar-akhir.png` 691.610 byte, `logcat.txt` 6.630.271 byte,
   `aktivitas.txt` 28.104 byte.
+
+Riwayat pada cabang ini, ditulis lengkap supaya tidak ada yang tampak lebih mulus dari kenyataan:
+
+| Commit | CI Bertahap | Uji Emulator | Keterangan |
+|--------|-------------|--------------|------------|
+| `aee6ec1` | 50975531388 success | 50975531392 failure | Skenario jalan pertama kali (bukan SKIP): 29 lulus, 2 gagal |
+| `1a9b53b` | 50976835387 success | 50976835427 success | 31 pemeriksaan, 0 gagal |
+| `36e1e8f` | 50978122673 success | 50978122650 failure | Gagal karena ketukan mendarat buta saat animasi tab; 22 lulus, 7 gagal |
+| perbaikan ketuk | menunggu | menunggu | Fungsi ketuk memverifikasi titiknya; diverifikasi ulang di Chromium headless: 31 pemeriksaan, 0 gagal. Hasil CI-nya ditulis di komentar PR |
+
+Run ketiga itu berguna: yang gagal bukan aplikasinya, melainkan cara alat uji menekan tombol.
+Setelah fungsi ketuk memverifikasi titiknya, kegagalan seperti itu harus muncul sebagai pesan jelas
+("elemen selalu tertutup elemen lain") dan bukan sebagai hasil uji yang menyesatkan.
 
 Catatan jujur: pemeriksaan di atas berjalan di emulator dengan APK debug, jadi yang terbukti adalah
 perilaku WebView Android pada build debug. Build release bertanda tangan tetap diuji di

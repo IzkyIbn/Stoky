@@ -240,10 +240,36 @@ class KlienCdp:
             self.tunggu(120)
 
     def klik(self, pemilih: str, periksa: bool = True) -> None:
-        titik = self.tengah_elemen(pemilih)
-        if not titik:
-            raise GalatCdp(f'elemen {pemilih} tidak ada di halaman')
-        self.klik_titik(titik['x'], titik['y'], periksa)
+        """Ketuk elemen setelah memastikan titiknya benar-benar mengenai elemen itu.
+
+        Di emulator, perpindahan tab dan daftar saran yang sedang terbuka bisa menggeser letak
+        tombol beberapa puluh milidetik setelah diukur. Ketukan yang dikirim ke koordinat basi akan
+        mendarat di tempat lain dan tampak seperti "tidak ada reaksi", padahal aplikasinya sehat.
+        Karena itu titik diukur ulang sampai elemen benar-benar berada di paling atas di titik itu.
+        """
+        js = (
+            '(() => {'
+            f'  const el = document.querySelector({json.dumps(pemilih)});'
+            "  if (!el) return {galat: 'tidak ada di halaman'};"
+            "  el.scrollIntoView({block: 'center'});"
+            '  const r = el.getBoundingClientRect();'
+            '  if (!r.width || !r.height) return {galat: "ukurannya nol (mungkin masih tersembunyi)"};'
+            '  const x = r.left + r.width / 2, y = r.top + r.height / 2;'
+            '  const atas = document.elementFromPoint(x, y);'
+            "  if (!atas) return {galat: 'titiknya di luar layar'};"
+            '  const mengenai = atas === el || el.contains(atas) || atas.contains(el);'
+            '  return {x, y, mengenai};'
+            '})()'
+        )
+        for percobaan in range(6):
+            titik = self.nilai(js)
+            if not titik or titik.get('galat'):
+                raise GalatCdp(f'elemen {pemilih} belum bisa diklik: {(titik or {}).get("galat") or "tidak ada di halaman"}')
+            if titik['mengenai']:
+                self.klik_titik(titik['x'], titik['y'], periksa)
+                return
+            self.tunggu(150)
+        raise GalatCdp(f'elemen {pemilih} selalu tertutup elemen lain di titik tengahnya; ketukan dibatalkan')
 
     def isi(self, pemilih: str, teks: str) -> None:
         self.nilai(
