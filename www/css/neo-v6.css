@@ -23,3 +23,15 @@
 html[data-kaca-custom="true"] .topbar,html[data-kaca-custom="true"] .rail,html[data-kaca-custom="true"] .bottom-nav{background:color-mix(in srgb,var(--surface) var(--kaca-custom-opacity,82%),transparent)!important;-webkit-backdrop-filter:blur(calc(var(--kaca-custom-blur,1)*16px)) saturate(var(--kaca-custom-saturation,120%))!important;backdrop-filter:blur(calc(var(--kaca-custom-blur,1)*16px)) saturate(var(--kaca-custom-saturation,120%))!important}
 html[data-kaca-custom="true"] .card:not(.kpi-tile):not(.card-open):not(.search-result-card):not(.glass-preview-panel),html[data-kaca-custom="true"] .dash-strip,html[data-kaca-custom="true"] .settings-card,html[data-kaca-custom="true"] .smart-snapshot,html[data-kaca-custom="true"] .health-bar-card,html[data-kaca-custom="true"] .modal{background:linear-gradient(135deg,color-mix(in srgb,var(--kaca-custom-tint,var(--accent)) 7%,transparent),transparent 58%),color-mix(in srgb,var(--surface) var(--kaca-custom-opacity,82%),transparent)!important;-webkit-backdrop-filter:blur(calc(var(--kaca-custom-blur,1)*16px)) saturate(var(--kaca-custom-saturation,120%))!important;backdrop-filter:blur(calc(var(--kaca-custom-blur,1)*16px)) saturate(var(--kaca-custom-saturation,120%))!important}
 html[data-kaca-custom="true"] .kpi-tile,html[data-kaca-custom="true"] .card-open,html[data-kaca-custom="true"] .search-result-card{-webkit-backdrop-filter:blur(calc(var(--kaca-custom-blur,1)*12px)) saturate(var(--kaca-custom-saturation,120%));backdrop-filter:blur(calc(var(--kaca-custom-blur,1)*12px)) saturate(var(--kaca-custom-saturation,120%))}
+
+/* Accessibility and touch-target refinements for both themes. */
+.studio-live{color:#126b4b!important;background:rgba(66,217,160,.12)}
+.color-picker-frame input{width:44px!important;height:44px!important;min-height:44px!important}
+.hex-field input{min-height:44px!important;height:44px!important;outline:2px solid transparent!important;outline-offset:2px}
+.hex-field input:focus-visible{outline:2px solid var(--accent)!important;box-shadow:0 0 0 3px var(--accent-soft)!important}
+.glass-range{min-height:44px!important;height:44px!important}
+.glass-tint-row input{width:44px!important;height:44px!important;min-height:44px!important}
+.glass-preview-panel{background:color-mix(in srgb,var(--kaca-custom-tint,var(--accent)) 8%,rgba(7,12,20,.96))}
+.glass-preview-panel,.glass-preview-panel *{color:#f7f8fb!important}
+.glass-preview-content p{color:#d9e0e9!important}
+.glass-preview-top small,.glass-preview-meta,.glass-preview-meta strong{color:#f2f5fa!important}
