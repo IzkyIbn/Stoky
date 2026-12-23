@@ -13,8 +13,8 @@
 //    dan setiap titik gradasi tombol utama >= 4.6:1 dengan warna teks tombolnya.
 
       const V3_KACA = ['tinggi', 'sedang', 'ringan', 'mati'];
-      const V3_WARNA_PRESET = ['biru', 'teal', 'ungu', 'hijau'];
-      const V3_WARNA = ['biru', 'teal', 'ungu', 'hijau', 'manual'];
+      const V3_WARNA_PRESET = ['emas', 'biru', 'teal', 'ungu', 'hijau'];
+      const V3_WARNA = ['emas', 'biru', 'teal', 'ungu', 'hijau', 'manual'];
       const V3_WARNA_MANUAL_AWAL = '#3557d8';
       const V3_PERMUKAAN = { terang: '#ffffff', gelap: '#101d2d' };
       const V3_ARAH_AMAN = { terang: '#000000', gelap: '#ffffff' };
@@ -157,7 +157,7 @@
 
       // ---------- Keadaan dan penerapan ----------
       let v3TingkatKaca = 'sedang';
-      let v3WarnaTerpilih = 'biru';
+      let v3WarnaTerpilih = 'emas';
       let v3WarnaManual = V3_WARNA_MANUAL_AWAL;
 
       const v3SimpanKunci = (kunci, nilai) => { try { localStorage.setItem(kunci, nilai); } catch (_) {} };
