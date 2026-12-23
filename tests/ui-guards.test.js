@@ -236,7 +236,16 @@ const blok = (sel) => {
     const xml = read('android/app/src/main/AndroidManifest.xml');
     assert.match(xml, /android:allowBackup="false"/,
       'data stok WebView tidak boleh ikut Auto Backup Android tanpa kontrol pemilik');
+    assert.match(xml, /android:fullBackupContent="@xml\/backup_rules"/);
+    assert.match(xml, /android:dataExtractionRules="@xml\/data_extraction_rules"/);
     assert.doesNotMatch(xml, /android:allowBackup="true"/);
+    const rules = read('android-native/res/xml/data_extraction_rules.xml');
+    const appRules = read('android/app/src/main/res/xml/data_extraction_rules.xml');
+    assert.equal(rules, appRules, 'aturan backup native dan Android harus identik');
+    assert.match(rules, /<cloud-backup>[\s\S]*<exclude domain="root" path="\."\s*\/>[\s\S]*<\/cloud-backup>/);
+    assert.match(rules, /<device-transfer>[\s\S]*<exclude domain="root" path="\."\s*\/>[\s\S]*<\/device-transfer>/);
+    const legacyRules = read('android-native/res/xml/backup_rules.xml');
+    assert.equal(legacyRules, read('android/app/src/main/res/xml/backup_rules.xml'));
     const releaseWorkflow = read('.github/workflows/build-apk.yml');
     assert.match(releaseWorkflow, /android:allowBackup="false"/,
       'pipeline release wajib menolak manifest yang mengaktifkan Auto Backup');
