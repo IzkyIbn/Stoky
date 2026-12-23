@@ -18,10 +18,16 @@ export STOKY_CDP_REFRESH="${STOKY_CDP_REFRESH:-bash $AKAR_SKRIP/emulator-bridge.
 
 mkdir -p "$DIR_BUKTI"
 
+adb_batas() {
+  local detik="$1"
+  shift
+  timeout --signal=TERM --kill-after=5 "${detik}s" adb "$@"
+}
+
 kumpulkan_bukti() {
-  adb exec-out screencap -p >"$DIR_BUKTI/layar-akhir.png" 2>/dev/null || true
-  adb logcat -d >"$DIR_BUKTI/logcat.txt" 2>/dev/null || true
-  adb shell dumpsys activity activities >"$DIR_BUKTI/aktivitas.txt" 2>/dev/null || true
+  adb_batas 20 exec-out screencap -p >"$DIR_BUKTI/layar-akhir.png" 2>/dev/null || true
+  adb_batas 30 logcat -d >"$DIR_BUKTI/logcat.txt" 2>/dev/null || true
+  adb_batas 20 shell dumpsys activity activities >"$DIR_BUKTI/aktivitas.txt" 2>/dev/null || true
 }
 
 if ! bash "$AKAR_SKRIP/emulator-bridge.sh"; then
