@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="css/neo-v3.css">
   <link rel="stylesheet" href="css/neo-v4.css">
   <link rel="stylesheet" href="css/neo-v5.css">
+  <link rel="stylesheet" href="css/neo-v6.css">
 </head>
 <body>
 
@@ -364,41 +365,29 @@
               <button id="themeDarkBtn" class="theme-option" type="button" role="radio" aria-checked="false"><span class="theme-option-icon" aria-hidden="true">☾</span><span class="theme-option-copy"><strong>Gelap</strong><small>Selalu gunakan tema gelap</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
             </div>
           </section>
-          <section class="card settings-card" aria-labelledby="kacaWarnaTitle">
-            <div class="settings-card-head"><div><span class="eyebrow">TAMPILAN</span><h2 id="kacaWarnaTitle">Kaca &amp; warna</h2><p>Atur seberapa tembus pandang panel aplikasi dan warna aksen tombol. Pilihan disimpan di perangkat ini saja.</p></div></div>
-            <div id="kacaOptions" class="tampilan-options" role="radiogroup" aria-label="Tingkat keburaman kaca">
-              <button id="kacaTinggiBtn" class="theme-option tampilan-option" type="button" role="radio" data-kaca-opsi="tinggi" aria-checked="false"><span class="tampilan-contoh tampilan-contoh-kaca-tinggi" aria-hidden="true"></span><span class="theme-option-copy"><strong>Kaca tinggi</strong><small>Paling bening, latar paling buram (buram 1,5x main)</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
-              <button id="kacaSedangBtn" class="theme-option tampilan-option" type="button" role="radio" data-kaca-opsi="sedang" aria-checked="true"><span class="tampilan-contoh tampilan-contoh-kaca-sedang" aria-hidden="true"></span><span class="theme-option-copy"><strong>Kaca sedang</strong><small>Seimbang, bawaan aplikasi</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
-              <button id="kacaRinganBtn" class="theme-option tampilan-option" type="button" role="radio" data-kaca-opsi="ringan" aria-checked="false"><span class="tampilan-contoh tampilan-contoh-kaca-ringan" aria-hidden="true"></span><span class="theme-option-copy"><strong>Kaca ringan</strong><small>Hampir pekat, tetap ada embun</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
-              <button id="kacaMatiBtn" class="theme-option tampilan-option" type="button" role="radio" data-kaca-opsi="mati" aria-checked="false"><span class="tampilan-contoh tampilan-contoh-kaca-mati" aria-hidden="true"></span><span class="theme-option-copy"><strong>Tanpa kaca</strong><small>Solid, paling hemat tenaga</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
-            </div>
-            <div id="warnaOptions" class="tampilan-options" role="radiogroup" aria-label="Warna aksen aplikasi">
-              <button id="warnaEmasBtn" class="theme-option tampilan-option" type="button" role="radio" data-warna-opsi="emas" aria-checked="true"><span class="tampilan-contoh tampilan-contoh-emas" aria-hidden="true"></span><span class="theme-option-copy"><strong>Emas</strong><small>Premium seperti referensi</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
-              <button id="warnaBiruBtn" class="theme-option tampilan-option" type="button" role="radio" data-warna-opsi="biru" aria-checked="false"><span class="tampilan-contoh tampilan-contoh-biru" aria-hidden="true"></span><span class="theme-option-copy"><strong>Biru</strong><small>Bawaan Stoky</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
-              <button id="warnaTealBtn" class="theme-option tampilan-option" type="button" role="radio" data-warna-opsi="teal" aria-checked="false"><span class="tampilan-contoh tampilan-contoh-teal" aria-hidden="true"></span><span class="theme-option-copy"><strong>Teal</strong><small>Biru kehijauan</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
-              <button id="warnaUnguBtn" class="theme-option tampilan-option" type="button" role="radio" data-warna-opsi="ungu" aria-checked="false"><span class="tampilan-contoh tampilan-contoh-ungu" aria-hidden="true"></span><span class="theme-option-copy"><strong>Ungu</strong><small>Lebih kalem dan lembut</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
-              <button id="warnaHijauBtn" class="theme-option tampilan-option" type="button" role="radio" data-warna-opsi="hijau" aria-checked="false"><span class="tampilan-contoh tampilan-contoh-hijau" aria-hidden="true"></span><span class="theme-option-copy"><strong>Hijau</strong><small>Bernuansa toko sparepart</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
-            </div>
-            <div class="tampilan-manual">
-              <label class="tampilan-manual-label" for="warnaManualInput">Warna sendiri</label>
-              <div class="tampilan-manual-row">
-                <input id="warnaManualInput" class="tampilan-warna-input" type="color" value="#3557d8" />
-                <button id="warnaManualTerapkanBtn" class="btn btn-soft" type="button">Pakai warna ini</button>
-                <button id="warnaManualResetBtn" class="btn btn-soft" type="button">Kembali ke biru</button>
+          <section class="card settings-card appearance-studio" aria-labelledby="kacaWarnaTitle">
+            <div class="studio-hero"><div class="studio-orbit" aria-hidden="true">✦</div><div><span class="eyebrow">PERSONALISASI • STOKY STUDIO</span><h2 id="kacaWarnaTitle">Ruang tampilan</h2><p>Racik karakter visual Stoky. Semua perubahan diterapkan langsung dan disimpan hanya di perangkat ini.</p></div><span class="studio-live"><i></i> LIVE</span></div>
+            <section class="studio-section" aria-labelledby="colorStudioTitle">
+              <div class="studio-section-head"><div><span class="eyebrow">01 / ACCENT SYSTEM</span><h3 id="colorStudioTitle">Color studio</h3><p>Pilih identitas warna untuk tombol, indikator aktif, garis, dan elemen interaktif.</p></div><span class="studio-index">COLOR</span></div>
+              <div id="warnaOptions" class="color-studio-grid" role="radiogroup" aria-label="Palet warna aksen">
+                <button id="warnaEmasBtn" class="color-swatch-card" type="button" role="radio" data-warna-opsi="emas" aria-checked="true"><span class="color-swatch color-gold"></span><span><strong>Solar Gold</strong><small>Premium • warm</small></span><span class="color-selected">✓</span></button>
+                <button id="warnaBiruBtn" class="color-swatch-card" type="button" role="radio" data-warna-opsi="biru" aria-checked="false"><span class="color-swatch color-blue"></span><span><strong>Electric Blue</strong><small>Clean • focused</small></span><span class="color-selected">✓</span></button>
+                <button id="warnaTealBtn" class="color-swatch-card" type="button" role="radio" data-warna-opsi="teal" aria-checked="false"><span class="color-swatch color-teal"></span><span><strong>Cyber Teal</strong><small>Fresh • digital</small></span><span class="color-selected">✓</span></button>
+                <button id="warnaUnguBtn" class="color-swatch-card" type="button" role="radio" data-warna-opsi="ungu" aria-checked="false"><span class="color-swatch color-violet"></span><span><strong>Neon Violet</strong><small>Soft • creative</small></span><span class="color-selected">✓</span></button>
+                <button id="warnaHijauBtn" class="color-swatch-card" type="button" role="radio" data-warna-opsi="hijau" aria-checked="false"><span class="color-swatch color-green"></span><span><strong>Matrix Green</strong><small>Natural • vivid</small></span><span class="color-selected">✓</span></button>
               </div>
-              <span id="warnaManualStatus" class="tampilan-manual-hint">Dipakai #3557d8 apa adanya</span>
-              <span class="tampilan-manual-hint">Warna pilihanmu dipakai untuk garis, tombol utama, dan penanda aktif. Kalau terlalu muda atau terlalu tua, Stoky menggesernya sedikit supaya tulisan tetap terbaca, dan catatan di atas menyebutkan warna yang akhirnya dipakai.</span>
-            </div>
-            <div class="glass-tuning" aria-labelledby="glassTuningTitle">
-              <div class="glass-tuning-head"><div><span class="eyebrow">KUSTOMISASI LANJUTAN</span><h3 id="glassTuningTitle">Atur kaca sesukamu</h3><p>Sesuaikan transparansi dan kekuatan blur secara langsung. Pengaturan tersimpan di perangkat.</p></div><button id="glassTuningResetBtn" class="btn btn-soft btn-sm" type="button">Reset kaca</button></div>
-              <label class="glass-range-label" for="kacaOpacityInput"><span>Transparansi panel</span><output id="kacaOpacityValue" for="kacaOpacityInput">82%</output></label>
-              <input id="kacaOpacityInput" class="glass-range" type="range" min="55" max="98" step="1" value="82">
-              <div class="glass-range-ends"><span>Lebih bening</span><span>Lebih solid</span></div>
-              <label class="glass-range-label" for="kacaBlurInput"><span>Kekuatan blur</span><output id="kacaBlurValue" for="kacaBlurInput">1.0×</output></label>
-              <input id="kacaBlurInput" class="glass-range" type="range" min="0" max="2.5" step="0.1" value="1">
-              <div class="glass-range-ends"><span>Tanpa blur</span><span>Blur maksimal</span></div>
-              <div class="glass-live-preview"><span class="glass-preview-orb"></span><div><strong>Pratinjau glassmorphism</strong><small>Panel, kartu, dan modal mengikuti pengaturan ini.</small></div><span class="glass-preview-chip">LIVE</span></div>
-            </div>
+              <div class="custom-color-studio"><div class="custom-color-copy"><span class="eyebrow">CUSTOM PALETTE</span><strong>Bangun warna sendiri</strong><small>Gunakan color picker atau masukkan kode HEX pilihanmu.</small></div><div class="custom-color-controls"><label class="color-picker-frame" for="warnaManualInput"><input id="warnaManualInput" type="color" value="#3557d8" aria-label="Pilih warna kustom"></label><label class="hex-field"><span>HEX</span><input id="warnaManualHex" type="text" value="#3557D8" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kode warna HEX"></label><button id="warnaManualTerapkanBtn" class="btn btn-primary" type="button">Terapkan warna</button><button id="warnaManualResetBtn" class="btn btn-soft" type="button">Reset</button></div><span id="warnaManualStatus" class="tampilan-manual-hint">Warna kustom akan disesuaikan agar tetap terbaca.</span></div>
+            </section>
+            <section class="studio-section glass-studio" aria-labelledby="glassTuningTitle">
+              <div class="studio-section-head"><div><span class="eyebrow">02 / MATERIAL ENGINE</span><h3 id="glassTuningTitle">Glass lab</h3><p>Atur material panel secara presisi. Efek diterapkan ke kartu, navigasi, header, dan modal—bukan hanya pratinjau.</p></div><button id="glassTuningResetBtn" class="btn btn-soft btn-sm" type="button">Pulihkan default</button></div>
+              <div class="glass-lab-layout"><div class="glass-controls">
+                <label class="glass-range-label" for="kacaOpacityInput"><span>Opacity / kepadatan</span><output id="kacaOpacityValue" for="kacaOpacityInput">82%</output></label><input id="kacaOpacityInput" class="glass-range" type="range" min="30" max="98" step="1" value="82"><div class="glass-range-ends"><span>Crystal</span><span>Solid</span></div>
+                <label class="glass-range-label" for="kacaBlurInput"><span>Background blur</span><output id="kacaBlurValue" for="kacaBlurInput">1.0×</output></label><input id="kacaBlurInput" class="glass-range" type="range" min="0" max="3" step="0.1" value="1"><div class="glass-range-ends"><span>Sharp</span><span>Frosted</span></div>
+                <label class="glass-range-label" for="kacaSaturasiInput"><span>Color saturation</span><output id="kacaSaturasiValue" for="kacaSaturasiInput">120%</output></label><input id="kacaSaturasiInput" class="glass-range" type="range" min="50" max="200" step="5" value="120"><div class="glass-range-ends"><span>Soft</span><span>Vivid</span></div>
+                <div class="glass-tint-row"><label for="kacaTintInput">Glass tint</label><input id="kacaTintInput" type="color" value="#d6a84f"><span id="kacaTintValue">#D6A84F</span></div>
+              </div><div class="glass-preview-stage" aria-live="polite"><div class="glass-preview-backdrop"><span></span><span></span><span></span></div><div class="glass-preview-panel"><div class="glass-preview-top"><i></i><i></i><i></i><small>STOKY / MATERIAL</small></div><div class="glass-preview-content"><span class="eyebrow">LIVE MATERIAL</span><strong>Frosted surface</strong><p>Interface adapts to your style.</p><div class="glass-preview-bars"><i></i><i></i><i></i></div></div></div><div class="glass-preview-meta"><span class="preview-pulse"></span><span>LIVE PREVIEW</span><strong id="glassPreviewStatus">82% · 1.0×</strong></div></div></div>
+            </section>
+            <div id="kacaOptions" class="legacy-glass-options" hidden aria-hidden="true"><button id="kacaTinggiBtn" type="button" role="radio" data-kaca-opsi="tinggi" aria-checked="false">Kaca tinggi</button><button id="kacaSedangBtn" type="button" role="radio" data-kaca-opsi="sedang" aria-checked="true">Kaca sedang</button><button id="kacaRinganBtn" type="button" role="radio" data-kaca-opsi="ringan" aria-checked="false">Kaca ringan</button><button id="kacaMatiBtn" type="button" role="radio" data-kaca-opsi="mati" aria-checked="false">Tanpa kaca</button></div>
           </section>
           <section class="card settings-card" aria-labelledby="ocrPintarTitle">
             <div class="settings-card-head"><div><span class="eyebrow">PEMINDAI NOTA</span><h2 id="ocrPintarTitle">OCR pintar</h2><p>Foto nota dibaca di dalam perangkat lebih dulu. Bantuan awan hanya dipakai kalau kamu menyalakannya sendiri.</p></div></div>

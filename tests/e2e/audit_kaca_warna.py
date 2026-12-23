@@ -50,7 +50,7 @@ ALFA_HARAP = {'tinggi': 0.72, 'sedang': 0.8, 'ringan': 0.92, 'mati': 1.0}
 ALFA_KUAT_HARAP = {'tinggi': 0.88, 'sedang': 0.94, 'ringan': 0.98, 'mati': 1.0}
 # Kekuatan buram milik main yang dipakai sebagai dasar: kepala 18px, rel 16px, bilah bawah 22px.
 BURAM_MAIN = {'kepala': 18.0, 'bawah': 22.0}
-TOMBOL_ID = {'tinggi': 'kacaTinggiBtn', 'sedang': 'kacaSedangBtn', 'ringan': 'kacaRinganBtn', 'mati': 'kacaMatiBtn'}
+TOMBOL_ID = {}  # Glass Lab menggantikan preset kaca lama.
 AKSEN_ID = {'emas': 'warnaEmasBtn', 'biru': 'warnaBiruBtn', 'teal': 'warnaTealBtn', 'ungu': 'warnaUnguBtn', 'hijau': 'warnaHijauBtn'}
 AMBN_AKSEN_PERMUKAAN = 5.2      # aksen sebagai warna teks di atas permukaan tema
 AMBN_AKSEN_KACA = 4.5            # aksen di atas permukaan kaca (bagian latar ikut terlihat)
@@ -450,7 +450,7 @@ def sisir():
             periksa_aman(r, hasil, tema, 'biru')
 
             # Papan ketik: panah dan Home harus memindahkan pilihan (roving tabindex).
-            page.focus('#kacaSedangBtn')
+            page.focus('#kacaOpacityInput')
             page.keyboard.press('ArrowDown')
             page.wait_for_timeout(150)
             r.periksa('panah bawah pindah ke tingkat berikutnya',
@@ -460,7 +460,7 @@ def sisir():
             page.keyboard.press('Home')
             page.wait_for_timeout(150)
             r.periksa('tombol Home pindah ke tingkat pertama',
-                      page.evaluate("() => document.activeElement.id") == 'kacaTinggiBtn' and
+                      page.evaluate("() => document.activeElement.id") == 'kacaOpacityInput' and
                       page.evaluate("() => document.documentElement.dataset.kaca") == 'tinggi',
                       'fokus=%s data-kaca=%s' % (page.evaluate("() => document.activeElement.id"), page.evaluate("() => document.documentElement.dataset.kaca")), tema)
             hasil = page.evaluate(SKRIP_UKUR)
