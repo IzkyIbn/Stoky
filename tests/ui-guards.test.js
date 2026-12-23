@@ -231,6 +231,17 @@ const blok = (sel) => {
     assert.equal((mainNative.match(/{/g) || []).length, (mainNative.match(/}/g) || []).length);
   });
 
+  console.log('\nPerlindungan data lokal Android');
+  await test('Android tidak memasukkan data stok lokal ke Auto Backup sistem', () => {
+    const xml = read('android/app/src/main/AndroidManifest.xml');
+    assert.match(xml, /android:allowBackup="false"/,
+      'data stok WebView tidak boleh ikut Auto Backup Android tanpa kontrol pemilik');
+    assert.doesNotMatch(xml, /android:allowBackup="true"/);
+    const notes = read('RELEASE-NOTES.md');
+    assert.match(notes, /backup JSON manual|Backup JSON manual|backup\/restore JSON/i,
+      'jalur pemindahan data yang didukung harus tetap berupa backup/restore JSON yang dipicu pengguna');
+  });
+
   console.log('\nDaftar Stok gaya folder & kolom angka otomatis');
   await test('tab Stok punya tombol Folder/Tabel, wadah folder, dan penanda baris yang sama di kedua tampilan', () => {
     const html = read('www/index.html');
