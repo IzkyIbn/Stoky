@@ -16,6 +16,7 @@ const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const css = read('www/css/styles.css');
 const neoV8 = read('www/css/neo-v8.css');
+const neoV7 = read('www/css/neo-v7.css');
 const settings = read('www/js/05-export-settings.js');
 const mainNative = read('android-native/MainActivity.java');
 const workflowEmulator = read('.github/workflows/android-emulator.yml');
@@ -357,7 +358,7 @@ const blok = (sel) => {
   await test('chip metadata inventaris dan saran tetap satu baris, sedangkan kontainer boleh wrap', () => {
     assert.match(neoV8, /\.folder-item-meta \.pill\{[\s\S]*?white-space:nowrap;/);
     assert.match(neoV8, /\.suggest-kind,\.suggest-confidence,\.suggest-count,\.stock-active-filter-label,\.search-live-badge,\.kbd-tag\{[\s\S]*?white-space:nowrap;[\s\S]*?overflow-wrap:normal;/);
-    assert.match(read('www/css/styles.css'), /\.folder-item-meta\{display:flex;flex-wrap:wrap/);
+    assert.match(neoV7, /\.folder-item-meta\{display:flex;flex-wrap:wrap/);
   });
   await test('judul LCD / Display tidak dipotong di tengah kata dan label kategori tidak terbelah', () => {
     assert.match(neoV8, /#viewSuggestions \.suggest-group-head h2\{[\s\S]*?overflow-wrap:normal;[\s\S]*?word-break:normal;/);
