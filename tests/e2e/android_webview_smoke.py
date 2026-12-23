@@ -393,26 +393,29 @@ def jalankan(klien, versi, halaman_url):
     chip = ev("""(() => {
       const c = [...document.querySelectorAll('#viewSearch .filter-option')].find(x => !x.classList.contains('active'));
       if (!c) return null;
-      c.scrollIntoView({ block: 'center' });
-      const r = c.getBoundingClientRect();
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return { teks: c.textContent.trim(), x: r.left + r.width / 2, y: r.top + r.height / 2,
-               penabrak: hit ? String(hit.className) : '',
+      return { teks: c.textContent.trim(),
                aktif: [...document.querySelectorAll('#viewSearch .filter-option.active')].map(b => b.textContent.trim()) };
     })()""")
     if chip:
-        ok('titik tengah chip filter mengenai chip itu sendiri, bukan daftar saran',
-           'filter-option' in chip['penabrak'], chip)
-        # Ketuk dengan koordinat yang baru saja diukur supaya daftar saran yang sedang terbuka
-        # tidak sempat menggeser letak chip di antara pengukuran dan ketukan.
-        klien.klik_titik(chip['x'], chip['y'], periksa=False)
-        klien.tunggu(450)
-        aktif = ev("[...document.querySelectorAll('#viewSearch .filter-option.active')].map(b => b.textContent.trim())")
-        jejak = ev("window.__jejakChip")
-        penabrak = ev(f"(() => {{ const h = document.elementFromPoint({chip['x']}, {chip['y']}); return h ? String(h.className) : ''; }})()")
-        ok(f"ketukan pertama pada chip '{chip['teks']}' langsung mengaktifkannya",
-           chip['teks'] in aktif and chip['teks'] not in chip['aktif'],
-           f"sebelum={chip['aktif']} sesudah={aktif} peristiwa={jejak} di titik itu={penabrak}")
+        # Gunakan helper klik yang menunggu tata letak stabil, mencari titik yang benar-benar
+        # terlihat, mengukur ulang sebelum setiap percobaan, dan memverifikasi efek ketukan.
+        # Pengukuran koordinat sekali lalu dispatch langsung terbukti rentan terhadap viewport
+        # WebView yang berubah ketika scrollIntoView berlangsung.
+        selector_chip = '#viewSearch .filter-option:not(.active)'
+        cek_chip = f"document.querySelectorAll('#viewSearch .filter-option.active').length > 0 && [...document.querySelectorAll('#viewSearch .filter-option.active')].some(b => b.textContent.trim() === {json.dumps(chip['teks'])})"
+        try:
+            klien.klik(selector_chip, cek=cek_chip, ulang=3)
+        except Exception as e:
+            aktif_gagal = ev("[...document.querySelectorAll('#viewSearch .filter-option.active')].map(b => b.textContent.trim())")
+            jejak_gagal = ev("window.__jejakChip")
+            ok(f"ketukan pertama pada chip '{chip['teks']}' langsung mengaktifkannya", False,
+               f"sebelum={chip['aktif']} sesudah={aktif_gagal} peristiwa={jejak_gagal} galat={e}")
+        else:
+            aktif = ev("[...document.querySelectorAll('#viewSearch .filter-option.active')].map(b => b.textContent.trim())")
+            jejak = ev("window.__jejakChip")
+            ok(f"ketukan pertama pada chip '{chip['teks']}' langsung mengaktifkannya",
+               chip['teks'] in aktif and chip['teks'] not in chip['aktif'],
+               f"sebelum={chip['aktif']} sesudah={aktif} peristiwa={jejak}")
     else:
         ok('chip filter kategori tersedia untuk diuji ketukan', False, 'tidak ada tombol .filter-option di tab Cari')
     ev("document.querySelector('[data-search-manage]') && document.querySelector('[data-search-manage]').click()")

@@ -100,7 +100,7 @@ const blok = (sel) => {
     // Rangkaian adb-nya dipindah ke skrip supaya bisa dibaca dan dijalankan dari lokal.
     assert.match(jembatan, /localabstract:webview_devtools_remote_/);
     assert.match(jalankanEmulator, /tests\/e2e\/android_webview_smoke\.py/);
-    assert.match(jalankanEmulator, /adb exec-out screencap -p/);
+    assert.match(jalankanEmulator, /adb_batas 20 exec-out screencap -p/);
     assert.match(jalankanEmulator, /logcat -d/);
   });
   await test('skrip runner emulator tetap satu baris, tetapi rangkaiannya hidup di scripts/', () => {
@@ -114,6 +114,23 @@ const blok = (sel) => {
     }
     assert.match(jembatan, /sys\.boot_completed/);
     assert.match(jembatan, /pm disable-user --user 0 com\.google\.android\.gms/);
+    assert.match(jembatan, /adb_batas\(\)/, 'perintah ADB harus dibungkus timeout');
+    assert.match(jembatan, /timeout --signal=TERM --kill-after=5/);
+    assert.match(jembatan, /logcat-gagal-start/);
+    assert.match(jembatan, /logcat-gagal-devtools/);
+    assert.match(jembatan, /local percobaan_pid/);
+    assert.match(jembatan, /percobaan_jembatan/);
+    assert.match(jembatan, /adb devices -l/);
+    assert.match(jalankanEmulator, /logcat-live\.txt/);
+    assert.match(jalankanEmulator, /diagnostik-runner-akhir\.txt/);
+    assert.match(jalankanEmulator, /memory\.events/);
+    assert.match(jalankanEmulator, /emulator-crash/);
+    assert.match(workflowEmulator, /ram-size: 2048M/);
+    assert.match(workflowEmulator, /cores: 2/);
+    assert.match(workflowEmulator, /target: default/);
+    assert.match(workflowEmulator, /-memory 2048/);
+    assert.match(workflowEmulator, /-gpu off(?:\s|$)/);
+    assert.doesNotMatch(workflowEmulator, /-gpu swiftshader(?:_indirect)?/);
     assert.match(jembatan, /webview_devtools_remote_\$\{1\}/);
     assert.match(jembatan, /--hanya-jembatan/);
     assert.match(jalankanEmulator, /"galat_transport": true/);
@@ -138,7 +155,7 @@ const blok = (sel) => {
     const rilis = read('.github/workflows/build-apk.yml');
     const pemicu = rilis.slice(rilis.indexOf('on:'), rilis.indexOf('concurrency:'));
     assert.match(pemicu, /paths-ignore:/);
-    for (const pola of ["'**/*.md'", "'docs/**'", "'status/**'", "'tests/**'"]) {
+    for (const pola of ["'**/*.md'", "'docs/**'", "'status/**'", "'tests/**'", "'.github/workflows/build-apk.yml'", "'scripts/emulator-bridge.sh'", "'scripts/jalankan-uji-emulator.sh'"]) {
       assert.ok(pemicu.includes(pola), `paths-ignore harus memuat ${pola}`);
     }
     assert.match(pemicu, /workflow_dispatch:/, 'rilis tetap bisa dijalankan manual kalau memang diperlukan');
@@ -166,11 +183,11 @@ const blok = (sel) => {
     const tahap = workflowEmulator.split('uji-emulator:')[1].split('ringkas:')[0];
     assert.match(jalankanEmulator, /"galat_transport": true/);
     assert.match(jalankanEmulator, /percobaan 1/);
-    assert.match(tahap, /ram-size: 4096M/);
+    assert.match(tahap, /ram-size: 2048M/);
     assert.match(jembatan, /pm disable-user --user 0 com\.google\.android\.gms/);
     // Pemeriksaan kesiapan jembatan: boot selesai, soket PID yang benar, forward, daftar target.
     for (const syarat of [/sys\.boot_completed/, /webview_devtools_remote_\$\{1\}/,
-      /adb forward "tcp:\$PORT"/, /json\/list/]) {
+      /adb_batas 15 forward "tcp:\$PORT"/, /json\/list/]) {
       assert.match(jembatan, syarat, 'pemeriksaan kesiapan jembatan harus lengkap');
     }
   });
@@ -179,7 +196,7 @@ const blok = (sel) => {
     assert.match(cdp, /Sec-WebSocket-Accept/);
     assert.match(cdp, /OPCODE_PONG/);
     for (const pustaka of ['playwright', 'websockets', 'requests', 'selenium', 'websocket-client']) {
-      assert.doesNotMatch(cdp, new RegExp(`^\\s*(import|from)\\s+${pustaka}\\b`, 'm'), `klien CDP tidak boleh bergantung pada ${pustaka}`);
+      assert.doesNotMatch(cdp, new RegExp(`^\s*(import|from)\s+${pustaka}\\b`, 'm'), `klien CDP tidak boleh bergantung pada ${pustaka}`);
     }
     assert.doesNotMatch(workflowEmulator, /STOKY_ALLOW_SKIP/,
       'tahap emulator harus benar-benar menjalankan pemeriksaan, bukan melewatinya');

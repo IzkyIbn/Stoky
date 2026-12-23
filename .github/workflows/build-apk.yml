@@ -14,6 +14,9 @@ on:
       - 'tests/**'
       - '.github/workflows/android-emulator.yml'
       - '.github/workflows/ci-stages.yml'
+      - '.github/workflows/build-apk.yml'
+      - 'scripts/emulator-bridge.sh'
+      - 'scripts/jalankan-uji-emulator.sh'
 
 concurrency:
   group: build-release-apk-${{ github.ref }}
