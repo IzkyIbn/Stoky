@@ -46,3 +46,11 @@ html[data-theme-effective="light"] .glass-preview-top small,html[data-theme-effe
 html[data-theme-effective="dark"] .glass-preview-panel{background:rgba(7,12,20,.94)!important}
 html[data-theme-effective="dark"] .glass-preview-panel,html[data-theme-effective="dark"] .glass-preview-panel *{color:#f7f8fb!important}
 html[data-theme-effective="dark"] .glass-preview-content p{color:#d9e0e9!important}
+
+/* Opaque text backplates make contrast measurable and stable on dark glass. */
+html[data-theme-effective="dark"] .studio-live{color:#caffea!important;background:#0b3026!important;border-color:#4d987d!important}
+html[data-theme-effective="dark"] .glass-preview-top small{color:#ffffff!important;background:#0b1220!important}
+html[data-theme-effective="dark"] .glass-preview-content .eyebrow{color:#ffe6a6!important;background:#0b1220!important}
+html[data-theme-effective="dark"] .glass-preview-content strong{color:#ffffff!important;background:#0b1220!important}
+html[data-theme-effective="dark"] .glass-preview-content p{color:#e2e8f0!important;background:#0b1220!important}
+html[data-theme-effective="dark"] .glass-preview-meta span,html[data-theme-effective="dark"] .glass-preview-meta strong{color:#ffffff!important;background:#0b1220!important}
