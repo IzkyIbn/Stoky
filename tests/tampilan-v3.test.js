@@ -34,7 +34,7 @@ const SKALA_KACA = { tinggi: '1.5', sedang: '1', ringan: '.5', mati: '0' };
 const BURAM_MAIN = ['18px', '16px', '22px'];
 const KELAS_PERMUKAAN = ['.topbar', '.rail', '.bottom-nav', '.card', '.kpi-tile', '.smart-metric', '.smart-health'];
 const JAJAR = ['tinggi', 'sedang', 'ringan', 'mati'];
-const WARNA_PRESET = ['biru', 'teal', 'ungu', 'hijau'];
+const WARNA_PRESET = ['emas', 'biru', 'teal', 'ungu', 'hijau'];
 const CONTOH_MANUAL = [];
 for (let h = 0; h < 360; h += 30) CONTOH_MANUAL.push('hsl-' + h);
 CONTOH_MANUAL.push('#000000', '#ffffff', '#ffcc00', '#777777', '#00b8ff', '#7f007f');
@@ -127,7 +127,7 @@ test('lapisan gaya v3 dimuat sesudah v2 dan skripnya dimuat sesudah pengaturan e
   const skripEkspor = html.indexOf('js/05-export-settings.js');
   const skripV3 = html.indexOf('js/05a-tampilan-v3.js');
   assert.ok(skripEkspor > -1 && skripV3 > skripEkspor, 'skrip v3 wajib dimuat sesudah 05-export-settings.js');
-  assert.match(html, /<html[^>]*data-kaca="sedang"[^>]*data-warna="biru"/, 'pilihan awal kaca sedang + aksen biru wajib ditulis di <html>');
+  assert.match(html, /<html[^>]*data-kaca="sedang"[^>]*data-warna="emas"/, 'pilihan awal kaca sedang + aksen emas wajib ditulis di <html>');
 });
 
 test('setiap tingkat kaca mengubah alpha dan skala kekuatan buram', () => {
