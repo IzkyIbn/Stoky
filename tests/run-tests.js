@@ -1501,6 +1501,38 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
     assert.equal(app.els.qInput.value, 'LCD A16');
   });
 
+  console.log('Pemulihan dan ketahanan penyimpanan stok');
+  await test('JSON stok rusak dipertahankan dan tidak ditimpa saat aplikasi dibuka', () => {
+    const raw = '{data stok rusak';
+    const app = buildApp({ 'stok_hp_v4_items': raw });
+    assert.equal(app.store['stok_hp_v4_items'], raw);
+    assert.equal(vmIn(app, 'storageRecoveryRequired'), true);
+    assert.ok(Array.isArray(JSON.parse(vmIn(app, 'JSON.stringify(items)'))));
+    vmIn(app, 'renderAll()');
+    assert.equal(app.store['stok_hp_v4_items'], raw, 'render tidak boleh menimpa data asli yang rusak');
+  });
+  await test('payload stok berbentuk bukan larik juga masuk mode pemulihan tanpa ditimpa', () => {
+    const raw = JSON.stringify({ items: [{ id: 'lama' }] });
+    const app = buildApp({ 'stok_hp_v4_items': raw });
+    assert.equal(vmIn(app, 'storageRecoveryRequired'), true);
+    assert.equal(app.store['stok_hp_v4_items'], raw);
+  });
+  await test('kegagalan tulis tidak mematikan percobaan simpan berikutnya', () => {
+    const app = buildApp();
+    app.g.localStorage.setItem = () => { throw new Error('quota'); };
+    assert.equal(vmIn(app, 'save()'), false);
+    app.g.localStorage.setItem = (k, v) => { app.store[k] = String(v); };
+    assert.equal(vmIn(app, 'save()'), true);
+  });
+  await test('jalur simpan pemulihan dapat mengganti data rusak hanya saat dipanggil eksplisit', () => {
+    const raw = '{rusak';
+    const app = buildApp({ 'stok_hp_v4_items': raw });
+    assert.equal(vmIn(app, 'save()'), false);
+    assert.equal(app.store['stok_hp_v4_items'], raw);
+    assert.equal(vmIn(app, 'save(true)'), true);
+    assert.notEqual(app.store['stok_hp_v4_items'], raw);
+  });
+
   console.log('Kolom angka otomatis kosong saat ditekan');
   await test('kolom angka: isi bawaan 0 dikosongkan saat difokus, nilai lain tidak diganggu', () => {
     const app = buildApp();
