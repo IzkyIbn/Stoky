@@ -50,7 +50,7 @@ ALFA_HARAP = {'tinggi': 0.72, 'sedang': 0.8, 'ringan': 0.92, 'mati': 1.0}
 ALFA_KUAT_HARAP = {'tinggi': 0.88, 'sedang': 0.94, 'ringan': 0.98, 'mati': 1.0}
 # Kekuatan buram milik main yang dipakai sebagai dasar: kepala 18px, rel 16px, bilah bawah 22px.
 BURAM_MAIN = {'kepala': 18.0, 'bawah': 22.0}
-TOMBOL_ID = {'tinggi': 'kacaTinggiBtn', 'sedang': 'kacaSedangBtn', 'ringan': 'kacaRinganBtn', 'mati': 'kacaMatiBtn'}
+TOMBOL_ID = {}  # Glass Lab menggantikan preset kaca lama.
 AKSEN_ID = {'emas': 'warnaEmasBtn', 'biru': 'warnaBiruBtn', 'teal': 'warnaTealBtn', 'ungu': 'warnaUnguBtn', 'hijau': 'warnaHijauBtn'}
 AMBN_AKSEN_PERMUKAAN = 5.2      # aksen sebagai warna teks di atas permukaan tema
 AMBN_AKSEN_KACA = 4.5            # aksen di atas permukaan kaca (bagian latar ikut terlihat)
@@ -349,7 +349,7 @@ def sisir():
             # ketahanan pilihan setelah muat ulang ikut teruji.
             page.add_init_script(
                 "try{if(sessionStorage.getItem('stoky_audit_bersih')!=='1'){"
-                "localStorage.removeItem('stok_hp_v4_tampilan_kaca');"
+                "localStorage.removeItem('stok_hp_v4_tampilan_kaca');\n                localStorage.removeItem('stoky_glass_v2_opacity');\n                localStorage.removeItem('stoky_glass_v2_blur');\n                localStorage.removeItem('stoky_glass_v2_saturation');\n                localStorage.removeItem('stoky_glass_v2_tint');"
                 "localStorage.removeItem('stok_hp_v4_tampilan_warna');"
                 "localStorage.removeItem('stok_hp_v4_tampilan_warna_manual');"
                 "localStorage.removeItem('stok_hp_v4_ocr_awan');"
@@ -369,20 +369,30 @@ def sisir():
             periksa_tombol_asli(r, awal, tema, 'bawaan')
             periksa_radio(r, awal, tema)
 
-            for tingkat in TINGKAT:
-                page.click('#%s' % TOMBOL_ID[tingkat])
-                page.wait_for_timeout(180)
-                hasil = page.evaluate(SKRIP_UKUR)
-                periksa_kaca(r, hasil, tema, tingkat)
-                periksa_aman(r, hasil, tema, tingkat)
-                periksa_tombol_asli(r, hasil, tema, tingkat)
-                periksa_radio(r, hasil, tema)
-                page.locator('#kacaWarnaTitle').scroll_into_view_if_needed()
-                page.wait_for_timeout(120)
-                berkas = os.path.join(ARTIFACT, 'kaca-%s-%s.jpg' % (tingkat, tema))
-                page.screenshot(path=berkas, quality=72, type='jpeg')
-                r.tangkapan.append(berkas)
-            page.click('#%s' % TOMBOL_ID['sedang'])
+            # Glass Lab menggantikan preset kaca: verifikasi semua kontrol langsung pada permukaan nyata.
+            page.locator('#kacaOpacityInput').evaluate("(e) => { e.value='46'; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }")
+            page.locator('#kacaBlurInput').evaluate("(e) => { e.value='2.4'; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }")
+            page.locator('#kacaSaturasiInput').evaluate("(e) => { e.value='175'; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }")
+            page.locator('#kacaTintInput').evaluate("(e) => { e.value='#25b8d8'; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }")
+            page.wait_for_timeout(180)
+            glass = page.evaluate("""() => ({
+              opacity:getComputedStyle(document.documentElement).getPropertyValue('--kaca-custom-opacity').trim(),
+              blur:getComputedStyle(document.documentElement).getPropertyValue('--kaca-custom-blur').trim(),
+              saturation:getComputedStyle(document.documentElement).getPropertyValue('--kaca-custom-saturation').trim(),
+              tint:getComputedStyle(document.documentElement).getPropertyValue('--kaca-custom-tint').trim(),
+              enabled:document.documentElement.dataset.kacaCustom,
+              saved:[localStorage.getItem('stoky_glass_v2_opacity'),localStorage.getItem('stoky_glass_v2_blur'),localStorage.getItem('stoky_glass_v2_saturation'),localStorage.getItem('stoky_glass_v2_tint')],
+              navBlur:getComputedStyle(document.querySelector('.bottom-nav')).backdropFilter
+            })""")
+            r.periksa('Glass Lab menerapkan opacity blur saturasi dan tint',glass['enabled']=='true' and glass['opacity']=='46%' and glass['blur']=='2.4' and glass['saturation']=='175%' and glass['tint']=='#25b8d8','runtime=%s' % glass,tema,'glass lab')
+            r.periksa('Glass Lab menyimpan empat pengaturan',glass['saved']==['46','2.4','175','#25b8d8'],'localStorage=%s' % glass['saved'],tema,'glass lab')
+            r.periksa('blur Glass Lab diterapkan ke navigasi', 'blur(38.4px)' in glass['navBlur'],'backdrop-filter=%s' % glass['navBlur'],tema,'glass lab')
+            page.locator('#kacaWarnaTitle').scroll_into_view_if_needed()
+            page.wait_for_timeout(120)
+            berkas=os.path.join(ARTIFACT,'glass-lab-%s.jpg' % tema)
+            page.screenshot(path=berkas,quality=72,type='jpeg')
+            r.tangkapan.append(berkas)
+            page.click('#glassTuningResetBtn')
             page.wait_for_timeout(150)
 
             for preset in AKSEN:
@@ -449,23 +459,20 @@ def sisir():
                       'data-warna=%s manual=%s' % (hasil['warna'], hasil['simpan'].get('manual')), tema)
             periksa_aman(r, hasil, tema, 'biru')
 
-            # Papan ketik: panah dan Home harus memindahkan pilihan (roving tabindex).
-            page.focus('#kacaSedangBtn')
-            page.keyboard.press('ArrowDown')
-            page.wait_for_timeout(150)
-            r.periksa('panah bawah pindah ke tingkat berikutnya',
-                      page.evaluate("() => document.activeElement.id") == 'kacaRinganBtn' and
-                      page.evaluate("() => document.documentElement.dataset.kaca") == 'ringan',
-                      'fokus=%s data-kaca=%s' % (page.evaluate("() => document.activeElement.id"), page.evaluate("() => document.documentElement.dataset.kaca")), tema)
-            page.keyboard.press('Home')
-            page.wait_for_timeout(150)
-            r.periksa('tombol Home pindah ke tingkat pertama',
-                      page.evaluate("() => document.activeElement.id") == 'kacaTinggiBtn' and
-                      page.evaluate("() => document.documentElement.dataset.kaca") == 'tinggi',
-                      'fokus=%s data-kaca=%s' % (page.evaluate("() => document.activeElement.id"), page.evaluate("() => document.documentElement.dataset.kaca")), tema)
-            hasil = page.evaluate(SKRIP_UKUR)
-            r.periksa('pilihan lewat papan ketik ikut tersimpan', hasil['simpan'].get('kaca') == 'tinggi',
-                      'localStorage=%s' % hasil['simpan'].get('kaca'), tema, 'papan ketik')
+            # Papan ketik native pada slider juga harus menerapkan dan menyimpan nilai baru.
+            page.focus('#kacaOpacityInput')
+            nilai_awal = page.locator('#kacaOpacityInput').input_value()
+            page.keyboard.press('ArrowRight')
+            page.wait_for_timeout(120)
+            glass_keyboard = page.evaluate("""() => ({
+              value:document.getElementById('kacaOpacityInput').value,
+              token:getComputedStyle(document.documentElement).getPropertyValue('--kaca-custom-opacity').trim(),
+              saved:localStorage.getItem('stoky_glass_v2_opacity')
+            })""")
+            r.periksa('panah kanan mengubah nilai opacity Glass Lab', glass_keyboard['value'] != nilai_awal and glass_keyboard['token'] == glass_keyboard['value']+'%' and glass_keyboard['saved'] == glass_keyboard['value'],
+                      'slider=%s token=%s tersimpan=%s' % (glass_keyboard['value'],glass_keyboard['token'],glass_keyboard['saved']),tema,'papan ketik')
+            page.click('#glassTuningResetBtn')
+            page.wait_for_timeout(120)
 
             # Aturan cetak: kaca hilang, latar jadi pekat.
             page.emulate_media(media='print')
