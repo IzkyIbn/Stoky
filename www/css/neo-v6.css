@@ -35,3 +35,14 @@ html[data-kaca-custom="true"] .kpi-tile,html[data-kaca-custom="true"] .card-open
 .glass-preview-panel,.glass-preview-panel *{color:#f7f8fb!important}
 .glass-preview-content p{color:#d9e0e9!important}
 .glass-preview-top small,.glass-preview-meta,.glass-preview-meta strong{color:#f2f5fa!important}
+
+/* Explicit preview palettes keep copy readable regardless of the app theme. */
+.studio-live{color:#8fffd0!important;background:rgba(8,40,30,.82)!important;border-color:rgba(143,255,208,.42)!important}
+html[data-theme-effective="light"] .studio-live{color:#126b4b!important;background:rgba(66,217,160,.12)!important;border-color:rgba(18,107,75,.28)!important}
+html[data-theme-effective="light"] .glass-preview-panel{background:rgba(248,250,252,.97)!important;border-color:#64748b!important}
+html[data-theme-effective="light"] .glass-preview-panel,html[data-theme-effective="light"] .glass-preview-panel *{color:#172033!important}
+html[data-theme-effective="light"] .glass-preview-content p{color:#334155!important}
+html[data-theme-effective="light"] .glass-preview-top small,html[data-theme-effective="light"] .glass-preview-meta,html[data-theme-effective="light"] .glass-preview-meta strong{color:#172033!important}
+html[data-theme-effective="dark"] .glass-preview-panel{background:rgba(7,12,20,.94)!important}
+html[data-theme-effective="dark"] .glass-preview-panel,html[data-theme-effective="dark"] .glass-preview-panel *{color:#f7f8fb!important}
+html[data-theme-effective="dark"] .glass-preview-content p{color:#d9e0e9!important}
