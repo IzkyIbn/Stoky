@@ -5,7 +5,7 @@ for(const id of ['glassTintCustomBtn','kacaTintHexInput','kacaTintInput','glassP
 assert.ok(html.includes('css/neo-v9.css')&&html.includes('Glass material')&&html.includes('data-glass-tint'),'stylesheet dan glass tint modern wajib dimuat');
 assert.ok(html.includes('Sparepart explorer')&&html.includes('suggest-category-nav'),'sparepart explorer wajib punya navigasi kategori');
 assert.ok(!/glass-live-status[^>]*style=/.test(html),'preview glass tidak boleh memakai inline warna paksa');
-assert.ok(!/class="suggest-group-head"/.test(html),'markup lama sparepart tidak boleh dipakai');
+assert.ok(html.includes('class="suggest-group suggest-group-modern"')&&html.includes('Sparepart explorer'),'struktur kategori sparepart baru wajib dipakai');
 for(const id of ['kacaOpacityInput','kacaBlurInput','kacaSaturasiInput'])assert.ok(glass.includes(id),'kontrol '+id+' harus aktif');
 assert.ok(glass.includes('data-glass-tint')&&glass.includes('kacaTintHexInput')&&glass.includes('localStorage'),'preset, HEX, dan penyimpanan tint harus aktif');
 assert.ok(glass.includes("customBtn.addEventListener('click'")&&!glass.includes('hex.focus()'),'pemilih tint tidak boleh otomatis memunculkan keyboard');
