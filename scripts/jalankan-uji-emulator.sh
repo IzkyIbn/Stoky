@@ -45,7 +45,7 @@ mulai_diagnostik_host() {
       cat "$f" 2>&1 || true
     done
     echo "--- emulator crashpad files ---"
-    find /tmp/android-runner -maxdepth 4 -type f -printf '%p %s bytes\n' 2>&1 | head -n 120 || true
+    find /tmp/android-runner -maxdepth 4 -type f -print 2>&1 | head -n 120 || true
     echo "--- emulator process ---"
     ps -eo pid,comm,rss,args 2>&1 | grep -E '[q]emu-system|[e]mulator' || true
     echo "--- adb devices -l ---"
@@ -69,7 +69,7 @@ kumpulkan_bukti() {
       cat "$f" 2>&1 || true
     done
     echo "--- emulator crashpad files ---"
-    find /tmp/android-runner -maxdepth 4 -type f -printf '%p %s bytes\\n' 2>&1 | head -n 120 || true
+    find /tmp/android-runner -maxdepth 4 -type f -print 2>&1 | head -n 120 || true
     echo "--- emulator process ---"
     ps -eo pid,comm,rss,args 2>&1 | grep -E '[q]emu-system|[e]mulator' || true
     echo "--- kernel OOM diagnostics ---"
@@ -82,7 +82,11 @@ kumpulkan_bukti() {
   for d in /tmp/android-runner/emu-crash-*; do
     if [ -d "$d" ]; then
       mkdir -p "$DIR_BUKTI/emulator-crash"
-      find "$d" -type f -size -20M -exec cp --parents {} "$DIR_BUKTI/emulator-crash" \\; 2>/dev/null || true
+      while IFS= read -r berkas; do
+        tujuan="$DIR_BUKTI/emulator-crash${berkas}"
+        mkdir -p "$(dirname "$tujuan")"
+        cp "$berkas" "$tujuan" 2>/dev/null || true
+      done < <(find "$d" -type f -size -20M)
     fi
   done
   adb_batas 20 exec-out screencap -p >"$DIR_BUKTI/layar-akhir.png" 2>/dev/null || true
