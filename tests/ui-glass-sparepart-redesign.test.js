@@ -1,0 +1,14 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),root=path.join(__dirname,'..');
+const html=fs.readFileSync(path.join(root,'www/index.html'),'utf8'),glass=fs.readFileSync(path.join(root,'www/js/14-glass-premium.js'),'utf8'),suggest=fs.readFileSync(path.join(root,'www/js/11-suggestions.js'),'utf8'),css=fs.readFileSync(path.join(root,'www/css/neo-v9.css'),'utf8');
+for(const id of ['glassTintCustomBtn','kacaTintHexInput','kacaTintInput','glassPreviewStatus','suggestionTotalCount','suggestionLowCount','suggestionSavedSummary','suggestionCardsLCD','suggestionCardsBattery','suggestionCardsOther'])assert.ok(html.includes('id="'+id+'"'),id+' wajib ada');
+assert.ok(html.includes('css/neo-v9.css')&&html.includes('Glass material')&&html.includes('data-glass-tint'),'stylesheet dan glass tint modern wajib dimuat');
+assert.ok(html.includes('Sparepart explorer')&&html.includes('suggest-category-nav'),'sparepart explorer wajib punya navigasi kategori');
+assert.ok(!/glass-live-status[^>]*style=/.test(html),'preview glass tidak boleh memakai inline warna paksa');
+assert.ok(!/class="suggest-group-head"/.test(html),'markup lama sparepart tidak boleh dipakai');
+for(const id of ['kacaOpacityInput','kacaBlurInput','kacaSaturasiInput'])assert.ok(glass.includes(id),'kontrol '+id+' harus aktif');
+assert.ok(glass.includes('data-glass-tint')&&glass.includes('kacaTintHexInput')&&glass.includes('localStorage'),'preset, HEX, dan penyimpanan tint harus aktif');
+assert.ok(glass.includes("customBtn.addEventListener('click'")&&!glass.includes('hex.focus()'),'pemilih tint tidak boleh otomatis memunculkan keyboard');
+for(const token of ['suggest-device-hero','suggest-part-highlight','suggest-model-chip','suggest-stock-panel','suggest-detail'])assert.ok(suggest.includes(token),'template sparepart modern '+token);
+for(const token of ['html[data-kaca-custom=true] .bottom-nav','glass-live-window','suggest-hero','suggest-card-modern','@media(max-width:600px)'])assert.ok(css.includes(token),'CSS modern '+token);
+console.log('LULUS — Glass Material Studio dan Sparepart Explorer memiliki struktur, kontrol, tint, dan layout responsif baru.');
