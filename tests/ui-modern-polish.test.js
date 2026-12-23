@@ -10,5 +10,5 @@ const checks=[
 ['color lab memakai dialog HSL',/role="dialog"/.test(html)&&/colorHueInput/.test(html)&&/colorSaturationInput/.test(html)&&/colorLightnessInput/.test(html)],
 ['color lab mendukung HEX dan preset',/colorPickerHex/.test(html)&&/data-color-preset/.test(html)&&/hslToHex/.test(picker)],
 ['teks responsif dan list containment',/overflow-wrap:anywhere/.test(css)&&/content-visibility:auto/.test(css)],
-['blur item list dimatikan untuk performa',/\.folder-item[^{}]*backdrop-filter:none/.test(css)&&/\.folder-group[^{}]*backdrop-filter:none/.test(css)]
+['blur item list dimatikan untuk performa',/\.folder-item[^{}]*\\{[^}]*backdrop-filter:none/.test(css)&&/\.folder-group[^{}]*\\{[^}]*backdrop-filter:none/.test(css)]
 ];let fail=0;for(const [n,ok] of checks){console.log((ok?'✓ ':'✗ ')+n);if(!ok)fail++}console.log((checks.length-fail)+' lulus, '+fail+' gagal');process.exit(fail?1:0);
