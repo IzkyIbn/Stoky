@@ -100,7 +100,7 @@ const blok = (sel) => {
     // Rangkaian adb-nya dipindah ke skrip supaya bisa dibaca dan dijalankan dari lokal.
     assert.match(jembatan, /localabstract:webview_devtools_remote_/);
     assert.match(jalankanEmulator, /tests\/e2e\/android_webview_smoke\.py/);
-    assert.match(jalankanEmulator, /adb exec-out screencap -p/);
+    assert.match(jalankanEmulator, /adb_batas 20 exec-out screencap -p/);
     assert.match(jalankanEmulator, /logcat -d/);
   });
   await test('skrip runner emulator tetap satu baris, tetapi rangkaiannya hidup di scripts/', () => {
@@ -114,6 +114,10 @@ const blok = (sel) => {
     }
     assert.match(jembatan, /sys\.boot_completed/);
     assert.match(jembatan, /pm disable-user --user 0 com\.google\.android\.gms/);
+    assert.match(jembatan, /adb_batas\(\)/, 'perintah ADB harus dibungkus timeout');
+    assert.match(jembatan, /timeout --signal=TERM --kill-after=5/);
+    assert.match(jembatan, /logcat-gagal-start/);
+    assert.match(jembatan, /logcat-gagal-devtools/);
     assert.match(jembatan, /webview_devtools_remote_\$\{1\}/);
     assert.match(jembatan, /--hanya-jembatan/);
     assert.match(jalankanEmulator, /"galat_transport": true/);
@@ -170,7 +174,7 @@ const blok = (sel) => {
     assert.match(jembatan, /pm disable-user --user 0 com\.google\.android\.gms/);
     // Pemeriksaan kesiapan jembatan: boot selesai, soket PID yang benar, forward, daftar target.
     for (const syarat of [/sys\.boot_completed/, /webview_devtools_remote_\$\{1\}/,
-      /adb forward "tcp:\$PORT"/, /json\/list/]) {
+      /adb_batas 15 forward "tcp:\$PORT"/, /json\/list/]) {
       assert.match(jembatan, syarat, 'pemeriksaan kesiapan jembatan harus lengkap');
     }
   });
