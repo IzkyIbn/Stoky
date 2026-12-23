@@ -18,5 +18,5 @@ assert.match(glassCss,/html\[data-theme="dark"\] \.tampilan-contoh-emas[^}]*\{ba
 assert.match(glassCss,/html\[data-kaca-custom="true"\]/);
 assert.match(js,/stoky_kaca_custom_opacity/);
 assert.match(js,/stoky_kaca_custom_blur/);
-assert.match(js,/prefers-reduced-motion/);
+assert.match(css,/prefers-reduced-motion/);
 console.log('LULUS — palet emas dan kontrol glass kustom terdaftar.');
