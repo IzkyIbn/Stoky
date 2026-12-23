@@ -243,7 +243,7 @@ html[data-warna="emas"]{
   --btn-primary-bg:linear-gradient(115deg,#91640f,#8a5b00 58%,#674300);
   --btn-primary-bg-hover:linear-gradient(115deg,#805500,#744b00 58%,#523500);
   --btn-primary-fg:#ffffff;
-  --warna-contoh:#d6a84f;
+  --warna-contoh:#8a5b00;
 }
 html[data-warna="emas"][data-theme="dark"],html[data-warna="emas"][data-theme-effective="dark"]{
   --accent:#f0c66b;
@@ -265,3 +265,6 @@ html[data-kaca-custom="true"]{
   --frost-strong:color-mix(in srgb,var(--surface) calc(var(--kaca-custom-opacity,82%) + 10%),transparent);
   --glass:color-mix(in srgb,var(--surface) var(--kaca-custom-opacity,82%),transparent);
 }
+
+.tampilan-contoh-emas{background:#8a5b00}
+html[data-theme="dark"] .tampilan-contoh-emas,html[data-theme-effective="dark"] .tampilan-contoh-emas{background:#f0c66b}
