@@ -38,13 +38,27 @@
           throw new Error(`Layanan AI tidak membalas JSON (HTTP ${response.status}). Isi balasan: “${snippet || 'kosong'}”`);
         }
       };
+      // Batas klien sedikit lebih panjang daripada timeout upstream Worker (70 dtk),
+      // sehingga UI tidak menunggu tanpa akhir bila koneksi atau body respons macet.
+      const AI_REQUEST_TIMEOUT_MS = 85000;
       const callWorker = async (init) => {
-        let response;
-        try { response = await fetch(AI_ENDPOINT, init); }
-        catch (_) { throw new AiNetworkError('Tidak dapat menghubungi layanan AI. Periksa koneksi internet.'); }
-        const payload = await readWorkerJson(response);
-        if (!response.ok || payload.ok === false) throw new Error(payload.error || `AI gagal (HTTP ${response.status})`);
-        return payload;
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        if (!controller) throw new AiNetworkError('Peramban tidak mendukung pembatalan permintaan AI. Gunakan OCR di perangkat.');
+        const timeoutId = setTimeout(() => controller.abort(), AI_REQUEST_TIMEOUT_MS);
+        try {
+          const response = await fetch(AI_ENDPOINT, { ...init, signal: controller.signal });
+          const payload = await readWorkerJson(response);
+          if (!response.ok || payload.ok === false) throw new Error(payload.error || `AI gagal (HTTP ${response.status})`);
+          return payload;
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            throw new AiNetworkError(`Permintaan AI melewati batas ${Math.round(AI_REQUEST_TIMEOUT_MS / 1000)} detik. Periksa koneksi lalu coba lagi.`);
+          }
+          if (err && (err.name === 'TypeError' || err instanceof TypeError)) throw new AiNetworkError('Tidak dapat menghubungi layanan AI. Periksa koneksi internet.');
+          throw err;
+        } finally {
+          clearTimeout(timeoutId);
+        }
       };
       // Periksa merek & tipe HP: potong jadi paket <= VERIFY_CHUNK tipe, satu permintaan per paket. Kegagalan paket TIDAK menggagalkan hasil baca;
       // tipe yang tidak terjawab hanya tidak diberi tanda. Mengembalikan { items, stats, grounded, note }.
