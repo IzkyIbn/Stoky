@@ -232,6 +232,7 @@ jobs:
           sed -i '/android.permission.CAMERA/d; /android.permission.READ_MEDIA_IMAGES/d; /android.permission.READ_EXTERNAL_STORAGE/d; /android.permission.WRITE_EXTERNAL_STORAGE/d' "$M"
           grep -q "android.permission.INTERNET" "$M" || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET" />\n    <application#' "$M"
           grep -q 'android.permission.INTERNET' "$M"
+          grep -q 'android:allowBackup="false"' "$M" || { echo "Gagal: Auto Backup data stok harus nonaktif."; exit 1; }
           ! grep -Eq 'android.permission.(CAMERA|READ_MEDIA_IMAGES|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' "$M"
           echo "PASS: hanya INTERNET dipertahankan; file picker/camera intent tidak perlu izin aplikasi tambahan."
 
