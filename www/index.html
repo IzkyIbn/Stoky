@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="system" data-kaca="sedang" data-warna="biru">
+<html lang="id" data-theme="system" data-kaca="sedang" data-warna="emas">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="css/neo-v2.css">
   <link rel="stylesheet" href="css/neo-v3.css">
   <link rel="stylesheet" href="css/neo-v4.css">
+  <link rel="stylesheet" href="css/neo-v5.css">
 </head>
 <body>
 
@@ -372,6 +373,7 @@
               <button id="kacaMatiBtn" class="theme-option tampilan-option" type="button" role="radio" data-kaca-opsi="mati" aria-checked="false"><span class="tampilan-contoh tampilan-contoh-kaca-mati" aria-hidden="true"></span><span class="theme-option-copy"><strong>Tanpa kaca</strong><small>Solid, paling hemat tenaga</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
             </div>
             <div id="warnaOptions" class="tampilan-options" role="radiogroup" aria-label="Warna aksen aplikasi">
+              <button id="warnaEmasBtn" class="theme-option tampilan-option" type="button" role="radio" data-warna-opsi="emas" aria-checked="true"><span class="tampilan-contoh" style="background:#d6a84f" aria-hidden="true"></span><span class="theme-option-copy"><strong>Emas</strong><small>Premium seperti referensi</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
               <button id="warnaBiruBtn" class="theme-option tampilan-option" type="button" role="radio" data-warna-opsi="biru" aria-checked="true"><span class="tampilan-contoh tampilan-contoh-biru" aria-hidden="true"></span><span class="theme-option-copy"><strong>Biru</strong><small>Bawaan Stoky</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
               <button id="warnaTealBtn" class="theme-option tampilan-option" type="button" role="radio" data-warna-opsi="teal" aria-checked="false"><span class="tampilan-contoh tampilan-contoh-teal" aria-hidden="true"></span><span class="theme-option-copy"><strong>Teal</strong><small>Biru kehijauan</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
               <button id="warnaUnguBtn" class="theme-option tampilan-option" type="button" role="radio" data-warna-opsi="ungu" aria-checked="false"><span class="tampilan-contoh tampilan-contoh-ungu" aria-hidden="true"></span><span class="theme-option-copy"><strong>Ungu</strong><small>Lebih kalem dan lembut</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
@@ -386,6 +388,17 @@
               </div>
               <span id="warnaManualStatus" class="tampilan-manual-hint">Dipakai #3557d8 apa adanya</span>
               <span class="tampilan-manual-hint">Warna pilihanmu dipakai untuk garis, tombol utama, dan penanda aktif. Kalau terlalu muda atau terlalu tua, Stoky menggesernya sedikit supaya tulisan tetap terbaca, dan catatan di atas menyebutkan warna yang akhirnya dipakai.</span>
+            </div>
+            </section>
+            <div class="glass-tuning" aria-labelledby="glassTuningTitle">
+              <div class="glass-tuning-head"><div><span class="eyebrow">KUSTOMISASI LANJUTAN</span><h3 id="glassTuningTitle">Atur kaca sesukamu</h3><p>Sesuaikan transparansi dan kekuatan blur secara langsung. Pengaturan tersimpan di perangkat.</p></div><button id="glassTuningResetBtn" class="btn btn-soft btn-sm" type="button">Reset kaca</button></div>
+              <label class="glass-range-label" for="kacaOpacityInput"><span>Transparansi panel</span><output id="kacaOpacityValue" for="kacaOpacityInput">82%</output></label>
+              <input id="kacaOpacityInput" class="glass-range" type="range" min="55" max="98" step="1" value="82">
+              <div class="glass-range-ends"><span>Lebih bening</span><span>Lebih solid</span></div>
+              <label class="glass-range-label" for="kacaBlurInput"><span>Kekuatan blur</span><output id="kacaBlurValue" for="kacaBlurInput">1.0×</output></label>
+              <input id="kacaBlurInput" class="glass-range" type="range" min="0" max="2.5" step="0.1" value="1">
+              <div class="glass-range-ends"><span>Tanpa blur</span><span>Blur maksimal</span></div>
+              <div class="glass-live-preview"><span class="glass-preview-orb"></span><div><strong>Pratinjau glassmorphism</strong><small>Panel, kartu, dan modal mengikuti pengaturan ini.</small></div><span class="glass-preview-chip">LIVE</span></div>
             </div>
           </section>
           <section class="card settings-card" aria-labelledby="ocrPintarTitle">
@@ -645,5 +658,6 @@
   <script src="js/11-suggestions.js"></script>
   <script src="js/12-smart-stock.js"></script>
   <script src="js/13-swipe-tabs.js"></script>
+<script src="js/14-glass-premium.js"></script>
 </body>
 </html>
