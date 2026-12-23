@@ -459,23 +459,20 @@ def sisir():
                       'data-warna=%s manual=%s' % (hasil['warna'], hasil['simpan'].get('manual')), tema)
             periksa_aman(r, hasil, tema, 'biru')
 
-            # Papan ketik: panah dan Home harus memindahkan pilihan (roving tabindex).
+            # Papan ketik native pada slider juga harus menerapkan dan menyimpan nilai baru.
             page.focus('#kacaOpacityInput')
-            page.keyboard.press('ArrowDown')
-            page.wait_for_timeout(150)
-            r.periksa('panah bawah pindah ke tingkat berikutnya',
-                      page.evaluate("() => document.activeElement.id") == 'kacaRinganBtn' and
-                      page.evaluate("() => document.documentElement.dataset.kaca") == 'ringan',
-                      'fokus=%s data-kaca=%s' % (page.evaluate("() => document.activeElement.id"), page.evaluate("() => document.documentElement.dataset.kaca")), tema)
-            page.keyboard.press('Home')
-            page.wait_for_timeout(150)
-            r.periksa('tombol Home pindah ke tingkat pertama',
-                      page.evaluate("() => document.activeElement.id") == 'kacaOpacityInput' and
-                      page.evaluate("() => document.documentElement.dataset.kaca") == 'tinggi',
-                      'fokus=%s data-kaca=%s' % (page.evaluate("() => document.activeElement.id"), page.evaluate("() => document.documentElement.dataset.kaca")), tema)
-            hasil = page.evaluate(SKRIP_UKUR)
-            r.periksa('pilihan lewat papan ketik ikut tersimpan', hasil['simpan'].get('kaca') == 'tinggi',
-                      'localStorage=%s' % hasil['simpan'].get('kaca'), tema, 'papan ketik')
+            nilai_awal = page.locator('#kacaOpacityInput').input_value()
+            page.keyboard.press('ArrowRight')
+            page.wait_for_timeout(120)
+            glass_keyboard = page.evaluate("""() => ({
+              value:document.getElementById('kacaOpacityInput').value,
+              token:getComputedStyle(document.documentElement).getPropertyValue('--kaca-custom-opacity').trim(),
+              saved:localStorage.getItem('stoky_glass_v2_opacity')
+            })""")
+            r.periksa('panah kanan mengubah nilai opacity Glass Lab', glass_keyboard['value'] != nilai_awal and glass_keyboard['token'] == glass_keyboard['value']+'%' and glass_keyboard['saved'] == glass_keyboard['value'],
+                      'slider=%s token=%s tersimpan=%s' % (glass_keyboard['value'],glass_keyboard['token'],glass_keyboard['saved']),tema,'papan ketik')
+            page.click('#glassTuningResetBtn')
+            page.wait_for_timeout(120)
 
             # Aturan cetak: kaca hilang, latar jadi pekat.
             page.emulate_media(media='print')
