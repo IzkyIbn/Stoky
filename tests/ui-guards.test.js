@@ -142,7 +142,7 @@ const blok = (sel) => {
     const rilis = read('.github/workflows/build-apk.yml');
     const pemicu = rilis.slice(rilis.indexOf('on:'), rilis.indexOf('concurrency:'));
     assert.match(pemicu, /paths-ignore:/);
-    for (const pola of ["'**/*.md'", "'docs/**'", "'status/**'", "'tests/**'"]) {
+    for (const pola of ["'**/*.md'", "'docs/**'", "'status/**'", "'tests/**'", "'.github/workflows/build-apk.yml'", "'scripts/emulator-bridge.sh'", "'scripts/jalankan-uji-emulator.sh'"]) {
       assert.ok(pemicu.includes(pola), `paths-ignore harus memuat ${pola}`);
     }
     assert.match(pemicu, /workflow_dispatch:/, 'rilis tetap bisa dijalankan manual kalau memang diperlukan');
