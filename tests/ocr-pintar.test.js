@@ -24,6 +24,9 @@ const xmlApp = baca('android/app/src/main/res/xml/network_security_config.xml');
 const manifest = baca('android/app/src/main/AndroidManifest.xml');
 const sumberOcr = baca('www/js/06e-ocr-pintar.js');
 const sumberConfig = baca('www/js/01-config.js');
+const sumberAi = baca('www/js/07-ai.js');
+const sumberMlOcr = baca('android-native/MlOcrPlugin.java');
+const sumberMlOcrApp = baca('android/app/src/main/java/com/stoky/kyy/MlOcrPlugin.java');
 
 // ---------- DOM palsu secukupnya ----------
 const buatRuang = (aiAda, simpanAwal) => {
@@ -215,7 +218,52 @@ test('sakelar menyalakan dan mematikan bantuan awan beserta catatannya', () => {
     assert.equal(ruang.panggilan.length, 0, 'Worker tidak boleh dihubungi tanpa foto');
   });
 
-  // ---------- 4. Tidak ada kunci rahasia ----------
+  // ---------- 4. Batas waktu AI dan pelepasan memori OCR ----------
+  await testAsync('permintaan Worker AI dibatalkan setelah batas waktu klien dan membersihkan timer', async () => {
+    let callbackBatas = null, durasiBatas = 0, sinyal = null, timerDibersihkan = 0;
+    const nodes = {};
+    const ctx = {
+      AI_ENDPOINT: 'https://worker.example/ai',
+      AI_APP_TOKEN: '',
+      AbortController,
+      localStorage: { removeItem() {} },
+      window: {},
+      document: {},
+      $: (id) => (nodes[id] ||= { onclick: null, disabled: false, textContent: '', value: '' }),
+      setTimeout: (fn, ms) => { callbackBatas = fn; durasiBatas = ms; return 17; },
+      clearTimeout: (id) => { if (id === 17) timerDibersihkan++; },
+      fetch: async (_url, init) => {
+        sinyal = init.signal;
+        return await new Promise((_resolve, reject) => {
+          init.signal.addEventListener('abort', () => {
+            const err = new Error('aborted');
+            err.name = 'AbortError';
+            reject(err);
+          }, { once: true });
+        });
+      }
+    };
+    vm.createContext(ctx);
+    vm.runInContext(sumberAi, ctx);
+    const janji = vm.runInContext('callWorker({ method: "POST" })', ctx);
+    assert.equal(durasiBatas, 85000, 'timeout klien harus lebih panjang dari timeout Worker 70 detik');
+    assert.ok(sinyal && !sinyal.aborted, 'AbortSignal harus diteruskan ke fetch');
+    callbackBatas();
+    await assert.rejects(janji, /85 detik/, 'timeout harus menghasilkan pesan yang dapat ditindaklanjuti');
+    assert.equal(sinyal.aborted, true, 'request harus benar-benar dibatalkan');
+    assert.equal(timerDibersihkan, 1, 'timer harus dibersihkan setelah request selesai');
+  });
+
+  test('bitmap ML Kit dibebaskan setelah callback sukses maupun gagal', () => {
+    assert.equal(sumberMlOcr, sumberMlOcrApp, 'dua salinan plugin native harus identik');
+    assert.match(sumberMlOcr, /private static void releaseOcrResources/);
+    assert.match(sumberMlOcr, /bitmap != null && !bitmap\.isRecycled\(\)/);
+    assert.match(sumberMlOcr, /bitmap\.recycle\(\)/);
+    assert.match(sumberMlOcr, /finally\s*\{\s*releaseOcrResources\(recognizer, bmp\);/);
+    assert.match(sumberMlOcr, /addOnFailureListener/);
+  });
+
+  // ---------- 5. Tidak ada kunci rahasia ----------
   test('tidak ada kunci rahasia di dalam kode aplikasi', () => {
     assert.match(sumberConfig, /const AI_APP_TOKEN = '';/, 'token aplikasi wajib kosong di repo (diisi saat build, bukan disimpan)');
     assert.doesNotMatch(sumberOcr, /Bearer|api_key|apiKey|secret|password/i, 'modul OCR tidak boleh memuat kunci rahasia');
