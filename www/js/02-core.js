@@ -102,15 +102,27 @@
       // renderAll() memanggil save() setiap kali tampilan diperbarui, padahal sebagian besar pemanggilan
       // tidak mengubah data sama sekali. Penulisan localStorage bersifat sinkron dan mahal di WebView HP,
       // jadi tiap kunci hanya ditulis ulang bila isinya memang berubah.
+      // Data stok rusak harus dipertahankan sampai pengguna memulihkan backup secara eksplisit.
+      let storageRecoveryRequired = false;
+      let storageWriteWarningShown = false;
       const savedCache = { items: null, store: null, settings: null };
-      const save = () => {
+      const save = (allowRecovery = false) => {
+        if (storageRecoveryRequired && !allowRecovery) return false;
         try {
           const payload = JSON.stringify(items);
           if (payload !== savedCache.items) { localStorage.setItem(K_ITEMS, payload); savedCache.items = payload; }
           if (storeName !== savedCache.store) { localStorage.setItem(K_STORE, storeName); savedCache.store = storeName; }
           const settings = JSON.stringify(stockSettings);
           if (settings !== savedCache.settings) { localStorage.setItem(K_STOCK_SETTINGS, settings); savedCache.settings = settings; }
-        } catch (_) {}
+          storageWriteWarningShown = false;
+          return true;
+        } catch (_) {
+          if (!storageWriteWarningShown) {
+            toast('Penyimpanan gagal. Data mungkin belum tersimpan; kosongkan ruang lalu coba lagi.');
+            storageWriteWarningShown = true;
+          }
+          return false;
+        }
       };
       // Bila data di localStorage dihapus dari luar aplikasi (mis. tab lain), cache dianggap basi
       // supaya penulisan berikutnya benar-benar menulis ulang.
