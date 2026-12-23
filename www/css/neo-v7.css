@@ -51,3 +51,6 @@
 .smart-metric strong{font-size:clamp(15px,4vw,21px);line-height:1.25;overflow-wrap:normal;word-break:normal}
 @media(max-width:420px){.smart-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.smart-metric:nth-child(2){grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px}.smart-metric:nth-child(2) strong{white-space:nowrap;font-size:clamp(16px,5vw,22px)}}
 body.color-picker-open{overflow:hidden}
+
+/* The view mode controls are also primary touch targets on the stock screen. */
+.stock-view-switch .view-chip{min-height:46px}
