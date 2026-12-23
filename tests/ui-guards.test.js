@@ -246,6 +246,11 @@ const blok = (sel) => {
     const rules = read('android-native/res/xml/data_extraction_rules.xml');
     const appRules = read('android/app/src/main/res/xml/data_extraction_rules.xml');
     assert.equal(rules, appRules, 'aturan backup native dan Android harus identik');
+    assert.doesNotMatch(rules, /domain="device_/,
+      'domain device_* tidak didukung oleh resource XML Android yang dipakai lint release');
+    assert.equal([...rules.matchAll(/<exclude domain="([^"]+)"/g)].every(([, domain]) =>
+      ['root', 'file', 'database', 'sharedpref', 'external'].includes(domain)), true,
+      'aturan backup hanya boleh memakai domain XML yang didukung Android lint');
     assert.match(rules, /<cloud-backup>[\s\S]*<exclude domain="root" path="\."\s*\/>[\s\S]*<\/cloud-backup>/);
     assert.match(rules, /<device-transfer>[\s\S]*<exclude domain="root" path="\."\s*\/>[\s\S]*<\/device-transfer>/);
     const legacyRules = read('android-native/res/xml/backup_rules.xml');
