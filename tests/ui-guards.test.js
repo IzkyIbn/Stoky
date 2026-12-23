@@ -129,7 +129,7 @@ const blok = (sel) => {
     assert.match(workflowEmulator, /cores: 2/);
     assert.match(workflowEmulator, /target: default/);
     assert.match(workflowEmulator, /-memory 2048/);
-    assert.match(workflowEmulator, /-gpu swiftshader(?:\\s|$)/);
+    assert.match(workflowEmulator, /-gpu swiftshader(?:\s|$)/);
     assert.doesNotMatch(workflowEmulator, /-gpu swiftshader_indirect/);
     assert.match(jembatan, /webview_devtools_remote_\$\{1\}/);
     assert.match(jembatan, /--hanya-jembatan/);
@@ -196,7 +196,7 @@ const blok = (sel) => {
     assert.match(cdp, /Sec-WebSocket-Accept/);
     assert.match(cdp, /OPCODE_PONG/);
     for (const pustaka of ['playwright', 'websockets', 'requests', 'selenium', 'websocket-client']) {
-      assert.doesNotMatch(cdp, new RegExp(`^\\s*(import|from)\\s+${pustaka}\\b`, 'm'), `klien CDP tidak boleh bergantung pada ${pustaka}`);
+      assert.doesNotMatch(cdp, new RegExp(`^\s*(import|from)\s+${pustaka}\\b`, 'm'), `klien CDP tidak boleh bergantung pada ${pustaka}`);
     }
     assert.doesNotMatch(workflowEmulator, /STOKY_ALLOW_SKIP/,
       'tahap emulator harus benar-benar menjalankan pemeriksaan, bukan melewatinya');
