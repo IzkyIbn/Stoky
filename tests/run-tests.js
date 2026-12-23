@@ -734,6 +734,48 @@ const qtyOf = r => r.items.reduce((s, i) => s + i.qty, 0);
     orderApp.forEach(f => vm.runInContext(fs.readFileSync(path.join(root, 'www', f), 'utf8'), g, { filename: f }));
     return { g, els, store, media, htmlAttrs, listeners };
   };
+  await test('data stok dengan JSON rusak dipertahankan dan tidak ditimpa data contoh saat aplikasi dibuka', () => {
+    const raw = '{data-stok-rusak';
+    const app = buildApp({ stok_hp_v4_items: raw });
+    assert.equal(app.store.stok_hp_v4_items, raw);
+    assert.equal(vm.runInContext('storageRecoveryRequired', app.g), true);
+    assert.ok(JSON.parse(vm.runInContext('JSON.stringify(items)', app.g)).length > 0);
+  });
+  await test('payload stok bukan larik atau berisi elemen invalid tidak menimpa data asli', () => {
+    for (const raw of ['{"items":[]}', '[null]', '[[]]', '42']) {
+      const app = buildApp({ stok_hp_v4_items: raw });
+      assert.equal(app.store.stok_hp_v4_items, raw);
+      assert.equal(vm.runInContext('storageRecoveryRequired', app.g), true);
+    }
+  });
+  await test('kegagalan localStorage dilaporkan dan percobaan simpan berikutnya tetap dapat berhasil', () => {
+    const app = buildApp();
+    app.g.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+    vm.runInContext("items=[{id:'retry-1',name:'Barang uji'}]", app.g);
+    assert.equal(vm.runInContext('save()', app.g), false);
+    assert.match(app.els.toast.textContent, /Penyimpanan gagal/);
+    app.g.localStorage.setItem = (k, v) => { app.store[k] = String(v); };
+    assert.equal(vm.runInContext('save()', app.g), true);
+    assert.equal(JSON.parse(app.store.stok_hp_v4_items)[0].id, 'retry-1');
+  });
+  await test('jalur pemulihan eksplisit dapat menyimpan backup setelah data lama ditandai rusak', () => {
+    const app = buildApp({ stok_hp_v4_items: '{rusak' });
+    vm.runInContext("items=[{id:'recovered-1',name:'Hasil backup',qty:4}]", app.g);
+    assert.equal(vm.runInContext('save()', app.g), false);
+    assert.equal(vm.runInContext('save(true)', app.g), true);
+    vm.runInContext('storageRecoveryRequired=false', app.g);
+    assert.equal(JSON.parse(app.store.stok_hp_v4_items)[0].id, 'recovered-1');
+  });
+  await test('restore hanya mengumumkan berhasil setelah seluruh data backup tersimpan', () => {
+    const app = buildApp();
+    const parsed = { items: [{id:'restore-1',name:'Backup uji',qty:2}], storeName:'Toko Uji', stockSettings:{low:3,safe:6} };
+    app.g.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+    app.g.__restorePayload = parsed;
+    assert.equal(vm.runInContext('persistRestoredBackup(__restorePayload)', app.g), false);
+    assert.match(app.els.toast.textContent, /belum berhasil disimpan/);
+    assert.equal(app.els.toast.textContent.includes('Restore berhasil'), false);
+  });
+
   await test('tema migrasi dari pilihan lama ke sistem, pilihan manual disimpan dan Otomatis menghapus override', () => {
     const app = buildApp({ stok_hp_v4_theme: 'dark' });
     assert.equal(app.store.stok_hp_v4_theme, undefined);
