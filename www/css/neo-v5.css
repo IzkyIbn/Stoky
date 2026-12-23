@@ -17,7 +17,7 @@ html[data-theme-effective="dark"] body{
 html[data-theme-effective="dark"] .topbar,
 html[data-theme-effective="dark"] .rail,
 html[data-theme-effective="dark"] .bottom-nav{
-  background:rgba(8,12,17,.9);border-color:rgba(214,168,79,.16);
+  border-color:rgba(214,168,79,.16);
   box-shadow:0 12px 36px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.04);
 }
 html[data-theme-effective="dark"] .card:not(.kpi-tile):not(.card-open):not(.search-result-card),
@@ -76,7 +76,6 @@ html[data-theme-effective="dark"] :is(button,a,input,select,textarea):focus-visi
 .glass-preview-chip{margin-left:auto;font-size:9px;letter-spacing:.12em;color:var(--accent-strong)}
 @media(max-width:700px){
  .glass-tuning{padding:14px}.glass-tuning-head{flex-direction:column}
- html[data-theme-effective="dark"] .bottom-nav{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 }
 @media(prefers-reduced-motion:no-preference){
  html[data-theme-effective="dark"] .card,html[data-theme-effective="dark"] .kpi-tile{transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease}
