@@ -21,6 +21,14 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 @CapacitorPlugin(name = "MlOcr")
 public class MlOcrPlugin extends Plugin {
 
+    private static void releaseOcrResources(TextRecognizer recognizer, Bitmap bitmap) {
+        try {
+            recognizer.close();
+        } finally {
+            if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
+        }
+    }
+
     @PluginMethod
     public void recognize(final PluginCall call) {
         String data = call.getString("image");
@@ -40,33 +48,47 @@ public class MlOcrPlugin extends Plugin {
             call.reject("Gambar tidak valid");
             return;
         }
+
         final TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
-        recognizer.process(InputImage.fromBitmap(bmp, 0))
-            .addOnSuccessListener(result -> {
-                JSArray lines = new JSArray();
-                for (Text.TextBlock block : result.getTextBlocks()) {
-                    for (Text.Line line : block.getLines()) {
-                        Rect r = line.getBoundingBox();
-                        if (r == null) continue;
-                        JSObject o = new JSObject();
-                        o.put("text", line.getText());
-                        o.put("left", r.left);
-                        o.put("top", r.top);
-                        o.put("right", r.right);
-                        o.put("bottom", r.bottom);
-                        lines.put(o);
+        try {
+            recognizer.process(InputImage.fromBitmap(bmp, 0))
+                .addOnSuccessListener(result -> {
+                    try {
+                        JSArray lines = new JSArray();
+                        for (Text.TextBlock block : result.getTextBlocks()) {
+                            for (Text.Line line : block.getLines()) {
+                                Rect r = line.getBoundingBox();
+                                if (r == null) continue;
+                                JSObject o = new JSObject();
+                                o.put("text", line.getText());
+                                o.put("left", r.left);
+                                o.put("top", r.top);
+                                o.put("right", r.right);
+                                o.put("bottom", r.bottom);
+                                lines.put(o);
+                            }
+                        }
+                        JSObject res = new JSObject();
+                        res.put("lines", lines);
+                        res.put("width", bmp.getWidth());
+                        res.put("height", bmp.getHeight());
+                        call.resolve(res);
+                    } catch (Exception e) {
+                        call.reject("OCR gagal: " + e.getMessage());
+                    } finally {
+                        releaseOcrResources(recognizer, bmp);
                     }
-                }
-                JSObject res = new JSObject();
-                res.put("lines", lines);
-                res.put("width", bmp.getWidth());
-                res.put("height", bmp.getHeight());
-                recognizer.close();
-                call.resolve(res);
-            })
-            .addOnFailureListener(e -> {
-                recognizer.close();
-                call.reject("OCR gagal: " + e.getMessage());
-            });
+                })
+                .addOnFailureListener(e -> {
+                    try {
+                        call.reject("OCR gagal: " + e.getMessage());
+                    } finally {
+                        releaseOcrResources(recognizer, bmp);
+                    }
+                });
+        } catch (Exception e) {
+            releaseOcrResources(recognizer, bmp);
+            call.reject("OCR gagal: " + e.getMessage());
+        }
     }
 }
