@@ -233,6 +233,11 @@ jobs:
           grep -q "android.permission.INTERNET" "$M" || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET" />\n    <application#' "$M"
           grep -q 'android.permission.INTERNET' "$M"
           grep -q 'android:allowBackup="false"' "$M" || { echo "Gagal: Auto Backup data stok harus nonaktif."; exit 1; }
+          for f in data_extraction_rules.xml backup_rules.xml; do
+            test -s "android-native/res/xml/$f" || { echo "Gagal: android-native/res/xml/$f tidak ada."; exit 1; }
+            test -s "android/app/src/main/res/xml/$f" || { echo "Gagal: android/app/src/main/res/xml/$f tidak ada."; exit 1; }
+            cmp -s "android-native/res/xml/$f" "android/app/src/main/res/xml/$f" || { echo "Gagal: salinan $f berbeda."; exit 1; }
+          done
           ! grep -Eq 'android.permission.(CAMERA|READ_MEDIA_IMAGES|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' "$M"
           echo "PASS: hanya INTERNET dipertahankan; file picker/camera intent tidak perlu izin aplikasi tambahan."
 
