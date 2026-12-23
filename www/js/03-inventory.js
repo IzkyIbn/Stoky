@@ -203,7 +203,16 @@ function bukaFolderKategori(nama) {
 
         const stVal = $('fStatus').value;
         document.querySelectorAll('[data-kpi]').forEach(tile => tile.classList.toggle('active-filter', tile.dataset.kpi === stVal));
-        document.querySelectorAll('[data-stock-filter]').forEach(btn => btn.classList.toggle('active', btn.dataset.stockFilter === stVal));
+        const filterCounts = { ALL: items.length, CRITICAL: low + watch + out, LOW: low, WATCH: watch, OUT: out };
+        document.querySelectorAll('[data-stock-filter]').forEach(btn => {
+          const active = btn.dataset.stockFilter === stVal;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          const count = btn.querySelector('[data-filter-count]');
+          if (count) count.textContent = filterCounts[btn.dataset.stockFilter] ?? 0;
+        });
+        const activeLabel = $('stockActiveFilterLabel');
+        if (activeLabel) activeLabel.textContent = ({ ALL: 'Semua barang', CRITICAL: 'Perlu perhatian', LOW: 'Stok menipis', WATCH: 'Belum aman', OUT: 'Stok habis' })[stVal] || 'Filter aktif';
 
         const SEARCH_CARD_LIMIT = 80;   // batasi kartu yang digambar agar HP tetap lancar pada stok ribuan
         const qRaw = $('qInput').value.trim();
@@ -256,7 +265,8 @@ function bukaFolderKategori(nama) {
         };
         // Dua cara membaca daftar yang sama: folder per kategori (bawaan) atau tabel datar.
         const modeFolder = stockViewMode !== 'tabel';
-        const grupFolder = folderKategoriBarang(filtered, CATS);
+        // Hindari kerja O(n) membangun grup kategori ketika mode tabel aktif.
+        const grupFolder = modeFolder ? folderKategoriBarang(filtered, CATS) : [];
         $('stockFolders').innerHTML = modeFolder ? grupFolder.map((g, i) => {
           const terbuka = !folderTertutup.has(g.nama);
           const totalPcs = g.barang.reduce((a, x) => a + (Number(x.qty) || 0), 0);
