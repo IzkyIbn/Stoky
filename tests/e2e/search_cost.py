@@ -11,7 +11,8 @@ with sync_playwright() as pw:
     it=p.evaluate("items[0]"); key=it['name'].split()[0]
     p.fill('#qInput',key); p.wait_for_selector('#searchResults .search-result-card')
     p.wait_for_function("() => { const c=document.querySelector('#searchResults .search-result-card'); return !!c && c.textContent.trim().length > 0; }", timeout=5000)
-    card_locator=p.locator('#searchResults .search-result-card')
+    # Kata kunci awal (mis. LCD) dapat cocok ke banyak produk; uji kartu item[0] yang dicari.
+    card_locator=p.locator('#searchResults .search-result-card').first
     card=card_locator.text_content() or ''
     fmt=lambda n: p.evaluate("n=>rp(n)",n)
     ok('kartu hasil terlihat',card_locator.is_visible(),card)
