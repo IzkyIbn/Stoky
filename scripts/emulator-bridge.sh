@@ -73,9 +73,13 @@ pasang_apk() {
 }
 
 jalankan_app() {
+  mkdir -p "$DIR_BUKTI"
+  adb logcat -c >/dev/null 2>&1 || true
   adb shell am force-stop "$PAKET" >/dev/null 2>&1 || true
   sleep 2
-  adb shell am start -W -n "$AKTIVITAS" >/dev/null 2>&1 || true
+  # Simpan keluaran ActivityManager. Sebelumnya keluaran ini dibuang, sehingga
+  # kegagalan start/crash tidak bisa dibedakan dari masalah ADB atau CDP.
+  adb shell am start -W -n "$AKTIVITAS" >"$DIR_BUKTI/am-start-terakhir.txt" 2>&1 || true
   sleep 6
   PID_APP=""
   i=1
@@ -87,6 +91,9 @@ jalankan_app() {
   done
   if [ -z "$PID_APP" ]; then
     gagal "proses $PAKET tidak hidup sesudah dijalankan."
+    adb logcat -d -v threadtime >"$DIR_BUKTI/logcat-gagal-start.txt" 2>&1 || true
+    adb shell dumpsys activity activities >"$DIR_BUKTI/aktivitas-gagal-start.txt" 2>&1 || true
+    adb shell dumpsys package "$PAKET" >"$DIR_BUKTI/paket-gagal-start.txt" 2>&1 || true
     return 1
   fi
   catat "PASS: aplikasi hidup dengan PID $PID_APP."
@@ -123,19 +130,25 @@ pasang_forward() {
 
 tunggu_daftar_target() {
   tunggu=0
+  mkdir -p "$DIR_BUKTI"
+  local status=""
   while [ "$tunggu" -lt 40 ]; do
-    DAFTAR_TARGET="$(curl -sf "http://127.0.0.1:$PORT/json/list" 2>/dev/null || true)"
+    status="$(curl -sS --max-time 3 -o "$DIR_BUKTI/devtools-target-terakhir.json" -w '%{http_code}' "http://127.0.0.1:$PORT/json/list" 2>"$DIR_BUKTI/devtools-curl-terakhir.txt" || true)"
+    DAFTAR_TARGET="$(cat "$DIR_BUKTI/devtools-target-terakhir.json" 2>/dev/null || true)"
     case "$DAFTAR_TARGET" in
       *webSocketDebuggerUrl*)
-        catat "PASS: daftar target DevTools terbaca lewat tcp:$PORT."
-        printf '%s\n' "$DAFTAR_TARGET"
+        catat "PASS: daftar target DevTools terbaca lewat tcp:$PORT (HTTP $status)."
         return 0
         ;;
     esac
     sleep 2
     tunggu=$((tunggu + 2))
   done
-  gagal "daftar target DevTools tidak terbaca lewat tcp:$PORT sesudah 40s."
+  gagal "daftar target DevTools tidak terbaca lewat tcp:$PORT sesudah 40s (HTTP terakhir: ${status:-tidak ada respons})."
+  # Ambil bukti saat kegagalan masih berlangsung, sebelum proses/runner dibersihkan.
+  adb logcat -d -v threadtime >"$DIR_BUKTI/logcat-gagal-devtools.txt" 2>&1 || true
+  adb shell dumpsys activity activities >"$DIR_BUKTI/aktivitas-gagal-devtools.txt" 2>&1 || true
+  adb shell pidof "$PAKET" >"$DIR_BUKTI/pid-gagal-devtools.txt" 2>&1 || true
   return 1
 }
 
