@@ -80,6 +80,7 @@ pasang_apk() {
 }
 
 jalankan_app() {
+  adb_batas 30 logcat -c >/dev/null 2>&1 || true
   adb_batas 20 shell am force-stop "$PAKET" >/dev/null 2>&1 || true
   sleep 2
   adb_batas 20 shell am start -W -n "$AKTIVITAS" >"$DIR_BUKTI/am-start-terakhir.txt" 2>&1 || true
@@ -124,7 +125,7 @@ tunggu_soket() {
 pasang_forward() {
   adb_batas 15 forward --remove "tcp:$PORT" >/dev/null 2>&1 || true
   if adb_batas 15 forward "tcp:$PORT" "localabstract:webview_devtools_remote_$PID_APP" >/dev/null 2>&1; then
-    catat "PASS: adb_batas 15 forward tcp:$PORT -> localabstract:webview_devtools_remote_$PID_APP"
+    catat "PASS: adb forward tcp:$PORT -> localabstract:webview_devtools_remote_$PID_APP"
     return 0
   fi
   gagal "adb_batas 15 forward tcp:$PORT ke soket PID $PID_APP gagal."
@@ -161,7 +162,7 @@ tulis_diagnostik() {
     echo "waktu: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "boot_completed: $(adb_batas 20 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
     echo "pid aplikasi: $PID_APP"
-    echo "--- adb_batas 15 forward --list ---"
+    echo "--- adb forward --list ---"
     adb_batas 15 forward --list 2>/dev/null || true
     echo "--- soket webview di /proc/net/unix ---"
     adb_batas 20 shell cat /proc/net/unix 2>/dev/null | tr -d '\r' | grep webview_devtools_remote || echo "(tidak ada)"
