@@ -123,6 +123,10 @@ const blok = (sel) => {
     assert.match(jembatan, /adb devices -l/);
     assert.match(jalankanEmulator, /logcat-live\.txt/);
     assert.match(jalankanEmulator, /diagnostik-runner-akhir\.txt/);
+    assert.match(jalankanEmulator, /memory\.events/);
+    assert.match(jalankanEmulator, /emulator-crash/);
+    assert.match(workflowEmulator, /ram-size: 3072M/);
+    assert.match(workflowEmulator, /cores: 2/);
     assert.match(jembatan, /webview_devtools_remote_\$\{1\}/);
     assert.match(jembatan, /--hanya-jembatan/);
     assert.match(jalankanEmulator, /"galat_transport": true/);
