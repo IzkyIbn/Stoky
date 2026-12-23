@@ -76,6 +76,10 @@ jobs:
             python3 -m py_compile "$f"
             echo "OK    $f"
           done
+          for f in scripts/*.sh; do
+            bash -n "$f"
+            echo "OK    $f"
+          done
 
       - name: Periksa kontrak id dan penjaga regresi baru
         shell: bash
