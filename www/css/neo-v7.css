@@ -54,3 +54,55 @@ body.color-picker-open{overflow:hidden}
 
 /* The view mode controls are also primary touch targets on the stock screen. */
 .stock-view-switch .view-chip{min-height:46px}
+
+
+/* Saran Sparepart: hierarchy judul kategori lebih jelas dan tidak berdesakan di layar sempit. */
+#viewSuggestions .suggest-group-head{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:start;
+  gap:8px 12px;
+}
+#viewSuggestions .suggest-group-head>div{min-width:0}
+#viewSuggestions .suggest-group-head .eyebrow{
+  display:inline-flex;
+  align-items:center;
+  min-height:26px;
+  margin:0 0 3px;
+  padding:5px 9px;
+  border:1px solid var(--accent-border);
+  border-radius:999px;
+  background:var(--accent-soft);
+  color:var(--accent);
+  font-size:9px;
+  line-height:1.2;
+  letter-spacing:.13em;
+  overflow-wrap:anywhere;
+}
+#viewSuggestions .suggest-group-head h2{
+  margin:5px 0 7px;
+  font-size:clamp(20px,4.6vw,24px);
+  line-height:1.2;
+  letter-spacing:-.04em;
+}
+#viewSuggestions .suggest-group-head p{
+  max-width:62ch;
+  font-size:12px;
+  line-height:1.65;
+  overflow-wrap:anywhere;
+}
+#viewSuggestions .suggest-group-head .suggest-count{
+  align-self:start;
+  justify-self:end;
+  margin-top:2px;
+  white-space:nowrap;
+}
+@media(max-width:420px){
+  #viewSuggestions .suggest-group-head{gap:7px 8px}
+  #viewSuggestions .suggest-group-head .eyebrow{max-width:100%;white-space:normal}
+  #viewSuggestions .suggest-group-head h2{font-size:21px}
+}
+
+/* Color Lab dipindahkan ke body agar fixed sheet keluar dari stacking context settings-card.
+   Dengan begitu dialog selalu berada di atas navigasi bawah dan header Android WebView. */
+.color-picker-dialog{z-index:1000}
