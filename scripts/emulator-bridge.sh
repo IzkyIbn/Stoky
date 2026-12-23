@@ -86,18 +86,20 @@ jalankan_app() {
   adb_batas 20 shell am start -W -n "$AKTIVITAS" >"$DIR_BUKTI/am-start-terakhir.txt" 2>&1 || true
   sleep 6
   PID_APP=""
-  i=1
-  while [ "$i" -le 6 ]; do
+  local percobaan_pid=1
+  while [ "$percobaan_pid" -le 6 ]; do
     PID_APP="$(adb_batas 20 shell pidof "$PAKET" 2>/dev/null | tr -d '\r' | awk '{print $1}')"
     [ -n "$PID_APP" ] && break
     sleep 3
-    i=$((i + 1))
+    percobaan_pid=$((percobaan_pid + 1))
   done
   if [ -z "$PID_APP" ]; then
     gagal "proses $PAKET tidak hidup sesudah dijalankan."
     adb_batas 30 logcat -d -v threadtime >"$DIR_BUKTI/logcat-gagal-start.txt" 2>&1 || true
     adb_batas 20 shell dumpsys activity activities >"$DIR_BUKTI/aktivitas-gagal-start.txt" 2>&1 || true
     adb_batas 20 shell dumpsys package "$PAKET" >"$DIR_BUKTI/paket-gagal-start.txt" 2>&1 || true
+    adb_batas 10 devices -l >"$DIR_BUKTI/adb-devices-gagal-start.txt" 2>&1 || true
+    adb_batas 10 get-state >"$DIR_BUKTI/adb-state-gagal-start.txt" 2>&1 || true
     return 1
   fi
   catat "PASS: aplikasi hidup dengan PID $PID_APP."
@@ -152,6 +154,8 @@ tunggu_daftar_target() {
   adb_batas 30 logcat -d -v threadtime >"$DIR_BUKTI/logcat-gagal-devtools.txt" 2>&1 || true
   adb_batas 20 shell dumpsys activity activities >"$DIR_BUKTI/aktivitas-gagal-devtools.txt" 2>&1 || true
   adb_batas 20 shell pidof "$PAKET" >"$DIR_BUKTI/pid-gagal-devtools.txt" 2>&1 || true
+  adb_batas 10 devices -l >"$DIR_BUKTI/adb-devices-gagal-devtools.txt" 2>&1 || true
+  adb_batas 10 get-state >"$DIR_BUKTI/adb-state-gagal-devtools.txt" 2>&1 || true
   return 1
 }
 
@@ -162,6 +166,16 @@ tulis_diagnostik() {
     echo "waktu: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "boot_completed: $(adb_batas 20 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
     echo "pid aplikasi: $PID_APP"
+    echo "--- adb devices -l ---"
+    adb_batas 10 devices -l 2>&1 || true
+    echo "--- adb get-state ---"
+    adb_batas 10 get-state 2>&1 || true
+    echo "--- host memory ---"
+    free -h 2>&1 || true
+    echo "--- emulator processes ---"
+    ps -eo pid,comm,rss,args 2>&1 | grep -E '[q]emu-system|[e]mulator' || true
+    echo "--- kernel OOM diagnostics ---"
+    sudo dmesg --ctime 2>&1 | tail -n 80 || true
     echo "--- adb forward --list ---"
     adb_batas 15 forward --list 2>/dev/null || true
     echo "--- soket webview di /proc/net/unix ---"
@@ -206,15 +220,15 @@ if [ "$MODE" != "--mulai-ulang-app" ]; then
 fi
 
 SIAP=1
-i=1
-while [ "$i" -le "$PERCOBAAN" ]; do
-  catat "Percobaan jembatan $i dari $PERCOBAAN."
+percobaan_jembatan=1
+while [ "$percobaan_jembatan" -le "$PERCOBAAN" ]; do
+  catat "Percobaan jembatan $percobaan_jembatan dari $PERCOBAAN."
   if jalankan_app && tunggu_soket && pasang_forward && tunggu_daftar_target >/dev/null; then
     SIAP=0
     break
   fi
-  ingat "percobaan $i belum siap; aplikasi akan dijalankan ulang lalu dicoba lagi."
-  i=$((i + 1))
+  ingat "percobaan $percobaan_jembatan belum siap; aplikasi akan dijalankan ulang lalu dicoba lagi."
+  percobaan_jembatan=$((percobaan_jembatan + 1))
 done
 
 tulis_diagnostik
