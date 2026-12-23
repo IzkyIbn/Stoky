@@ -240,8 +240,8 @@ html[data-warna="emas"]{
   --accent-strong:#704900;
   --accent-2:#b37a1f;
   --accent-contrast:#ffffff;
-  --btn-primary-bg:linear-gradient(115deg,#a97816,#8a5b00 58%,#674300);
-  --btn-primary-bg-hover:linear-gradient(115deg,#91640f,#744b00 58%,#523500);
+  --btn-primary-bg:linear-gradient(115deg,#91640f,#8a5b00 58%,#674300);
+  --btn-primary-bg-hover:linear-gradient(115deg,#805500,#744b00 58%,#523500);
   --btn-primary-fg:#ffffff;
   --warna-contoh:#d6a84f;
 }
