@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="css/neo-v4.css">
   <link rel="stylesheet" href="css/neo-v5.css">
   <link rel="stylesheet" href="css/neo-v6.css">
+  <link rel="stylesheet" href="css/neo-v7.css">
 </head>
 <body>
 
@@ -218,14 +219,14 @@
           <button id="openAddBtn" class="btn btn-primary" type="button" title="Tambah barang ke inventaris">+ Tambah Barang</button>
         </div>
         <div class="card stock-toolbar">
-          <div><strong>Filter cepat</strong><span id="stockThresholdHint" class="stock-toolbar-hint">Atur batas aman dan menipis sesuai kebutuhan.</span></div>
+          <div class="stock-filter-heading"><div><span class="eyebrow">INVENTORY FILTER</span><strong>Filter cepat</strong><span id="stockThresholdHint" class="stock-toolbar-hint">Atur batas aman dan menipis sesuai kebutuhan.</span></div><span id="stockActiveFilterLabel" class="stock-active-filter-label">Semua barang</span></div>
           <div class="stock-quick-filters" role="group" aria-label="Filter cepat stok">
-            <button type="button" class="stock-filter threshold-open" id="stockThresholdBtn">Atur ambang</button>
-            <button type="button" class="stock-filter active" data-stock-filter="ALL">Semua</button>
-            <button type="button" class="stock-filter" data-stock-filter="CRITICAL">Kritis</button>
-            <button type="button" class="stock-filter" data-stock-filter="LOW">Menipis</button>
-            <button type="button" class="stock-filter" data-stock-filter="WATCH">Belum aman</button>
-            <button type="button" class="stock-filter" data-stock-filter="OUT">Habis</button>
+            <button type="button" class="stock-filter threshold-open" id="stockThresholdBtn"><span aria-hidden="true">⚙</span><span>Atur ambang</span></button>
+            <button type="button" class="stock-filter active" data-stock-filter="ALL" aria-pressed="true"><span>Semua</span><span class="stock-filter-count" data-filter-count>0</span></button>
+            <button type="button" class="stock-filter" data-stock-filter="CRITICAL" aria-pressed="false"><span>Kritis</span><span class="stock-filter-count" data-filter-count>0</span></button>
+            <button type="button" class="stock-filter" data-stock-filter="LOW" aria-pressed="false"><span>Menipis</span><span class="stock-filter-count" data-filter-count>0</span></button>
+            <button type="button" class="stock-filter" data-stock-filter="WATCH" aria-pressed="false"><span>Belum aman</span><span class="stock-filter-count" data-filter-count>0</span></button>
+            <button type="button" class="stock-filter" data-stock-filter="OUT" aria-pressed="false"><span>Habis</span><span class="stock-filter-count" data-filter-count>0</span></button>
           </div>
           <!-- Cara membaca daftar stok: folder per kategori (bawaan) atau tabel datar. Pilihan ini
                juga diingat sehingga tidak perlu dipilih ulang tiap membuka tab Stok. -->
@@ -376,7 +377,8 @@
                 <button id="warnaUnguBtn" class="color-swatch-card" type="button" role="radio" data-warna-opsi="ungu" aria-checked="false"><span class="color-swatch color-violet"></span><span><strong>Neon Violet</strong><small>Soft • creative</small></span><span class="color-selected">✓</span></button>
                 <button id="warnaHijauBtn" class="color-swatch-card" type="button" role="radio" data-warna-opsi="hijau" aria-checked="false"><span class="color-swatch color-green"></span><span><strong>Matrix Green</strong><small>Natural • vivid</small></span><span class="color-selected">✓</span></button>
               </div>
-              <div class="custom-color-studio"><div class="custom-color-copy"><span class="eyebrow">CUSTOM PALETTE</span><strong>Bangun warna sendiri</strong><small>Gunakan color picker atau masukkan kode HEX pilihanmu.</small></div><div class="custom-color-controls"><label class="color-picker-frame" for="warnaManualInput"><input id="warnaManualInput" type="color" value="#3557d8" aria-label="Pilih warna kustom"></label><label class="hex-field"><span>HEX</span><input id="warnaManualHex" type="text" value="#3557D8" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kode warna HEX"></label><button id="warnaManualTerapkanBtn" class="btn btn-primary" type="button">Terapkan warna</button><button id="warnaManualResetBtn" class="btn btn-soft" type="button">Reset</button></div><span id="warnaManualStatus" class="tampilan-manual-hint">Warna kustom akan disesuaikan agar tetap terbaca.</span></div>
+              <div class="custom-color-studio"><div class="custom-color-copy"><span class="eyebrow">CUSTOM PALETTE</span><strong>Bangun warna sendiri</strong><small>Gunakan color picker atau masukkan kode HEX pilihanmu.</small></div><div class="custom-color-controls"><button id="warnaPickerOpenBtn" class="color-picker-launch" type="button" aria-haspopup="dialog" aria-controls="colorPickerDialog"><span class="color-picker-launch-swatch" id="warnaPickerSwatch"></span><span><strong>Pilih warna</strong><small>Color mixer</small></span><span aria-hidden="true">↗</span></button><input id="warnaManualInput" class="color-native-input" type="color" value="#3557d8" aria-label="Warna aksen kustom" tabindex="-1" aria-hidden="true"><label class="hex-field"><span>HEX</span><input id="warnaManualHex" type="text" value="#3557D8" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kode warna HEX"></label><button id="warnaManualTerapkanBtn" class="btn btn-primary" type="button">Terapkan</button><button id="warnaManualResetBtn" class="btn btn-soft" type="button">Reset</button></div>
+              <div id="colorPickerDialog" class="color-picker-dialog" hidden><div class="color-picker-scrim" data-color-close></div><section class="color-picker-sheet" role="dialog" aria-modal="true" aria-labelledby="colorPickerTitle"><div class="color-picker-handle" aria-hidden="true"></div><header class="color-picker-header"><div><span class="eyebrow">STOKY COLOR LAB</span><h4 id="colorPickerTitle">Racik warna aksen</h4><p>Atur warna, lihat hasilnya, lalu terapkan ke seluruh aplikasi.</p></div><button type="button" class="color-picker-close" data-color-close aria-label="Tutup pemilih warna">×</button></header><div class="color-picker-presets" role="group" aria-label="Warna pilihan"><button type="button" data-color-preset="#D6A84F" style="--swatch:#D6A84F" aria-label="Emas"></button><button type="button" data-color-preset="#4778F5" style="--swatch:#4778F5" aria-label="Biru"></button><button type="button" data-color-preset="#19B6AE" style="--swatch:#19B6AE" aria-label="Teal"></button><button type="button" data-color-preset="#9867E8" style="--swatch:#9867E8" aria-label="Ungu"></button><button type="button" data-color-preset="#25A86B" style="--swatch:#25A86B" aria-label="Hijau"></button><button type="button" data-color-preset="#F06A55" style="--swatch:#F06A55" aria-label="Coral"></button><button type="button" data-color-preset="#E34C8C" style="--swatch:#E34C8C" aria-label="Pink"></button><button type="button" data-color-preset="#64748B" style="--swatch:#64748B" aria-label="Slate"></button></div><div class="color-picker-preview"><span id="colorPickerPreviewSwatch"></span><div><strong>Warna pilihan</strong><small id="colorPickerPreviewHex">#3557D8</small></div><span class="color-picker-preview-check">✓</span></div><label class="color-mixer-label" for="colorHueInput"><span>Hue <output id="colorHueValue">220°</output></span><input id="colorHueInput" type="range" min="0" max="360" value="220"></label><label class="color-mixer-label" for="colorSaturationInput"><span>Saturasi <output id="colorSaturationValue">68%</output></span><input id="colorSaturationInput" type="range" min="0" max="100" value="68"></label><label class="color-mixer-label" for="colorLightnessInput"><span>Kecerahan <output id="colorLightnessValue">55%</output></span><input id="colorLightnessInput" type="range" min="12" max="88" value="55"></label><label class="color-picker-hex" for="colorPickerHex"><span>Kode HEX</span><input id="colorPickerHex" type="text" value="#3557D8" maxlength="7" autocomplete="off" spellcheck="false"></label><footer class="color-picker-actions"><button type="button" class="btn btn-soft" data-color-close>Batal</button><button type="button" id="colorPickerApplyBtn" class="btn btn-primary">Terapkan warna</button></footer></section></div><span id="warnaManualStatus" class="tampilan-manual-hint">Warna kustom akan disesuaikan agar tetap terbaca.</span></div>
             </section>
             <section class="studio-section glass-studio" aria-labelledby="glassTuningTitle">
               <div class="studio-section-head"><div><span class="eyebrow">02 / MATERIAL ENGINE</span><h3 id="glassTuningTitle">Glass lab</h3><p>Atur material panel secara presisi. Efek diterapkan ke kartu, navigasi, header, dan modal—bukan hanya pratinjau.</p></div><button id="glassTuningResetBtn" class="btn btn-soft btn-sm" type="button">Pulihkan default</button></div>
@@ -647,5 +649,6 @@
   <script src="js/12-smart-stock.js"></script>
   <script src="js/13-swipe-tabs.js"></script>
 <script src="js/14-glass-premium.js"></script>
+  <script src="js/15-color-studio.js"></script>
 </body>
 </html>
