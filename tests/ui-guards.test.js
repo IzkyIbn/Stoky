@@ -249,6 +249,8 @@ const blok = (sel) => {
     const releaseWorkflow = read('.github/workflows/build-apk.yml');
     assert.match(releaseWorkflow, /android:allowBackup="false"/,
       'pipeline release wajib menolak manifest yang mengaktifkan Auto Backup');
+    assert.match(releaseWorkflow, /data_extraction_rules\.xml/);
+    assert.match(releaseWorkflow, /backup_rules\.xml/);
     const notes = read('RELEASE-NOTES.md');
     assert.match(notes, /backup JSON manual|Backup JSON manual|backup\/restore JSON/i,
       'jalur pemindahan data yang didukung harus tetap berupa backup/restore JSON yang dipicu pengguna');
