@@ -45,7 +45,7 @@ mulai_diagnostik_host() {
       cat "$f" 2>&1 || true
     done
     echo "--- emulator crashpad files ---"
-    find /tmp/android-runner -maxdepth 4 -type f -printf '%p %s bytes\\n' 2>&1 | head -n 120 || true
+    find /tmp/android-runner -maxdepth 4 -type f -printf '%p %s bytes\n' 2>&1 | head -n 120 || true
     echo "--- emulator process ---"
     ps -eo pid,comm,rss,args 2>&1 | grep -E '[q]emu-system|[e]mulator' || true
     echo "--- adb devices -l ---"
@@ -63,6 +63,13 @@ kumpulkan_bukti() {
     echo "waktu: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "--- memory ---"
     free -h 2>&1 || true
+    echo "--- cgroup memory ---"
+    for f in /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.events; do
+      echo "### $f"
+      cat "$f" 2>&1 || true
+    done
+    echo "--- emulator crashpad files ---"
+    find /tmp/android-runner -maxdepth 4 -type f -printf '%p %s bytes\\n' 2>&1 | head -n 120 || true
     echo "--- emulator process ---"
     ps -eo pid,comm,rss,args 2>&1 | grep -E '[q]emu-system|[e]mulator' || true
     echo "--- kernel OOM diagnostics ---"
