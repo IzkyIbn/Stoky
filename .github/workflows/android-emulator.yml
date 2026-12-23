@@ -270,11 +270,10 @@ jobs:
       # scripts/jalankan-uji-emulator.sh, yang bisa dijalankan dan diperiksa dari lokal):
       # - Emulator ditunggu sampai benar-benar selesai boot (sys.boot_completed=1) sebelum apa pun
       #   dijalankan; dulu uji dimulai saat boot masih berjalan dan jembatan DevTools belum ada.
-      # - Google Play services dinonaktifkan lebih dulu. Di emulator prosesnya kerap mati karena
-      #   tekanan memori, dan karena WebView memakai penyedia font milik GMS, kematian itu ikut
-      #   menyeret proses aplikasi (ActivityManager: "depends on provider ... in dying proc").
-      #   Aplikasi ini tidak memakai layanan Google, jadi menonaktifkannya tidak mengurangi uji.
-      # - RAM dan jumlah inti dinaikkan supaya pembunuhan proses karena memori tidak terjadi.
+      # - Gunakan system image AOSP `default` tanpa GMS agar layanan latar Google tidak ikut
+      #   menambah tekanan resource; aplikasi Stoky tidak membutuhkan Play Services untuk alur inti.
+      # - Batasi RAM guest 2 GiB dan resolusi render agar proses QEMU tidak membengkak di runner CI.
+      #   APK tetap diuji sebagai aplikasi Android/WebView nyata; ini bukan pengganti tes perangkat fisik.
       # - Jembatan DevTools dianggap siap hanya kalau proses aplikasi hidup, soket
       #   `webview_devtools_remote_<PID>` ada di /proc/net/unix, `adb forward` menunjuk PID itu, dan
       #   daftar target DevTools bisa dibaca. Kalau belum, aplikasi dijalankan ulang lalu dicoba lagi
@@ -292,14 +291,14 @@ jobs:
           STOKY_CDP_REFRESH: bash scripts/emulator-bridge.sh --hanya-jembatan
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_5
           cores: 2
-          ram-size: 3072M
+          ram-size: 2048M
           heap-size: 256M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -verbose -show-kernel
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics -camera-back none -camera-front none -memory 2048 -verbose -show-kernel
           # Catatan: runner ini menjalankan tiap baris `script` sebagai perintah terpisah
           # (`sh -c` per baris), sehingga variabel antar-baris dan blok if/fi multi-baris tidak
           # bertahan. Karena itu seluruh rangkaian tetap satu baris, tetapi isinya kini didelegasikan
