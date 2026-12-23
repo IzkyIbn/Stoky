@@ -1,0 +1,85 @@
+/* Stoky Dark Premium — visual direction inspired by the supplied NOVA reference.
+   Keep existing layout, navigation semantics, and inventory workflows; restyle surfaces only. */
+html[data-theme-effective="dark"]{
+  --bg:#070a0e;--bg-grid:rgba(214,168,79,.035);
+  --surface:#10151c;--surface-2:#151c25;--surface-3:#1b2530;
+  --glass:rgba(13,18,25,.82);--text:#f2f0e9;--text-2:#c2bdaf;--muted:#918c80;
+  --border:rgba(214,168,79,.14);--border-strong:rgba(214,168,79,.28);
+  --shadow-1:0 8px 26px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.035);
+  --shadow-2:0 22px 60px rgba(0,0,0,.52);
+  --v4-hair:rgba(214,168,79,.2);
+}
+html[data-theme-effective="dark"] body{
+  background-color:#070a0e;
+  background-image:radial-gradient(ellipse at 8% 0%,rgba(214,168,79,.105),transparent 32%),radial-gradient(ellipse at 96% 14%,rgba(82,103,117,.12),transparent 30%),linear-gradient(rgba(255,255,255,.012) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.012) 1px,transparent 1px);
+  background-size:auto,auto,44px 44px,44px 44px;
+}
+html[data-theme-effective="dark"] .topbar,
+html[data-theme-effective="dark"] .rail,
+html[data-theme-effective="dark"] .bottom-nav{
+  background:rgba(8,12,17,.9);border-color:rgba(214,168,79,.16);
+  box-shadow:0 12px 36px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.04);
+}
+html[data-theme-effective="dark"] .card:not(.kpi-tile):not(.card-open):not(.search-result-card),
+html[data-theme-effective="dark"] .dash-strip,
+html[data-theme-effective="dark"] .settings-card,
+html[data-theme-effective="dark"] .smart-snapshot,
+html[data-theme-effective="dark"] .health-bar-card,
+html[data-theme-effective="dark"] .modal{
+  background:linear-gradient(145deg,rgba(24,30,38,.86),rgba(11,16,22,.88));
+  border-color:rgba(214,168,79,.16);
+  box-shadow:0 18px 44px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.055);
+}
+html[data-theme-effective="dark"] .dash-strip::before,
+html[data-theme-effective="dark"] .kpi-tile::before{background:linear-gradient(90deg,transparent,#d6a84f,rgba(240,198,107,.2),transparent)}
+html[data-theme-effective="dark"] .kpi-tile{
+  background:linear-gradient(150deg,#171e27,#0e141b);
+  border-color:rgba(214,168,79,.14);
+}
+html[data-theme-effective="dark"] .rail-btn.active,
+html[data-theme-effective="dark"] .m-tab.active{
+  color:#f0c66b;background:linear-gradient(110deg,rgba(214,168,79,.18),rgba(214,168,79,.045));
+  box-shadow:inset 0 0 0 1px rgba(214,168,79,.16),0 0 22px rgba(214,168,79,.08);
+}
+html[data-theme-effective="dark"] .brand-mark,
+html[data-theme-effective="dark"] .settings-profile-icon,
+html[data-theme-effective="dark"] .v-badge{
+  filter:drop-shadow(0 0 10px rgba(214,168,79,.2));
+}
+html[data-theme-effective="dark"] .btn-primary{
+  box-shadow:0 8px 24px rgba(214,168,79,.16),inset 0 1px 0 rgba(255,255,255,.25);
+}
+html[data-theme-effective="dark"] .section-intro{border-color:rgba(214,168,79,.12)}
+html[data-theme-effective="dark"] .section-intro h1,
+html[data-theme-effective="dark"] .dash-title>span:first-child,
+html[data-theme-effective="dark"] .settings-card h2{letter-spacing:-.035em}
+html[data-theme-effective="dark"] input,
+html[data-theme-effective="dark"] select,
+html[data-theme-effective="dark"] textarea{
+  background-color:rgba(4,8,12,.52);border-color:rgba(214,168,79,.18);
+}
+html[data-theme-effective="dark"] :is(button,a,input,select,textarea):focus-visible{
+  outline-color:var(--accent);box-shadow:0 0 0 3px rgba(214,168,79,.2);
+}
+.glass-tuning{margin-top:20px;padding:18px;border:1px solid var(--border);border-radius:18px;background:color-mix(in srgb,var(--surface-2) 72%,transparent)}
+.glass-tuning-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px}
+.glass-tuning-head h3{font-size:16px;margin:3px 0 4px}
+.glass-tuning-head p{font-size:12px;color:var(--muted);max-width:520px}
+.glass-range-label{display:flex;justify-content:space-between;gap:12px;margin:16px 0 8px;font-size:13px;font-weight:700}
+.glass-range-label output{color:var(--accent-strong);font-variant-numeric:tabular-nums}
+.glass-range{width:100%;accent-color:var(--accent);min-height:var(--tap-min);cursor:pointer}
+.glass-range-ends{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;margin-top:-7px}
+.glass-live-preview{position:relative;display:flex;align-items:center;gap:12px;overflow:hidden;margin-top:18px;padding:16px;border:1px solid var(--border-strong);border-radius:15px;background:var(--kaca-permukaan, var(--surface));backdrop-filter:blur(calc(var(--kaca-custom-blur,1) * 12px));-webkit-backdrop-filter:blur(calc(var(--kaca-custom-blur,1) * 12px))}
+.glass-preview-orb{width:38px;height:38px;flex:0 0 38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe7a6,#d6a84f 55%,#7d5315);box-shadow:0 0 24px rgba(214,168,79,.4)}
+.glass-live-preview strong,.glass-live-preview small{display:block}.glass-live-preview strong{font-size:12px}.glass-live-preview small{font-size:10px;color:var(--muted)}
+.glass-preview-chip{margin-left:auto;font-size:9px;letter-spacing:.12em;color:var(--accent-strong)}
+@media(max-width:700px){
+ .glass-tuning{padding:14px}.glass-tuning-head{flex-direction:column}
+ html[data-theme-effective="dark"] .bottom-nav{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+}
+@media(prefers-reduced-motion:no-preference){
+ html[data-theme-effective="dark"] .card,html[data-theme-effective="dark"] .kpi-tile{transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+ html[data-theme-effective="dark"] .kpi-tile:active{transform:scale(.985)}
+}
+@media(prefers-reduced-motion:reduce){.glass-live-preview,.glass-preview-orb{transition:none!important;animation:none!important}}
+@media print{.glass-tuning{display:none!important}}
