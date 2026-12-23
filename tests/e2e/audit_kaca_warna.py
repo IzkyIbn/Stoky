@@ -449,26 +449,23 @@ def sisir():
                       'data-warna=%s manual=%s' % (hasil['warna'], hasil['simpan'].get('manual')), tema)
             periksa_aman(r, hasil, tema, 'biru')
 
-            # Glass Lab: slider harus benar-benar mengubah token runtime dan tersimpan.
-            page.locator('#kacaOpacityInput').evaluate("(e) => { e.value='46'; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }")
-            page.locator('#kacaBlurInput').evaluate("(e) => { e.value='2.4'; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }")
-            page.locator('#kacaSaturasiInput').evaluate("(e) => { e.value='175'; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }")
-            page.wait_for_timeout(180)
-            glass = page.evaluate("""() => ({
-              opacity: getComputedStyle(document.documentElement).getPropertyValue('--kaca-custom-opacity').trim(),
-              blur: getComputedStyle(document.documentElement).getPropertyValue('--kaca-custom-blur').trim(),
-              saturation: getComputedStyle(document.documentElement).getPropertyValue('--kaca-custom-saturation').trim(),
-              enabled: document.documentElement.dataset.kacaCustom,
-              saved: [localStorage.getItem('stoky_glass_v2_opacity'),localStorage.getItem('stoky_glass_v2_blur'),localStorage.getItem('stoky_glass_v2_saturation')]
-            })""")
-            r.periksa('Glass Lab menerapkan opacity blur dan saturasi', glass['enabled']=='true' and glass['opacity']=='46%' and glass['blur']=='2.4' and glass['saturation']=='175%',
-                      'runtime=%s' % glass, tema, 'glass lab')
-            r.periksa('Glass Lab menyimpan semua slider', glass['saved']==['46','2.4','175'],
-                      'localStorage=%s' % glass['saved'], tema, 'glass lab')
-            page.click('#glassTuningResetBtn')
-            page.wait_for_timeout(120)
-            r.periksa('reset Glass Lab memulihkan mode bawaan', page.evaluate("() => !document.documentElement.hasAttribute('data-kaca-custom')"),
-                      'data-kaca-custom=%s' % page.evaluate("() => document.documentElement.dataset.kacaCustom"), tema, 'glass lab')
+            # Papan ketik: panah dan Home harus memindahkan pilihan (roving tabindex).
+            page.focus('#kacaOpacityInput')
+            page.keyboard.press('ArrowDown')
+            page.wait_for_timeout(150)
+            r.periksa('panah bawah pindah ke tingkat berikutnya',
+                      page.evaluate("() => document.activeElement.id") == 'kacaRinganBtn' and
+                      page.evaluate("() => document.documentElement.dataset.kaca") == 'ringan',
+                      'fokus=%s data-kaca=%s' % (page.evaluate("() => document.activeElement.id"), page.evaluate("() => document.documentElement.dataset.kaca")), tema)
+            page.keyboard.press('Home')
+            page.wait_for_timeout(150)
+            r.periksa('tombol Home pindah ke tingkat pertama',
+                      page.evaluate("() => document.activeElement.id") == 'kacaOpacityInput' and
+                      page.evaluate("() => document.documentElement.dataset.kaca") == 'tinggi',
+                      'fokus=%s data-kaca=%s' % (page.evaluate("() => document.activeElement.id"), page.evaluate("() => document.documentElement.dataset.kaca")), tema)
+            hasil = page.evaluate(SKRIP_UKUR)
+            r.periksa('pilihan lewat papan ketik ikut tersimpan', hasil['simpan'].get('kaca') == 'tinggi',
+                      'localStorage=%s' % hasil['simpan'].get('kaca'), tema, 'papan ketik')
 
             # Aturan cetak: kaca hilang, latar jadi pekat.
             page.emulate_media(media='print')
