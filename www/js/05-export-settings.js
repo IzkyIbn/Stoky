@@ -255,6 +255,21 @@
         } catch (err) { console.error(err); toast('Backup gagal disimpan. Coba lagi.'); }
         finally { backupBusy = false; }
       };
+      const persistRestoredBackup = (parsed) => {
+        if (parsed.storeName) applyStoreName(parsed.storeName, { persist: false });
+        if (parsed.stockSettings) stockSettings = parsed.stockSettings;
+        items = parsed.items; cart = [];
+        if (!save(true)) {
+          renderAll({ skipSave: true });
+          toast('Backup dimuat sementara, tetapi belum berhasil disimpan. Jangan tutup aplikasi; kosongkan ruang lalu pulihkan lagi.');
+          return false;
+        }
+        storageRecoveryRequired = false;
+        renderAll({ skipSave: true });
+        addLog(`Restore JSON (${items.length} barang)`, 'BACKUP');
+        toast(`Restore berhasil: ${items.length} barang`);
+        return true;
+      };
       $('restoreJsonInput').onchange = (e) => {
         const input = e.target, f = input.files && input.files[0]; if (!f) return;
         const reset = () => { try { input.value = ''; } catch (_) {} };
@@ -268,10 +283,7 @@
           reset();
           const extra = (parsed.skipped ? ` ${parsed.skipped} baris tanpa nama dilewati.` : '') + (parsed.newerSchema ? ' File dibuat oleh versi aplikasi yang lebih baru.' : '');
           openConfirm('Pulihkan Backup?', `Stok saat ini (${items.length} barang) akan DIGANTI dengan ${parsed.items.length} barang dari file backup${parsed.storeName ? ` "${parsed.storeName}"` : ''}.${extra} Log aktivitas tidak berubah. Lanjutkan?`, () => {
-            if (parsed.storeName) applyStoreName(parsed.storeName);
-            if (parsed.stockSettings) stockSettings = parsed.stockSettings;
-            items = parsed.items; cart = [];
-            renderAll(); addLog(`Restore JSON (${items.length} barang)`, 'BACKUP'); toast(`Restore berhasil: ${items.length} barang`);
+            persistRestoredBackup(parsed);
           });
         };
         r.readAsText(f);
