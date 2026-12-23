@@ -39,11 +39,22 @@ mulai_diagnostik_host() {
     echo "waktu: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "--- memory ---"
     free -h 2>&1 || true
-    echo "--- cgroup memory ---"
-    for f in /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.events; do
+    echo "--- cgroup v2 memory ---"
+    for f in /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.events; do
       echo "### $f"
       cat "$f" 2>&1 || true
     done
+    echo "--- cgroup identity ---"
+    cat /proc/self/cgroup 2>&1 || true
+    mount 2>&1 | grep -E 'cgroup|memory' || true
+    echo "--- cgroup v1 memory counters ---"
+    for f in /sys/fs/cgroup/memory/memory.limit_in_bytes /sys/fs/cgroup/memory/memory.usage_in_bytes /sys/fs/cgroup/memory/memory.max_usage_in_bytes /sys/fs/cgroup/memory/memory.failcnt /sys/fs/cgroup/memory/memory.oom_control; do
+      echo "### $f"
+      cat "$f" 2>&1 || true
+    done
+    echo "--- process limits ---"
+    ulimit -a 2>&1 || true
+
     echo "--- emulator crashpad files ---"
     find /tmp/android-runner -maxdepth 4 -type f -print 2>&1 | head -n 120 || true
     echo "--- emulator process ---"
