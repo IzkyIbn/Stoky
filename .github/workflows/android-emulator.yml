@@ -295,11 +295,11 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_5
-          cores: 4
-          ram-size: 4096M
+          cores: 2
+          ram-size: 3072M
           heap-size: 256M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -verbose -show-kernel
           # Catatan: runner ini menjalankan tiap baris `script` sebagai perintah terpisah
           # (`sh -c` per baris), sehingga variabel antar-baris dan blok if/fi multi-baris tidak
           # bertahan. Karena itu seluruh rangkaian tetap satu baris, tetapi isinya kini didelegasikan
