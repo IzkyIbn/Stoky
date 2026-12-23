@@ -252,7 +252,7 @@ html[data-warna="emas"][data-theme="dark"],html[data-warna="emas"][data-theme-ef
   --accent-contrast:#171208;
   --btn-primary-bg:linear-gradient(115deg,#f6d98e,#e2b957 58%,#b98731);
   --btn-primary-bg-hover:linear-gradient(115deg,#ffe4a2,#edc66c 58%,#c9973e);
-  --btn-primary-fg:#171208;
+  --btn-primary-fg:#08111e;
   --warna-contoh:#f0c66b;
 }
 /* Kustomisasi glass runtime: slider opacity (persen) dan blur (pengali). */
