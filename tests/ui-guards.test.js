@@ -125,8 +125,10 @@ const blok = (sel) => {
     assert.match(jalankanEmulator, /diagnostik-runner-akhir\.txt/);
     assert.match(jalankanEmulator, /memory\.events/);
     assert.match(jalankanEmulator, /emulator-crash/);
-    assert.match(workflowEmulator, /ram-size: 3072M/);
+    assert.match(workflowEmulator, /ram-size: 2048M/);
     assert.match(workflowEmulator, /cores: 2/);
+    assert.match(workflowEmulator, /target: default/);
+    assert.match(workflowEmulator, /-memory 2048/);
     assert.match(jembatan, /webview_devtools_remote_\$\{1\}/);
     assert.match(jembatan, /--hanya-jembatan/);
     assert.match(jalankanEmulator, /"galat_transport": true/);
@@ -179,7 +181,7 @@ const blok = (sel) => {
     const tahap = workflowEmulator.split('uji-emulator:')[1].split('ringkas:')[0];
     assert.match(jalankanEmulator, /"galat_transport": true/);
     assert.match(jalankanEmulator, /percobaan 1/);
-    assert.match(tahap, /ram-size: 3072M/);
+    assert.match(tahap, /ram-size: 2048M/);
     assert.match(jembatan, /pm disable-user --user 0 com\.google\.android\.gms/);
     // Pemeriksaan kesiapan jembatan: boot selesai, soket PID yang benar, forward, daftar target.
     for (const syarat of [/sys\.boot_completed/, /webview_devtools_remote_\$\{1\}/,
