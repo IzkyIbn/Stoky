@@ -245,8 +245,8 @@ export const periksaTampilanV4 = (opsi = {}) => {
     kelasHilang.length === 0, kelasHilang.join(', '));
 
   // 10. Pilihan awal tetap aman, tanpa kunci rahasia.
-  periksa('pilihan awal tampilan di index.html tetap sedang + biru + ikut sistem',
-    /<html[^>]*data-theme="system"[^>]*data-kaca="sedang"[^>]*data-warna="biru"/.test(html)
+  periksa('pilihan awal tampilan di index.html tetap sedang + emas + ikut sistem',
+    /<html[^>]*data-theme="system"[^>]*data-kaca="sedang"[^>]*data-warna="emas"/.test(html)
       || /<html[^>]*data-kaca="sedang"[^>]*data-warna="biru"/.test(html),
     'pilihan awal kaca/warna/tema tidak sesuai');
   periksa('lapisan v4 tidak menyimpan kunci rahasia',

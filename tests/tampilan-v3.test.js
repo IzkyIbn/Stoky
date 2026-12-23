@@ -34,7 +34,7 @@ const SKALA_KACA = { tinggi: '1.5', sedang: '1', ringan: '.5', mati: '0' };
 const BURAM_MAIN = ['18px', '16px', '22px'];
 const KELAS_PERMUKAAN = ['.topbar', '.rail', '.bottom-nav', '.card', '.kpi-tile', '.smart-metric', '.smart-health'];
 const JAJAR = ['tinggi', 'sedang', 'ringan', 'mati'];
-const WARNA_PRESET = ['biru', 'teal', 'ungu', 'hijau'];
+const WARNA_PRESET = ['emas', 'biru', 'teal', 'ungu', 'hijau'];
 const CONTOH_MANUAL = [];
 for (let h = 0; h < 360; h += 30) CONTOH_MANUAL.push('hsl-' + h);
 CONTOH_MANUAL.push('#000000', '#ffffff', '#ffcc00', '#777777', '#00b8ff', '#7f007f');
@@ -127,7 +127,7 @@ test('lapisan gaya v3 dimuat sesudah v2 dan skripnya dimuat sesudah pengaturan e
   const skripEkspor = html.indexOf('js/05-export-settings.js');
   const skripV3 = html.indexOf('js/05a-tampilan-v3.js');
   assert.ok(skripEkspor > -1 && skripV3 > skripEkspor, 'skrip v3 wajib dimuat sesudah 05-export-settings.js');
-  assert.match(html, /<html[^>]*data-kaca="sedang"[^>]*data-warna="biru"/, 'pilihan awal kaca sedang + aksen biru wajib ditulis di <html>');
+  assert.match(html, /<html[^>]*data-kaca="sedang"[^>]*data-warna="emas"/, 'pilihan awal kaca sedang + aksen emas wajib ditulis di <html>');
 });
 
 test('setiap tingkat kaca mengubah alpha dan skala kekuatan buram', () => {
@@ -249,11 +249,11 @@ test('pilihan lokal yang sah dipakai saat aplikasi dibuka', () => {
 });
 
 test('nilai simpanan yang rusak diabaikan dan tidak menulis apa pun', () => {
-  const ruang = buatRuang({ stok_hp_v4_tampilan_kaca: 'neon', stok_hp_v4_tampilan_warna: 'emas', stok_hp_v4_tampilan_warna_manual: 'biru' });
+  const ruang = buatRuang({ stok_hp_v4_tampilan_kaca: 'neon', stok_hp_v4_tampilan_warna: 'neon', stok_hp_v4_tampilan_warna_manual: 'biru' });
   jalankanV3(ruang);
   const html3 = ruang.document.documentElement;
   assert.equal(html3.getAttribute('data-kaca'), 'sedang', 'nilai kaca tidak dikenal wajib kembali ke bawaan');
-  assert.equal(html3.getAttribute('data-warna'), 'biru', 'nilai warna tidak dikenal wajib kembali ke bawaan');
+  assert.equal(html3.getAttribute('data-warna'), 'emas', 'nilai warna tidak dikenal wajib kembali ke aksen emas bawaan');
   assert.equal(ruang.simpul.papanWarnaManual, undefined, 'papan warna manual tidak boleh ditulis untuk warna bawaan');
 });
 
@@ -276,7 +276,7 @@ test('nilai warna yang bukan heks ditolak tanpa mengubah pilihan', () => {
   jalankanV3(ruang);
   ruang.simpul.warnaManualInput.value = 'biru laut';
   ruang.simpul.warnaManualInput._h.change();
-  assert.equal(ruang.document.documentElement.getAttribute('data-warna'), 'biru', 'pilihan tidak boleh berubah karena masukan tidak sah');
+  assert.equal(ruang.document.documentElement.getAttribute('data-warna'), 'emas', 'pilihan tidak boleh berubah karena masukan tidak sah');
   assert.equal(ruang.simpanan.get('stok_hp_v4_tampilan_warna'), undefined, 'tidak ada simpanan baru untuk masukan tidak sah');
 });
 

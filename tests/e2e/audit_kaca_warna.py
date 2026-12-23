@@ -43,7 +43,7 @@ UKURAN = (393, 851)
 ARTIFACT = os.environ.get('STOKY_AUDIT_DIR', 'artifacts/audit-kaca-warna')
 
 TINGKAT = ['tinggi', 'sedang', 'ringan', 'mati']
-AKSEN = ['biru', 'teal', 'ungu', 'hijau']
+AKSEN = ['emas', 'biru', 'teal', 'ungu', 'hijau']
 SKALA_HARAP = {'tinggi': 1.5, 'sedang': 1.0, 'ringan': 0.5, 'mati': 0.0}
 ALFA_HARAP = {'tinggi': 0.72, 'sedang': 0.8, 'ringan': 0.92, 'mati': 1.0}
 # Rel samping dan bilah bawah memakai kepekatan kaca yang lebih pekat (token --frost-strong).
@@ -51,7 +51,7 @@ ALFA_KUAT_HARAP = {'tinggi': 0.88, 'sedang': 0.94, 'ringan': 0.98, 'mati': 1.0}
 # Kekuatan buram milik main yang dipakai sebagai dasar: kepala 18px, rel 16px, bilah bawah 22px.
 BURAM_MAIN = {'kepala': 18.0, 'bawah': 22.0}
 TOMBOL_ID = {'tinggi': 'kacaTinggiBtn', 'sedang': 'kacaSedangBtn', 'ringan': 'kacaRinganBtn', 'mati': 'kacaMatiBtn'}
-AKSEN_ID = {'biru': 'warnaBiruBtn', 'teal': 'warnaTealBtn', 'ungu': 'warnaUnguBtn', 'hijau': 'warnaHijauBtn'}
+AKSEN_ID = {'emas': 'warnaEmasBtn', 'biru': 'warnaBiruBtn', 'teal': 'warnaTealBtn', 'ungu': 'warnaUnguBtn', 'hijau': 'warnaHijauBtn'}
 AMBN_AKSEN_PERMUKAAN = 5.2      # aksen sebagai warna teks di atas permukaan tema
 AMBN_AKSEN_KACA = 4.5            # aksen di atas permukaan kaca (bagian latar ikut terlihat)
 AMBN_KUAT = {'light': 5.6, 'dark': 6.8}
@@ -59,8 +59,8 @@ AMBN_KUAT_LUNAK = 4.5
 AMBN_GRADASI = 4.5            # tiap titik gradasi tombol utama harus terbaca (WCAG AA teks normal)
 AMBN_GRADASI_MANUAL = 4.6     # warna manual dijanjikan lebih tinggi oleh perhitungan di skrip aplikasi
 AKSEN_HARAP = {
-    'light': {'biru': heks('3557d8'), 'teal': heks('0b6c86'), 'ungu': heks('6b3fd2'), 'hijau': heks('0d7250')},
-    'dark': {'biru': heks('7792ff'), 'teal': heks('4bd3df'), 'ungu': heks('b99bff'), 'hijau': heks('5fd6a0')},
+    'light': {'emas': heks('8a5b00'), 'biru': heks('3557d8'), 'teal': heks('0b6c86'), 'ungu': heks('6b3fd2'), 'hijau': heks('0d7250')},
+    'dark': {'emas': heks('f0c66b'), 'biru': heks('7792ff'), 'teal': heks('4bd3df'), 'ungu': heks('b99bff'), 'hijau': heks('5fd6a0')},
 }
 # Warna manual kuning terang ('ffcc00') sengaja dipakai: hasilnya harus digeser agar tetap terbaca.
 MANUAL_UJI = heks('ffcc00')
@@ -364,7 +364,7 @@ def sisir():
                       'data-theme-effective=%s (harap %s)' % (awal['tema'], tema), tema, 'tema')
             r.ringkas.setdefault(tema, {})['awal'] = {'kaca': awal['kaca'], 'warna': awal['warna']}
             r.periksa('pilihan bawaan kaca sedang', awal['kaca'] == 'sedang', 'data-kaca=%s' % awal['kaca'], tema)
-            r.periksa('pilihan bawaan warna biru', awal['warna'] == 'biru', 'data-warna=%s' % awal['warna'], tema)
+            r.periksa('pilihan bawaan warna emas', awal['warna'] == 'emas', 'data-warna=%s' % awal['warna'], tema)
             periksa_aman(r, awal, tema, 'bawaan')
             periksa_tombol_asli(r, awal, tema, 'bawaan')
             periksa_radio(r, awal, tema)

@@ -155,10 +155,10 @@ test('kelas yang dipakai neo-v4 ada di sumber aplikasi', () => {
   assert.deepStrictEqual(hilang, [], 'kelas tanpa sumber: ' + hilang.join(', '));
 });
 
-test('pilihan awal tampilan tetap aman (ikut sistem, kaca sedang, biru)', () => {
+test('pilihan awal tampilan tetap aman (ikut sistem, kaca sedang, emas)', () => {
   assert.ok(/<html[^>]*data-theme="system"/.test(html), 'data-theme awal tidak mengikuti sistem');
   assert.ok(/<html[^>]*data-kaca="sedang"/.test(html), 'data-kaca awal bukan sedang');
-  assert.ok(/<html[^>]*data-warna="biru"/.test(html), 'data-warna awal bukan biru');
+  assert.ok(/<html[^>]*data-warna="emas"/.test(html), 'data-warna awal bukan emas');
   const kunci = [css4].filter((s) => /(token|apikey|api_key|secret|password)\s*[:=]\s*['"][^'"]{8,}/i.test(s));
   assert.deepStrictEqual(kunci, [], 'ada nilai rahasia tertulis di lapisan v4');
 });
