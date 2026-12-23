@@ -13,8 +13,10 @@
   const a=clamp(opacity.value,30,98),b=clamp(blur.value,0,3),s=clamp(saturation.value,50,200),t=validHex(tint.value)?tint.value.toLowerCase():'#d6a84f';
   opacity.value=String(a);blur.value=String(b);saturation.value=String(s);tint.value=t;
   root.setAttribute('data-kaca','sedang');root.setAttribute('data-kaca-custom','true');
-  root.style.setProperty('--kaca-custom-opacity',a+'%');root.style.setProperty('--kaca-custom-alpha',String(a/100));
-  root.style.setProperty('--kaca-custom-blur',String(b));root.style.setProperty('--kaca-custom-saturation',s+'%');root.style.setProperty('--kaca-custom-tint',t);
+  if(root.style){
+   root.style.setProperty('--kaca-custom-opacity',a+'%');root.style.setProperty('--kaca-custom-alpha',String(a/100));
+   root.style.setProperty('--kaca-custom-blur',String(b));root.style.setProperty('--kaca-custom-saturation',s+'%');root.style.setProperty('--kaca-custom-tint',t);
+  }
   out('kacaOpacityValue',a+'%');out('kacaBlurValue',b.toFixed(1)+'×');out('kacaSaturasiValue',s+'%');out('kacaTintValue',t.toUpperCase());out('glassPreviewStatus',a+'% · '+b.toFixed(1)+'×');
   if(persist){save(KEYS.opacity,a);save(KEYS.blur,b);save(KEYS.saturation,s);save(KEYS.tint,t);}
  };
@@ -31,12 +33,12 @@
  if(reset)reset.addEventListener('click',()=>{
   Object.values(KEYS).forEach(remove);opacity.value='82';blur.value='1';saturation.value='120';tint.value='#d6a84f';
   apply(false);root.removeAttribute('data-kaca-custom');
-  ['--kaca-custom-opacity','--kaca-custom-alpha','--kaca-custom-blur','--kaca-custom-saturation','--kaca-custom-tint'].forEach(k=>root.style.removeProperty(k));
+  if(root.style)['--kaca-custom-opacity','--kaca-custom-alpha','--kaca-custom-blur','--kaca-custom-saturation','--kaca-custom-tint'].forEach(k=>root.style.removeProperty(k));
   root.setAttribute('data-kaca','sedang');save('stok_hp_v4_tampilan_kaca','sedang');
  });
  document.querySelectorAll('#kacaOptions [data-kaca-opsi]').forEach(button=>button.addEventListener('click',()=>{
   Object.values(KEYS).forEach(remove);root.removeAttribute('data-kaca-custom');
-  ['--kaca-custom-opacity','--kaca-custom-alpha','--kaca-custom-blur','--kaca-custom-saturation','--kaca-custom-tint'].forEach(k=>root.style.removeProperty(k));
+  if(root.style)['--kaca-custom-opacity','--kaca-custom-alpha','--kaca-custom-blur','--kaca-custom-saturation','--kaca-custom-tint'].forEach(k=>root.style.removeProperty(k));
  }));
  const color=$('warnaManualInput'),hex=$('warnaManualHex');
  if(color&&hex){
