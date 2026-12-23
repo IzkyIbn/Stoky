@@ -406,8 +406,10 @@ def jalankan(klien, versi, halaman_url):
         try:
             klien.klik(selector_chip, cek=cek_chip, ulang=3)
         except Exception as e:
+            aktif_gagal = ev("[...document.querySelectorAll('#viewSearch .filter-option.active')].map(b => b.textContent.trim())")
+            jejak_gagal = ev("window.__jejakChip")
             ok(f"ketukan pertama pada chip '{chip['teks']}' langsung mengaktifkannya", False,
-               f"sebelum={chip['aktif']} sesudah={ev(\"[...document.querySelectorAll('#viewSearch .filter-option.active')].map(b => b.textContent.trim())\")} peristiwa={ev('window.__jejakChip')} galat={e}")
+               f"sebelum={chip['aktif']} sesudah={aktif_gagal} peristiwa={jejak_gagal} galat={e}")
         else:
             aktif = ev("[...document.querySelectorAll('#viewSearch .filter-option.active')].map(b => b.textContent.trim())")
             jejak = ev("window.__jejakChip")
