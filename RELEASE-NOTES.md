@@ -1,5 +1,11 @@
 # Stoky 1.7 — tampilan modern & nyaman di HP
 
+## Perlindungan data lokal Android (Sprint 4)
+
+- Android Auto Backup dinonaktifkan (`android:allowBackup="false"`); aturan ekstraksi juga mengecualikan data aplikasi dari cloud backup dan transfer perangkat-ke-perangkat, sedangkan aturan full backup mencakup Android versi lama.
+- Pemindahan data antarperangkat tetap melalui fitur Backup/Restore JSON yang dipicu pengguna.
+- Perubahan ini tidak menghapus data aplikasi yang sudah ada; ekspor backup JSON sebelum mengganti perangkat atau memasang ulang aplikasi.
+
 - Android package: `com.stoky.kyy`
 - Launcher label: `Stoky`
 - Version: `1.7`. Nomor dasar ada di `android/version.properties`; workflow rilis menulis `versionCode` `100006 + nomor run` dan `versionName` `1.7.<nomor-run>.<percobaan>` ke berkas itu sebelum build.
