@@ -11,4 +11,8 @@ const checks=[
 ['color lab mendukung HEX dan preset',/colorPickerHex/.test(html)&&/data-color-preset/.test(html)&&/hslToHex/.test(picker)],
 ['teks responsif dan list containment',/overflow-wrap:anywhere/.test(css)&&/content-visibility:auto/.test(css)],
 ['blur item list dimatikan untuk performa',/\.folder-item[^{}]*\{[^}]*backdrop-filter:none/.test(css)&&/\.folder-group[^{}]*\{[^}]*backdrop-filter:none/.test(css)],
-['color picker tidak memfokuskan input HEX saat dibuka',picker.includes('closeButton.focus(')&&!picker.includes('hex.focus(')],\n['kasir memiliki intro dan workspace terpisah',/cart-intro/.test(html)&&/cart-composer/.test(html)&&/cart-summary/.test(html)],\n['pencarian memakai workspace modern',/search-workspace/.test(html)&&/tap-filter-group/.test(css8)],\n['filter sentuh minimal 44px',css8.includes('.filter-option{flex:0 0 auto;min-height:44px')],\n['navigasi kaca memakai blur ringan',css8.includes('.bottom-nav{backdrop-filter:blur(14px)')]];let fail=0;for(const [n,ok] of checks){console.log((ok?'✓ ':'✗ ')+n);if(!ok)fail++}console.log((checks.length-fail)+' lulus, '+fail+' gagal');process.exit(fail?1:0);
+['color picker tidak memfokuskan input HEX saat dibuka',picker.includes('closeButton.focus(')&&!picker.includes('hex.focus(')],
+['kasir memiliki intro dan workspace terpisah',/cart-intro/.test(html)&&/cart-composer/.test(html)&&/cart-summary/.test(html)],
+['pencarian memakai workspace modern',/search-workspace/.test(html)&&/tap-filter-group/.test(css8)],
+['filter sentuh minimal 44px',css8.includes('.filter-option{flex:0 0 auto;min-height:44px')],
+['navigasi kaca memakai blur ringan',css8.includes('.bottom-nav{backdrop-filter:blur(14px)')]];let fail=0;for(const [n,ok] of checks){console.log((ok?'✓ ':'✗ ')+n);if(!ok)fail++}console.log((checks.length-fail)+' lulus, '+fail+' gagal');process.exit(fail?1:0);
