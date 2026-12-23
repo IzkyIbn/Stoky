@@ -54,7 +54,7 @@
           if (err && err.name === 'AbortError') {
             throw new AiNetworkError(`Permintaan AI melewati batas ${Math.round(AI_REQUEST_TIMEOUT_MS / 1000)} detik. Periksa koneksi lalu coba lagi.`);
           }
-          if (err instanceof TypeError) throw new AiNetworkError('Tidak dapat menghubungi layanan AI. Periksa koneksi internet.');
+          if (err && (err.name === 'TypeError' || err instanceof TypeError)) throw new AiNetworkError('Tidak dapat menghubungi layanan AI. Periksa koneksi internet.');
           throw err;
         } finally {
           clearTimeout(timeoutId);
