@@ -2,7 +2,7 @@
 
 ## Perlindungan data lokal Android (Sprint 4)
 
-- Android Auto Backup dinonaktifkan (`android:allowBackup="false"`) agar basis data stok yang disimpan WebView tidak ikut tersalin otomatis ke akun/cloud perangkat tanpa kontrol eksplisit pengguna.
+- Android Auto Backup dinonaktifkan (`android:allowBackup="false"`); `dataExtractionRules` juga mengecualikan data aplikasi dari cloud backup dan transfer perangkat-ke-perangkat, sedangkan `fullBackupContent` mencakup Android versi lama.
 - Pemindahan data antarperangkat tetap melalui fitur Backup/Restore JSON yang dipicu pengguna dan dapat disimpan ke lokasi pilihannya.
 - Perubahan ini tidak menghapus data aplikasi yang sudah ada; uninstall aplikasi tetap dapat menghapus data lokal, jadi ekspor backup JSON sebelum mengganti perangkat atau memasang ulang.
 
