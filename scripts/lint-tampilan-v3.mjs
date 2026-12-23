@@ -31,13 +31,14 @@ const BURAM_MAIN = { topbar: '18px', rail: '16px', bottomNav: '22px' };
 const KELAS_PERMUKAAN = ['.topbar', '.rail', '.bottom-nav', '.card', '.kpi-tile', '.smart-metric', '.smart-health'];
 const TINGKAT_BAWAAN = 'sedang';
 const WARNA = [
+  { nama: 'emas', terang: '#8a5b00', gelap: '#f0c66b' },
   { nama: 'biru', terang: '#3557d8', gelap: '#7792ff' },
   { nama: 'teal', terang: '#0b6c86', gelap: '#4bd3df' },
   { nama: 'ungu', terang: '#6b3fd2', gelap: '#b99bff' },
   { nama: 'hijau', terang: '#0d7250', gelap: '#5fd6a0' },
 ];
 const KACA_ID = ['kacaTinggiBtn', 'kacaSedangBtn', 'kacaRinganBtn', 'kacaMatiBtn'];
-const WARNA_ID = ['warnaBiruBtn', 'warnaTealBtn', 'warnaUnguBtn', 'warnaHijauBtn'];
+const WARNA_ID = ['warnaEmasBtn', 'warnaBiruBtn', 'warnaTealBtn', 'warnaUnguBtn', 'warnaHijauBtn'];
 
 const blokIsi = (css, awal) => {
   const i = css.indexOf(awal);
@@ -166,7 +167,7 @@ export const periksaTampilanV3 = (opsi = {}) => {
   periksa('lapisan neo-v3 dimuat sesudah neo-v2', posisiV3 > posisiV2 && posisiV2 > posisiStyles,
     `styles=${posisiStyles} v2=${posisiV2} v3=${posisiV3}`);
   periksa('pilihan awal kaca dan warna aman di index.html',
-    /<html[^>]*data-kaca="sedang"/.test(html) && /<html[^>]*data-warna="biru"/.test(html), 'data-kaca/data-warna awal tidak ada');
+    /<html[^>]*data-kaca="sedang"/.test(html) && /<html[^>]*data-warna="emas"/.test(html), 'data-kaca/data-warna awal tidak ada');
   const idWajib = ['kacaOptions', 'warnaOptions', 'warnaManualInput', 'warnaManualTerapkanBtn', 'warnaManualResetBtn', 'warnaManualStatus', 'ocrAwanToggle', 'ocrAwanStatus', ...KACA_ID, ...WARNA_ID];
   const idHilang = idWajib.filter((id) => !html.includes(`id="${id}"`));
   periksa('semua id pengaturan kaca & warna ada di index.html', idHilang.length === 0, idHilang.join(', '));
