@@ -26,3 +26,12 @@ html[data-kaca-custom=true] .topbar,html[data-kaca-custom=true] .rail,html[data-
 @media(max-width:600px){.glass-studio-hero{grid-template-columns:42px minmax(0,1fr);gap:10px}.glass-studio-mark{width:40px;height:40px;border-radius:13px}.glass-studio-hero>.btn{grid-column:2;justify-self:start}.glass-material-layout{grid-template-columns:minmax(0,1fr)}.glass-live-panel{min-height:300px}.glass-tint-presets{gap:3px}.glass-tint-swatch{padding:6px 1px}.glass-tint-swatch>span{max-width:36px;border-radius:11px}.glass-tint-swatch small{font-size:8px}.glass-control-block{padding:13px}.glass-tint-custom{grid-template-columns:minmax(0,1fr) minmax(105px,.5fr)}.suggest-hero{padding:20px;gap:10px}.suggest-hero-copy h1{font-size:29px}.suggest-dashboard-link{padding:0 10px;font-size:9px}.suggest-hero-orbit{right:-8%;opacity:.3}.suggest-overview{gap:7px}.suggest-overview-card{gap:7px;padding:10px}.suggest-overview-icon{width:30px;height:30px;flex-basis:30px;font-size:16px}.suggest-overview-card small{font-size:7px}.suggest-overview-card strong{font-size:18px}.suggest-intel-note{padding:12px}.suggest-category-nav a{min-height:38px;padding:0 11px;font-size:9px}.suggest-group-modern{padding:13px;border-radius:19px}.suggest-group-modern .suggestion-grid{grid-template-columns:minmax(0,1fr)}.suggest-card-modern{padding:13px}.suggest-device-hero h3{font-size:16px}.suggest-part-highlight{align-items:flex-start;flex-direction:column}.suggest-part-highlight code{max-width:100%;text-align:left}.suggest-model-chip{align-items:flex-start;flex-direction:column;gap:4px}.suggest-model-chip code{max-width:100%;text-align:left}.suggest-stock-row{align-items:flex-start;flex-direction:column;gap:3px}.suggest-stock-row span{text-align:left}.suggest-card-foot{align-items:flex-start;flex-direction:column}.suggest-card-modern .suggest-save-btn{width:100%}}
 @media(min-width:850px){.suggest-card-modern{padding:18px}.suggest-group-modern .suggestion-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.glass-tint-swatch>span{transition:none}.suggest-hero-orbit{display:none}}
+
+/* Accessibility refinement: minimum touch targets and explicit preview contrast. */
+.suggest-category-nav a{min-height:44px}
+.suggest-card-modern .suggest-save-btn{min-height:44px}
+.suggest-note-icon{background-color:#874900;color:#fff}
+.glass-live-panel{background-color:#0c1422}
+.glass-live-window{background-color:#111c2c}
+.glass-live-window-top{background-color:#0c1422}
+.glass-live-window-body{background-color:#111c2c}
