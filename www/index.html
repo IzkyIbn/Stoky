@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="css/neo-v5.css">
   <link rel="stylesheet" href="css/neo-v6.css">
   <link rel="stylesheet" href="css/neo-v7.css">
+  <link rel="stylesheet" href="css/neo-v8.css">
 </head>
 <body>
 
@@ -167,7 +168,7 @@
           <div><span class="eyebrow">PENCARIAN TERARAH</span><h1>Cari sparepart</h1><p>Temukan barang dari nama, SKU, merek, kompatibilitas, atau catatan.</p></div>
           <button class="btn btn-soft" type="button" data-view="viewStock">Buka Stok</button>
         </div>
-        <div class="card-open pad">
+        <div class="card-open pad search-workspace">
           <div class="search-wrap" id="invSearchWrap">
             <div class="search-pill">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--muted)"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -279,9 +280,10 @@
           <div id="emptyState" class="empty hidden">Belum ada barang yang cocok.</div>
         </div>
       </section>
-      <section id="viewCart" class="view">
+      <section id="viewCart" class="view" aria-label="Kasir dan restock">
+        <div class="section-intro cart-intro"><div><span class="eyebrow">POINT OF SALE</span><h1>Kasir &amp; Restock</h1><p>Susun barang, periksa ringkasan, lalu proses transaksi dengan cepat.</p></div></div>
         <div class="cart-grid">
-          <div class="card-open pad" style="display:flex;flex-direction:column;gap:12px">
+          <div class="card-open pad cart-composer" style="display:flex;flex-direction:column;gap:12px">
             <div class="mode-switch">
               <button id="modeOutBtn" class="mode-btn active out" type="button">Keluar / Jual</button>
               <button id="modeInBtn" class="mode-btn in" type="button">Masuk / Restock</button>
@@ -300,7 +302,7 @@
             <div id="cartEmpty" class="empty" style="padding:20px 8px">Antrean transaksi kosong.</div>
           </div>
 
-          <div class="card pad" style="display:flex;flex-direction:column;gap:6px">
+          <div class="card pad cart-summary" style="display:flex;flex-direction:column;gap:6px">
             <h2 style="font-size:15px;font-weight:700;margin-bottom:4px">Ringkasan Antrean</h2>
             <div class="sum-line"><span>Mode</span><strong id="sumMode">Keluar / Jual</strong></div>
             <div class="sum-line"><span>Item</span><span id="sumQty" class="num">0 item (0 pcs)</span></div>
