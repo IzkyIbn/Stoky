@@ -235,6 +235,31 @@ const blok = (sel) => {
     assert.equal((mainNative.match(/{/g) || []).length, (mainNative.match(/}/g) || []).length);
   });
 
+  console.log('\nPerlindungan data lokal Android');
+  await test('Android tidak memasukkan data stok lokal ke Auto Backup sistem', () => {
+    const xml = read('android/app/src/main/AndroidManifest.xml');
+    assert.match(xml, /android:allowBackup="false"/,
+      'data stok WebView tidak boleh ikut Auto Backup Android tanpa kontrol pemilik');
+    assert.match(xml, /android:fullBackupContent="@xml\/backup_rules"/);
+    assert.match(xml, /android:dataExtractionRules="@xml\/data_extraction_rules"/);
+    assert.doesNotMatch(xml, /android:allowBackup="true"/);
+    const rules = read('android-native/res/xml/data_extraction_rules.xml');
+    const appRules = read('android/app/src/main/res/xml/data_extraction_rules.xml');
+    assert.equal(rules, appRules, 'aturan backup native dan Android harus identik');
+    assert.match(rules, /<cloud-backup>[\s\S]*<exclude domain="root" path="\."\s*\/>[\s\S]*<\/cloud-backup>/);
+    assert.match(rules, /<device-transfer>[\s\S]*<exclude domain="root" path="\."\s*\/>[\s\S]*<\/device-transfer>/);
+    const legacyRules = read('android-native/res/xml/backup_rules.xml');
+    assert.equal(legacyRules, read('android/app/src/main/res/xml/backup_rules.xml'));
+    const releaseWorkflow = read('.github/workflows/build-apk.yml');
+    assert.match(releaseWorkflow, /android:allowBackup="false"/,
+      'pipeline release wajib menolak manifest yang mengaktifkan Auto Backup');
+    assert.match(releaseWorkflow, /data_extraction_rules\.xml/);
+    assert.match(releaseWorkflow, /backup_rules\.xml/);
+    const notes = read('RELEASE-NOTES.md');
+    assert.match(notes, /backup JSON manual|Backup JSON manual|backup\/restore JSON/i,
+      'jalur pemindahan data yang didukung harus tetap berupa backup/restore JSON yang dipicu pengguna');
+  });
+
   console.log('\nDaftar Stok gaya folder & kolom angka otomatis');
   await test('tab Stok punya tombol Folder/Tabel, wadah folder, dan penanda baris yang sama di kedua tampilan', () => {
     const html = read('www/index.html');
