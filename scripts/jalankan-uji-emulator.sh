@@ -39,6 +39,13 @@ mulai_diagnostik_host() {
     echo "waktu: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "--- memory ---"
     free -h 2>&1 || true
+    echo "--- cgroup memory ---"
+    for f in /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.events; do
+      echo "### $f"
+      cat "$f" 2>&1 || true
+    done
+    echo "--- emulator crashpad files ---"
+    find /tmp/android-runner -maxdepth 4 -type f -printf '%p %s bytes\\n' 2>&1 | head -n 120 || true
     echo "--- emulator process ---"
     ps -eo pid,comm,rss,args 2>&1 | grep -E '[q]emu-system|[e]mulator' || true
     echo "--- adb devices -l ---"
@@ -65,6 +72,12 @@ kumpulkan_bukti() {
     echo "--- adb get-state ---"
     adb_batas 10 get-state 2>&1 || true
   } >"$DIR_BUKTI/diagnostik-runner-akhir.txt"
+  for d in /tmp/android-runner/emu-crash-*; do
+    if [ -d "$d" ]; then
+      mkdir -p "$DIR_BUKTI/emulator-crash"
+      find "$d" -type f -size -20M -exec cp --parents {} "$DIR_BUKTI/emulator-crash" \\; 2>/dev/null || true
+    fi
+  done
   adb_batas 20 exec-out screencap -p >"$DIR_BUKTI/layar-akhir.png" 2>/dev/null || true
   adb_batas 30 logcat -d >"$DIR_BUKTI/logcat.txt" 2>/dev/null || true
   adb_batas 20 shell dumpsys activity activities >"$DIR_BUKTI/aktivitas.txt" 2>/dev/null || true
