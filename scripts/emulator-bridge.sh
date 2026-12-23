@@ -3,12 +3,12 @@
 #
 # Dipakai oleh Tahap 4 (.github/workflows/android-emulator.yml), dan bisa dipakai tangan:
 #   bash scripts/emulator-bridge.sh                    # siapkan penuh, lalu periksa jembatan
-#   bash scripts/emulator-bridge.sh --hanya-jembatan   # segarkan adb_batas 15 forward saja (tanpa mulai ulang app)
+#   bash scripts/emulator-bridge.sh --hanya-jembatan   # segarkan adb forward saja (tanpa mulai ulang app)
 #   bash scripts/emulator-bridge.sh --mulai-ulang-app  # jalankan app lagi, lalu siapkan jembatan
 #
 # Alasan pemeriksaan ini ada: Tahap 4 beberapa kali merah bukan karena fitur gagal, melainkan
 # karena jembatan DevTools belum/tidak siap (proses aplikasi belum hidup, soket
-# `webview_devtools_remote_<PID>` belum muncul, atau `adb_batas 15 forward` menunjuk PID lama sesudah
+# `webview_devtools_remote_<PID>` belum muncul, atau `adb forward` menunjuk PID lama sesudah
 # aplikasi dijalankan ulang). Skrip ini memastikan urutan boot -> GMS nonaktif -> aplikasi hidup ->
 # soket ada -> forward -> daftar target terbaca, dan menulis diagnostiknya ke berkas bukti.
 set -uo pipefail
@@ -130,7 +130,7 @@ pasang_forward() {
     catat "PASS: adb forward tcp:$PORT -> localabstract:webview_devtools_remote_$PID_APP"
     return 0
   fi
-  gagal "adb_batas 15 forward tcp:$PORT ke soket PID $PID_APP gagal."
+  gagal "adb forward tcp:$PORT ke soket PID $PID_APP gagal."
   return 1
 }
 
