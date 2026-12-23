@@ -268,10 +268,20 @@
           reset();
           const extra = (parsed.skipped ? ` ${parsed.skipped} baris tanpa nama dilewati.` : '') + (parsed.newerSchema ? ' File dibuat oleh versi aplikasi yang lebih baru.' : '');
           openConfirm('Pulihkan Backup?', `Stok saat ini (${items.length} barang) akan DIGANTI dengan ${parsed.items.length} barang dari file backup${parsed.storeName ? ` "${parsed.storeName}"` : ''}.${extra} Log aktivitas tidak berubah. Lanjutkan?`, () => {
-            if (parsed.storeName) applyStoreName(parsed.storeName);
+            if (parsed.storeName) storeName = String(parsed.storeName).trim() || 'Toko Sparepart';
             if (parsed.stockSettings) stockSettings = parsed.stockSettings;
             items = parsed.items; cart = [];
-            renderAll(); addLog(`Restore JSON (${items.length} barang)`, 'BACKUP'); toast(`Restore berhasil: ${items.length} barang`);
+            const tersimpan = save(true);
+            if (tersimpan) {
+              storageRecoveryRequired = false;
+              if (parsed.storeName) applyStoreName(storeName);
+              renderAll({ skipSave: true });
+              addLog(`Restore JSON (${items.length} barang)`, 'BACKUP');
+              toast(`Restore berhasil: ${items.length} barang`);
+            } else {
+              renderAll({ skipSave: true });
+              toast('Backup dimuat sementara, tetapi belum tersimpan. Jangan tutup aplikasi; kosongkan ruang lalu coba pulihkan lagi.');
+            }
           });
         };
         r.readAsText(f);
