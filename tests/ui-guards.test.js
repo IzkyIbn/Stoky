@@ -179,7 +179,7 @@ const blok = (sel) => {
     const tahap = workflowEmulator.split('uji-emulator:')[1].split('ringkas:')[0];
     assert.match(jalankanEmulator, /"galat_transport": true/);
     assert.match(jalankanEmulator, /percobaan 1/);
-    assert.match(tahap, /ram-size: 4096M/);
+    assert.match(tahap, /ram-size: 3072M/);
     assert.match(jembatan, /pm disable-user --user 0 com\.google\.android\.gms/);
     // Pemeriksaan kesiapan jembatan: boot selesai, soket PID yang benar, forward, daftar target.
     for (const syarat of [/sys\.boot_completed/, /webview_devtools_remote_\$\{1\}/,
