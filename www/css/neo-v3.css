@@ -232,3 +232,36 @@ html[data-theme="dark"] .tampilan-contoh-hijau, html[data-theme-effective="dark"
     transition: none;
   }
 }
+
+
+/* Palet emas premium — default baru Stoky Dark Premium. */
+html[data-warna="emas"]{
+  --accent:#8a5b00;
+  --accent-strong:#704900;
+  --accent-2:#b37a1f;
+  --accent-contrast:#ffffff;
+  --btn-primary-bg:linear-gradient(115deg,#a97816,#8a5b00 58%,#674300);
+  --btn-primary-bg-hover:linear-gradient(115deg,#91640f,#744b00 58%,#523500);
+  --btn-primary-fg:#ffffff;
+  --warna-contoh:#d6a84f;
+}
+html[data-warna="emas"][data-theme="dark"],html[data-warna="emas"][data-theme-effective="dark"]{
+  --accent:#f0c66b;
+  --accent-strong:#f6d991;
+  --accent-2:#d6a84f;
+  --accent-contrast:#171208;
+  --btn-primary-bg:linear-gradient(115deg,#f6d98e,#e2b957 58%,#b98731);
+  --btn-primary-bg-hover:linear-gradient(115deg,#ffe4a2,#edc66c 58%,#c9973e);
+  --btn-primary-fg:#171208;
+  --warna-contoh:#f0c66b;
+}
+/* Kustomisasi glass runtime: slider opacity (persen) dan blur (pengali). */
+html[data-kaca-custom="true"]{
+  --kaca-a:var(--kaca-custom-alpha,.82);
+  --kaca-skala:var(--kaca-custom-blur,1);
+  --kaca-permukaan:color-mix(in srgb,var(--surface) var(--kaca-custom-opacity,82%),transparent);
+  --kaca-permukaan-2:color-mix(in srgb,var(--surface-2) var(--kaca-custom-opacity,82%),transparent);
+  --frost:color-mix(in srgb,var(--surface) var(--kaca-custom-opacity,82%),transparent);
+  --frost-strong:color-mix(in srgb,var(--surface) calc(var(--kaca-custom-opacity,82%) + 10%),transparent);
+  --glass:color-mix(in srgb,var(--surface) var(--kaca-custom-opacity,82%),transparent);
+}
