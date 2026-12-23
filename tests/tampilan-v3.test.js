@@ -249,11 +249,11 @@ test('pilihan lokal yang sah dipakai saat aplikasi dibuka', () => {
 });
 
 test('nilai simpanan yang rusak diabaikan dan tidak menulis apa pun', () => {
-  const ruang = buatRuang({ stok_hp_v4_tampilan_kaca: 'neon', stok_hp_v4_tampilan_warna: 'emas', stok_hp_v4_tampilan_warna_manual: 'biru' });
+  const ruang = buatRuang({ stok_hp_v4_tampilan_kaca: 'neon', stok_hp_v4_tampilan_warna: 'neon', stok_hp_v4_tampilan_warna_manual: 'biru' });
   jalankanV3(ruang);
   const html3 = ruang.document.documentElement;
   assert.equal(html3.getAttribute('data-kaca'), 'sedang', 'nilai kaca tidak dikenal wajib kembali ke bawaan');
-  assert.equal(html3.getAttribute('data-warna'), 'biru', 'nilai warna tidak dikenal wajib kembali ke bawaan');
+  assert.equal(html3.getAttribute('data-warna'), 'emas', 'nilai warna tidak dikenal wajib kembali ke aksen emas bawaan');
   assert.equal(ruang.simpul.papanWarnaManual, undefined, 'papan warna manual tidak boleh ditulis untuk warna bawaan');
 });
 
@@ -276,7 +276,7 @@ test('nilai warna yang bukan heks ditolak tanpa mengubah pilihan', () => {
   jalankanV3(ruang);
   ruang.simpul.warnaManualInput.value = 'biru laut';
   ruang.simpul.warnaManualInput._h.change();
-  assert.equal(ruang.document.documentElement.getAttribute('data-warna'), 'biru', 'pilihan tidak boleh berubah karena masukan tidak sah');
+  assert.equal(ruang.document.documentElement.getAttribute('data-warna'), 'emas', 'pilihan tidak boleh berubah karena masukan tidak sah');
   assert.equal(ruang.simpanan.get('stok_hp_v4_tampilan_warna'), undefined, 'tidak ada simpanan baru untuk masukan tidak sah');
 });
 
