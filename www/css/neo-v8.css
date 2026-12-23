@@ -1,0 +1,90 @@
+/* Stoky UI v8 — app-wide mobile polish for Search, POS, navigation and forms. */
+:root{--ui-card-radius:24px;--ui-control-radius:15px;--ui-space:clamp(12px,2.4vw,20px)}
+.view{min-width:0}
+.view>*{min-width:0}
+.view h1,.view h2,.view h3,.view p,.view label,.view strong,.view small{overflow-wrap:anywhere}
+.section-intro{align-items:center;gap:14px;margin-bottom:16px}
+.section-intro h1{font-size:clamp(22px,5vw,30px);line-height:1.12;letter-spacing:-.045em}
+.section-intro p{max-width:58ch;margin-top:7px;line-height:1.6}
+.section-intro>.btn{flex:0 0 auto;min-height:46px;border-radius:14px}
+.card,.card-open{border-radius:var(--ui-card-radius)}
+.btn,.select,.input,.textarea{min-height:44px}
+:where(button,a,input,select,textarea):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* Search workspace */
+#viewSearch .search-workspace{display:grid;gap:18px;padding:clamp(14px,3vw,22px);background:linear-gradient(155deg,var(--surface),var(--surface-2));border:1px solid var(--border)}
+#viewSearch .search-pill{min-height:56px;border-radius:18px;border-color:var(--border-strong);background:var(--bg)}
+#viewSearch .search-pill input{min-width:0;font-size:14px}
+#viewSearch .search-pill:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+#viewSearch .kbd-tag{border-radius:8px}
+#viewSearch .chips-row{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:2px 1px 7px;scrollbar-width:none;overscroll-behavior-inline:contain}
+#viewSearch .chips-row::-webkit-scrollbar{display:none}
+#viewSearch .recent-head{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+#viewSearch .recent-chip{display:inline-flex;align-items:center;flex:0 0 auto;max-width:min(78vw,360px);min-height:40px;border:1px solid var(--border);border-radius:999px;background:var(--surface-2);overflow:hidden}
+#viewSearch .recent-query{min-width:0;max-width:100%;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+#viewSearch .recent-remove{width:36px;min-height:40px;flex:0 0 36px}
+#viewSearch .filter-grid{gap:12px}
+#viewSearch .tap-filter-group{min-width:0;padding:12px;border:1px solid var(--border);border-radius:17px;background:color-mix(in srgb,var(--surface-2) 72%,transparent);gap:10px}
+#viewSearch .filter-heading{font-size:10px;letter-spacing:.14em}
+#viewSearch .filter-buttons{gap:8px;padding:1px 1px 6px;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch}
+#viewSearch .filter-option{min-height:44px;padding:0 15px;border-radius:14px;background:var(--surface);font-size:12px;font-weight:750;transition:background .16s,border-color .16s,color .16s}
+#viewSearch .filter-option.active{background:var(--accent);color:var(--accent-contrast);border-color:var(--accent);box-shadow:0 5px 14px color-mix(in srgb,var(--accent) 18%,transparent)}
+#viewSearch #fStatus{min-height:48px;border-radius:14px}
+#viewSearch .search-results-card{margin-top:14px;border-radius:var(--ui-card-radius);background:linear-gradient(155deg,var(--surface),var(--surface-2))}
+#viewSearch .search-results-head{align-items:center}
+#viewSearch .search-results-head h2{font-size:16px}
+#viewSearch .search-empty{min-height:112px;display:grid;place-items:center;text-align:center;padding:24px 16px;line-height:1.6}
+
+/* Point-of-sale workspace */
+#viewCart .cart-intro{margin-bottom:16px}
+#viewCart .cart-grid{gap:14px}
+#viewCart .cart-grid>.cart-composer{min-width:0;padding:clamp(14px,3vw,22px);gap:14px!important;background:linear-gradient(155deg,var(--surface),var(--surface-2));border:1px solid var(--border)}
+#viewCart .mode-switch{padding:4px;border-radius:17px;gap:5px}
+#viewCart .mode-btn{min-height:48px;border-radius:13px;font-size:13px}
+#viewCart .mode-btn.active{background:var(--danger-soft);color:var(--danger);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--danger) 22%,transparent)}
+#viewCart .mode-btn.in.active{background:var(--ok-soft);color:var(--ok);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ok) 22%,transparent)}
+#viewCart .search-pill{min-height:58px;border-radius:17px}
+#viewCart .search-pill input{min-width:0;font-size:14px}
+#viewCart #scanAddBtn{min-height:46px;padding-inline:20px}
+#viewCart #cartPick{min-height:52px;border-radius:16px}
+#viewCart #cartEmpty{min-height:100px;display:grid;place-items:center;padding:22px 12px!important;text-align:center;line-height:1.55}
+#viewCart #cartList{min-width:0}
+#viewCart .cart-row{padding:14px 0}
+#viewCart .cart-grid>.cart-summary{padding:clamp(14px,3vw,22px);gap:9px!important;border:1px solid var(--border);background:linear-gradient(155deg,var(--surface),var(--surface-2))}
+#viewCart .cart-summary h2{font-size:17px!important;margin:0 0 5px!important}
+#viewCart .sum-line{min-height:42px;align-items:center;gap:12px;font-size:12px}
+#viewCart .sum-line>span:first-child{min-width:0}
+#viewCart .sum-line>span:last-child,#viewCart .sum-line>strong{min-width:0;text-align:right;overflow-wrap:anywhere}
+#viewCart .sum-line.total{min-height:54px;margin-top:4px}
+#viewCart .sum-line.total>span:last-child{font-size:clamp(19px,5vw,24px);white-space:normal}
+#viewCart .cart-summary .field{margin-top:8px!important}
+#viewCart .cart-summary .field label{font-size:12px}
+#viewCart #cartNote{min-height:52px;border-radius:15px}
+#viewCart .cart-summary>div:last-child{gap:9px!important;margin-top:9px!important}
+#viewCart #clearCartBtn,#viewCart #checkoutBtn{min-height:50px;border-radius:15px}
+
+/* App-wide responsive rhythm and low-cost surfaces */
+.bottom-nav{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:7px;min-height:70px}
+.m-tab{min-height:52px;border-radius:15px;font-size:11px}
+.m-tab.active{box-shadow:inset 0 0 0 1px var(--accent-border)}
+.topbar{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.card,.card-open{min-width:0}
+.table-scroll{overscroll-behavior-inline:contain}
+@media(max-width:520px){
+ .section-intro{align-items:flex-start}
+ .section-intro>.btn{align-self:flex-start;padding-inline:12px;font-size:11px}
+ #viewSearch .search-workspace{gap:14px}
+ #viewSearch .filter-grid{grid-template-columns:minmax(0,1fr)}
+ #viewSearch .tap-filter-group{padding:11px}
+ #viewCart .cart-grid{grid-template-columns:minmax(0,1fr)}
+ #viewCart .cart-grid>.cart-composer{min-height:0}
+ #viewCart .cart-grid>.cart-summary{position:static}
+ .bottom-nav{left:10px;right:10px;bottom:calc(7px + env(safe-area-inset-bottom,0px));border-radius:21px}
+}
+@media(min-width:960px){
+ #viewCart .cart-grid{grid-template-columns:minmax(0,1.25fr) minmax(320px,.8fr)}
+ #viewCart .cart-grid>.cart-summary{position:sticky;top:calc(var(--header-h) + 18px)}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}

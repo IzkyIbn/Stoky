@@ -9,7 +9,11 @@ def diabaikan(pesan):
     # 'An invalid form control with name=... is not focusable' datang dari validasi form bawaan
     # peramban saat audit menekan tombol "Simpan" milik modal yang sedang tertutup (pemakai asli
     # tidak bisa menekannya, jadi bukan galat pemakaian). favicon tidak pernah disajikan server uji.
-    return 'favicon' in pesan or 'An invalid form control with name=' in pesan
+    # CsvExport.save sengaja dibuat melempar Error('x') pada fase backup native untuk menguji
+    # pesan gagal dan pemulihan tombol; console.error dari injeksi kegagalan spesifik ini diharapkan.
+    return ('favicon' in pesan
+            or 'An invalid form control with name=' in pesan
+            or ('Error: x' in pesan and 'CsvExport.save' in pesan))
 with sync_playwright() as pw:
     b=pw.chromium.launch(); ctx=b.new_context(viewport={'width':1280,'height':900},accept_downloads=True)
     p=ctx.new_page()

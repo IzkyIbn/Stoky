@@ -10,8 +10,12 @@ with sync_playwright() as pw:
     p.goto(URL); p.wait_for_load_state('load'); p.evaluate("switchView('viewSearch')")
     it=p.evaluate("items[0]"); key=it['name'].split()[0]
     p.fill('#qInput',key); p.wait_for_selector('#searchResults .search-result-card')
-    card=p.inner_text('#searchResults .search-result-card')
+    p.wait_for_function("() => { const c=document.querySelector('#searchResults .search-result-card'); return !!c && c.textContent.trim().length > 0; }", timeout=5000)
+    # Kata kunci awal (mis. LCD) dapat cocok ke banyak produk; uji kartu item[0] yang dicari.
+    card_locator=p.locator('#searchResults .search-result-card').first
+    card=card_locator.text_content() or ''
     fmt=lambda n: p.evaluate("n=>rp(n)",n)
+    ok('kartu hasil terlihat',card_locator.is_visible(),card)
     ok('kartu hasil memuat label Harga modal',('Harga modal' in card) and ('Harga jual' in card),card)
     ok('nilai modal & jual benar pada kartu',fmt(it['buy_price']) in card and fmt(it['sell_price']) in card,card)
     pop=p.inner_text('#invPopover'); ok('saran inventaris menampilkan Modal',('Modal '+fmt(it['buy_price'])) in pop,pop)
