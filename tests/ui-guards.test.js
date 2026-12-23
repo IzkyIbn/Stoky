@@ -237,6 +237,9 @@ const blok = (sel) => {
     assert.match(xml, /android:allowBackup="false"/,
       'data stok WebView tidak boleh ikut Auto Backup Android tanpa kontrol pemilik');
     assert.doesNotMatch(xml, /android:allowBackup="true"/);
+    const releaseWorkflow = read('.github/workflows/build-apk.yml');
+    assert.match(releaseWorkflow, /android:allowBackup="false"/,
+      'pipeline release wajib menolak manifest yang mengaktifkan Auto Backup');
     const notes = read('RELEASE-NOTES.md');
     assert.match(notes, /backup JSON manual|Backup JSON manual|backup\/restore JSON/i,
       'jalur pemindahan data yang didukung harus tetap berupa backup/restore JSON yang dipicu pengguna');
