@@ -2,6 +2,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const root=path.join(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'www/index.html'),'utf8');
 const css=fs.readFileSync(path.join(root,'www/css/neo-v5.css'),'utf8');
+const glassCss=fs.readFileSync(path.join(root,'www/css/neo-v3.css'),'utf8');
 const js=fs.readFileSync(path.join(root,'www/js/14-glass-premium.js'),'utf8');
 const v3=fs.readFileSync(path.join(root,'www/js/05a-tampilan-v3.js'),'utf8');
 assert.match(html,/data-warna="emas"/);
@@ -12,7 +13,7 @@ assert.match(html,/js\/14-glass-premium\.js/);
 assert.match(html,/css\/neo-v5\.css/);
 assert.match(v3,/V3_WARNA_PRESET = \['emas'/);
 assert.match(css,/html\[data-warna="emas"\]/);
-assert.match(css,/html\[data-kaca-custom="true"\]/);
+assert.match(glassCss,/html\[data-kaca-custom="true"\]/);
 assert.match(js,/stoky_kaca_custom_opacity/);
 assert.match(js,/stoky_kaca_custom_blur/);
 assert.match(js,/prefers-reduced-motion/);
