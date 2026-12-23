@@ -3,12 +3,12 @@
 #
 # Dipakai oleh Tahap 4 (.github/workflows/android-emulator.yml), dan bisa dipakai tangan:
 #   bash scripts/emulator-bridge.sh                    # siapkan penuh, lalu periksa jembatan
-#   bash scripts/emulator-bridge.sh --hanya-jembatan   # segarkan adb forward saja (tanpa mulai ulang app)
+#   bash scripts/emulator-bridge.sh --hanya-jembatan   # segarkan adb_batas 15 forward saja (tanpa mulai ulang app)
 #   bash scripts/emulator-bridge.sh --mulai-ulang-app  # jalankan app lagi, lalu siapkan jembatan
 #
 # Alasan pemeriksaan ini ada: Tahap 4 beberapa kali merah bukan karena fitur gagal, melainkan
 # karena jembatan DevTools belum/tidak siap (proses aplikasi belum hidup, soket
-# `webview_devtools_remote_<PID>` belum muncul, atau `adb forward` menunjuk PID lama sesudah
+# `webview_devtools_remote_<PID>` belum muncul, atau `adb_batas 15 forward` menunjuk PID lama sesudah
 # aplikasi dijalankan ulang). Skrip ini memastikan urutan boot -> GMS nonaktif -> aplikasi hidup ->
 # soket ada -> forward -> daftar target terbaca, dan menulis diagnostiknya ke berkas bukti.
 set -uo pipefail
@@ -24,6 +24,14 @@ BATAS_SOKET="${STOKY_BATAS_SOKET:-60}"
 PERCOBAAN="${STOKY_PERCOBAAN_JEMBATAN:-3}"
 PID_APP=""
 
+# Jangan biarkan satu perintah ADB menggantung sampai batas waktu seluruh job CI.
+# Batas bisa disesuaikan untuk perangkat lambat; setiap pemanggilan tetap punya timeout.
+adb_batas() {
+  local detik="$1"
+  shift
+  timeout --signal=TERM --kill-after=5 "${detik}s" adb "$@"
+}
+
 catat() { printf '%s\n' "$*"; }
 ingat() { printf 'CATATAN %s\n' "$*"; }
 gagal() { printf 'GAGAL %s\n' "$*" >&2; }
@@ -37,9 +45,9 @@ perlu_adb() {
 
 tunggu_boot() {
   tunggu=0
-  adb wait-for-device
+  adb_batas 120 wait-for-device
   while [ "$tunggu" -lt "$BATAS_BOOT" ]; do
-    if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+    if [ "$(adb_batas 20 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
       catat "PASS: emulator selesai boot (sys.boot_completed=1, ${tunggu}s)."
       return 0
     fi
@@ -51,8 +59,8 @@ tunggu_boot() {
 }
 
 matikan_gms() {
-  adb shell pm disable-user --user 0 com.google.android.gms >/dev/null 2>&1 || true
-  if adb shell pm list packages -d 2>/dev/null | tr -d '\r' | grep -qx "package:com.google.android.gms"; then
+  adb_batas 20 shell pm disable-user --user 0 com.google.android.gms >/dev/null 2>&1 || true
+  if adb_batas 20 shell pm list packages -d 2>/dev/null | tr -d '\r' | grep -qx "package:com.google.android.gms"; then
     catat "PASS: Google Play services nonaktif, jadi kematian prosesnya tidak lagi menyeret aplikasi."
   else
     ingat "com.google.android.gms tidak terlihat sebagai nonaktif; uji tetap lanjut karena aplikasi tidak memakainya."
@@ -64,7 +72,7 @@ pasang_apk() {
     gagal "berkas APK $APK tidak ada."
     return 1
   fi
-  if adb install -r "$APK" >/dev/null 2>&1; then
+  if adb_batas 90 install -r "$APK" >/dev/null 2>&1; then
     catat "PASS: $APK terpasang."
     return 0
   fi
@@ -74,26 +82,26 @@ pasang_apk() {
 
 jalankan_app() {
   mkdir -p "$DIR_BUKTI"
-  adb logcat -c >/dev/null 2>&1 || true
-  adb shell am force-stop "$PAKET" >/dev/null 2>&1 || true
+  adb_batas 30 logcat -c >/dev/null 2>&1 || true
+  adb_batas 20 shell am force-stop "$PAKET" >/dev/null 2>&1 || true
   sleep 2
   # Simpan keluaran ActivityManager. Sebelumnya keluaran ini dibuang, sehingga
   # kegagalan start/crash tidak bisa dibedakan dari masalah ADB atau CDP.
-  adb shell am start -W -n "$AKTIVITAS" >"$DIR_BUKTI/am-start-terakhir.txt" 2>&1 || true
+  adb_batas 20 shell am start -W -n "$AKTIVITAS" >"$DIR_BUKTI/am-start-terakhir.txt" 2>&1 || true
   sleep 6
   PID_APP=""
   i=1
   while [ "$i" -le 6 ]; do
-    PID_APP="$(adb shell pidof "$PAKET" 2>/dev/null | tr -d '\r' | awk '{print $1}')"
+    PID_APP="$(adb_batas 20 shell pidof "$PAKET" 2>/dev/null | tr -d '\r' | awk '{print $1}')"
     [ -n "$PID_APP" ] && break
     sleep 3
     i=$((i + 1))
   done
   if [ -z "$PID_APP" ]; then
     gagal "proses $PAKET tidak hidup sesudah dijalankan."
-    adb logcat -d -v threadtime >"$DIR_BUKTI/logcat-gagal-start.txt" 2>&1 || true
-    adb shell dumpsys activity activities >"$DIR_BUKTI/aktivitas-gagal-start.txt" 2>&1 || true
-    adb shell dumpsys package "$PAKET" >"$DIR_BUKTI/paket-gagal-start.txt" 2>&1 || true
+    adb_batas 30 logcat -d -v threadtime >"$DIR_BUKTI/logcat-gagal-start.txt" 2>&1 || true
+    adb_batas 20 shell dumpsys activity activities >"$DIR_BUKTI/aktivitas-gagal-start.txt" 2>&1 || true
+    adb_batas 20 shell dumpsys package "$PAKET" >"$DIR_BUKTI/paket-gagal-start.txt" 2>&1 || true
     return 1
   fi
   catat "PASS: aplikasi hidup dengan PID $PID_APP."
@@ -101,7 +109,7 @@ jalankan_app() {
 }
 
 soket_ada() {
-  adb shell cat /proc/net/unix 2>/dev/null | tr -d '\r' | grep -qE "webview_devtools_remote_${1}[[:space:]]*$"
+  adb_batas 20 shell cat /proc/net/unix 2>/dev/null | tr -d '\r' | grep -qE "webview_devtools_remote_${1}[[:space:]]*$"
 }
 
 tunggu_soket() {
@@ -119,12 +127,12 @@ tunggu_soket() {
 }
 
 pasang_forward() {
-  adb forward --remove "tcp:$PORT" >/dev/null 2>&1 || true
-  if adb forward "tcp:$PORT" "localabstract:webview_devtools_remote_$PID_APP" >/dev/null 2>&1; then
-    catat "PASS: adb forward tcp:$PORT -> localabstract:webview_devtools_remote_$PID_APP"
+  adb_batas 15 forward --remove "tcp:$PORT" >/dev/null 2>&1 || true
+  if adb_batas 15 forward "tcp:$PORT" "localabstract:webview_devtools_remote_$PID_APP" >/dev/null 2>&1; then
+    catat "PASS: adb_batas 15 forward tcp:$PORT -> localabstract:webview_devtools_remote_$PID_APP"
     return 0
   fi
-  gagal "adb forward tcp:$PORT ke soket PID $PID_APP gagal."
+  gagal "adb_batas 15 forward tcp:$PORT ke soket PID $PID_APP gagal."
   return 1
 }
 
@@ -146,9 +154,9 @@ tunggu_daftar_target() {
   done
   gagal "daftar target DevTools tidak terbaca lewat tcp:$PORT sesudah 40s (HTTP terakhir: ${status:-tidak ada respons})."
   # Ambil bukti saat kegagalan masih berlangsung, sebelum proses/runner dibersihkan.
-  adb logcat -d -v threadtime >"$DIR_BUKTI/logcat-gagal-devtools.txt" 2>&1 || true
-  adb shell dumpsys activity activities >"$DIR_BUKTI/aktivitas-gagal-devtools.txt" 2>&1 || true
-  adb shell pidof "$PAKET" >"$DIR_BUKTI/pid-gagal-devtools.txt" 2>&1 || true
+  adb_batas 30 logcat -d -v threadtime >"$DIR_BUKTI/logcat-gagal-devtools.txt" 2>&1 || true
+  adb_batas 20 shell dumpsys activity activities >"$DIR_BUKTI/aktivitas-gagal-devtools.txt" 2>&1 || true
+  adb_batas 20 shell pidof "$PAKET" >"$DIR_BUKTI/pid-gagal-devtools.txt" 2>&1 || true
   return 1
 }
 
@@ -157,14 +165,14 @@ tulis_diagnostik() {
   {
     echo "mode: $MODE"
     echo "waktu: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    echo "boot_completed: $(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+    echo "boot_completed: $(adb_batas 20 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
     echo "pid aplikasi: $PID_APP"
-    echo "--- adb forward --list ---"
-    adb forward --list 2>/dev/null || true
+    echo "--- adb_batas 15 forward --list ---"
+    adb_batas 15 forward --list 2>/dev/null || true
     echo "--- soket webview di /proc/net/unix ---"
-    adb shell cat /proc/net/unix 2>/dev/null | tr -d '\r' | grep webview_devtools_remote || echo "(tidak ada)"
+    adb_batas 20 shell cat /proc/net/unix 2>/dev/null | tr -d '\r' | grep webview_devtools_remote || echo "(tidak ada)"
     echo "--- daftar target DevTools ---"
-    curl -s "http://127.0.0.1:$PORT/json/list" 2>/dev/null || echo "(tidak terbaca)"
+    curl -sS --max-time 5 "http://127.0.0.1:$PORT/json/list" 2>/dev/null || echo "(tidak terbaca)"
   } >"$DIR_BUKTI/diagnostik-jembatan.txt" 2>&1 || true
 }
 
@@ -174,7 +182,7 @@ mkdir -p "$DIR_BUKTI"
 
 case "$MODE" in
   --hanya-jembatan|hanya-jembatan)
-    PID_APP="$(adb shell pidof "$PAKET" 2>/dev/null | tr -d '\r' | awk '{print $1}')"
+    PID_APP="$(adb_batas 20 shell pidof "$PAKET" 2>/dev/null | tr -d '\r' | awk '{print $1}')"
     if [ -z "$PID_APP" ]; then
       gagal "aplikasi tidak hidup, jadi jembatan tidak bisa disegarkan tanpa menjalankannya lagi."
       tulis_diagnostik
