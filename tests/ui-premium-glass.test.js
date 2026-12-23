@@ -13,6 +13,8 @@ assert.match(html,/js\/14-glass-premium\.js/);
 assert.match(html,/css\/neo-v5\.css/);
 assert.match(v3,/V3_WARNA_PRESET = \['emas'/);
 assert.match(css,/html\[data-warna="emas"\]/);
+assert.match(glassCss,/\.tampilan-contoh-emas\{background:#8a5b00\}/);
+assert.match(glassCss,/html\[data-theme="dark"\] \.tampilan-contoh-emas[^}]*\{background:#f0c66b\}/);
 assert.match(glassCss,/html\[data-kaca-custom="true"\]/);
 assert.match(js,/stoky_kaca_custom_opacity/);
 assert.match(js,/stoky_kaca_custom_blur/);
