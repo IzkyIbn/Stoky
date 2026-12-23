@@ -15,6 +15,8 @@ const test = async (name, fn) => { try { await fn(); pass++; console.log('  ✓'
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const css = read('www/css/styles.css');
+const neoV8 = read('www/css/neo-v8.css');
+const neoV7 = read('www/css/neo-v7.css');
 const settings = read('www/js/05-export-settings.js');
 const mainNative = read('android-native/MainActivity.java');
 const workflowEmulator = read('.github/workflows/android-emulator.yml');
@@ -344,6 +346,24 @@ const blok = (sel) => {
     assert.match(e2e, /angkat-tanpa-klik/, 'perlakuan tekan-ulang-angkat tanpa click wajib ada supaya cacatnya terlihat');
     assert.match(e2e, /satu ketukan pada tombol \+1 menambah stok tepat satu/);
     assert.match(e2e, /dua ketukan cepat/);
+  });
+
+
+  console.log('\nChip, badge, dan judul kategori pada layar sempit');
+  await test('badge stok tidak boleh menyusut atau memecah label menjadi huruf vertikal', () => {
+    assert.match(neoV8, /\.badge,\.pill\{[\s\S]*?min-width:max-content;[\s\S]*?flex:0 0 auto;[\s\S]*?white-space:nowrap;[\s\S]*?overflow-wrap:normal;/);
+    assert.match(neoV8, /\.folder-item-head>\.badge,\.search-result-top>\.badge,\.pop-top>\.badge,\.restock-row>\.badge\{[\s\S]*?flex:0 0 auto;[\s\S]*?white-space:nowrap;/);
+    assert.ok(read('www/js/03-inventory.js').includes('class="badge \${statusBadgeClass(s)}">\${statusLabel(s)}</span>'));
+  });
+  await test('chip metadata inventaris dan saran tetap satu baris, sedangkan kontainer boleh wrap', () => {
+    assert.match(neoV8, /\.folder-item-meta \.pill\{[\s\S]*?white-space:nowrap;/);
+    assert.match(neoV8, /\.suggest-kind,\.suggest-confidence,\.suggest-count,\.stock-active-filter-label,\.search-live-badge,\.kbd-tag\{[\s\S]*?white-space:nowrap;[\s\S]*?overflow-wrap:normal;/);
+    assert.match(neoV7, /\.folder-item-meta\{display:flex;flex-wrap:wrap/);
+  });
+  await test('judul LCD / Display tidak dipotong di tengah kata dan label kategori tidak terbelah', () => {
+    assert.match(neoV8, /#viewSuggestions \.suggest-group-head h2\{[\s\S]*?overflow-wrap:normal;[\s\S]*?word-break:normal;/);
+    assert.match(neoV8, /#viewSuggestions \.suggest-group-head \.eyebrow\{[\s\S]*?white-space:nowrap;[\s\S]*?text-overflow:ellipsis;/);
+    assert.match(read('www/index.html'), /<h2 id="suggestLcdTitle">LCD \/ Display<\/h2>/);
   });
 
   console.log(`\n${pass} lulus, ${fail} gagal`);

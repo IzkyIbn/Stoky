@@ -88,3 +88,98 @@
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+
+/* Chip & badge guard: preserve labels as compact units across all screens.
+   neo-v7 allowed arbitrary wrapping and zero-width flex shrink, which split "Menipis"
+   into vertical letters on narrow inventory cards. */
+.badge,.pill{
+  box-sizing:border-box;
+  min-width:max-content;
+  max-width:100%;
+  flex:0 0 auto;
+  white-space:nowrap;
+  word-break:normal;
+  overflow-wrap:normal;
+  hyphens:none;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.folder-item-head>.item-name-wrap,.search-result-top>.item-name-wrap,.pop-top>.item-title{
+  flex:1 1 0%;
+  min-width:0;
+}
+.folder-item-head>.badge,.search-result-top>.badge,.pop-top>.badge,.restock-row>.badge{
+  flex:0 0 auto;
+  min-width:max-content;
+  max-width:100%;
+  white-space:nowrap;
+}
+.folder-item-meta .pill{
+  flex:0 0 auto;
+  min-width:max-content;
+  white-space:nowrap;
+  line-height:1.2;
+}
+.suggest-kind,.suggest-confidence,.suggest-count,.stock-active-filter-label,.search-live-badge,.kbd-tag{
+  box-sizing:border-box;
+  flex:0 0 auto;
+  min-width:max-content;
+  max-width:100%;
+  white-space:nowrap;
+  word-break:normal;
+  overflow-wrap:normal;
+  hyphens:none;
+}
+#viewSuggestions .suggest-group-head{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:start;
+  gap:9px 12px;
+}
+#viewSuggestions .suggest-group-head>div{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:0;
+  min-width:0;
+}
+#viewSuggestions .suggest-group-head .eyebrow{
+  width:max-content;
+  max-width:100%;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  overflow-wrap:normal;
+  word-break:normal;
+  line-height:1.2;
+}
+#viewSuggestions .suggest-group-head h2{
+  max-width:100%;
+  margin:7px 0 6px;
+  font-size:clamp(22px,5vw,26px);
+  line-height:1.18;
+  letter-spacing:-.04em;
+  overflow-wrap:normal;
+  word-break:normal;
+  hyphens:manual;
+}
+#viewSuggestions .suggest-group-head p{
+  max-width:62ch;
+  margin:0;
+  font-size:13px;
+  line-height:1.6;
+  overflow-wrap:break-word;
+  word-break:normal;
+  hyphens:auto;
+}
+#viewSuggestions .suggest-group-head .suggest-count{
+  align-self:start;
+  justify-self:end;
+  margin-top:2px;
+  white-space:nowrap;
+}
+@media(max-width:420px){
+  #viewSuggestions .suggest-group-head{gap:8px}
+  #viewSuggestions .suggest-group-head h2{font-size:22px}
+  #viewSuggestions .suggest-group-head p{font-size:12px}
+}
+
