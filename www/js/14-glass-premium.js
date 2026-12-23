@@ -30,13 +30,22 @@
       }
     }catch(_){}
   };
-  const clear=()=>{
+  const clear=(resetPreset)=>{
     remove('stoky_kaca_custom_opacity');remove('stoky_kaca_custom_blur');
     root.removeAttribute('data-kaca-custom');
     root.style.removeProperty('--kaca-custom-opacity');
     root.style.removeProperty('--kaca-custom-alpha');
     root.style.removeProperty('--kaca-custom-blur');
     opacity.value='82';blur.value='1';
+    if(resetPreset){
+      root.setAttribute('data-kaca','sedang');
+      save('stok_hp_v4_tampilan_kaca','sedang');
+      document.querySelectorAll('#kacaOptions [data-kaca-opsi]').forEach(button=>{
+        const active=button.getAttribute('data-kaca-opsi')==='sedang';
+        button.setAttribute('aria-checked',active?'true':'false');
+        button.tabIndex=active?0:-1;
+      });
+    }
     if(opacityOut)opacityOut.textContent='82%';
     if(blurOut)blurOut.textContent='1.0×';
   };
@@ -45,9 +54,9 @@
   opacity.addEventListener('change',()=>apply(true));
   blur.addEventListener('change',()=>apply(true));
   const reset=$('glassTuningResetBtn');
-  if(reset)reset.addEventListener('click',clear);
+  if(reset)reset.addEventListener('click',()=>clear(true));
   document.querySelectorAll('#kacaOptions [data-kaca-opsi]').forEach(button=>{
-    button.addEventListener('click',clear);
+    button.addEventListener('click',()=>clear(false));
   });
   restore();
 })();
