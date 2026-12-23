@@ -129,8 +129,8 @@ const blok = (sel) => {
     assert.match(workflowEmulator, /cores: 2/);
     assert.match(workflowEmulator, /target: default/);
     assert.match(workflowEmulator, /-memory 2048/);
-    assert.match(workflowEmulator, /-gpu swiftshader(?:\s|$)/);
-    assert.doesNotMatch(workflowEmulator, /-gpu swiftshader_indirect/);
+    assert.match(workflowEmulator, /-gpu off(?:\s|$)/);
+    assert.doesNotMatch(workflowEmulator, /-gpu swiftshader(?:_indirect)?/);
     assert.match(jembatan, /webview_devtools_remote_\$\{1\}/);
     assert.match(jembatan, /--hanya-jembatan/);
     assert.match(jalankanEmulator, /"galat_transport": true/);
