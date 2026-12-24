@@ -8,7 +8,7 @@ assert.ok(!/glass-live-status[^>]*style=/.test(html),'preview glass tidak boleh 
 assert.ok(html.includes('class="suggest-group suggest-group-modern"')&&html.includes('Sparepart explorer'),'struktur kategori sparepart baru wajib dipakai');
 for(const id of ['kacaOpacityInput','kacaBlurInput','kacaSaturasiInput'])assert.ok(glass.includes(id),'kontrol '+id+' harus aktif');
 assert.ok(glass.includes('data-glass-tint')&&glass.includes('kacaTintHexInput')&&glass.includes('localStorage'),'preset, HEX, dan penyimpanan tint harus aktif');
-assert.match(css,/\\.glass-hex-field input\\{[^}]*min-height:44px/,'kolom HEX harus memenuhi target sentuh 44px');
+assert.match(css,/\.glass-hex-field input\{[^}]*min-height:44px/,'kolom HEX harus memenuhi target sentuh 44px');
 assert.ok(cdp.includes('document.activeElement.blur()'),'helper ketukan emulator harus menutup keyboard sebelum menekan tombol non-input');
 assert.ok(glass.includes("customBtn.addEventListener('click'")&&!glass.includes('hex.focus()'),'pemilih tint tidak boleh otomatis memunculkan keyboard');
 for(const token of ['suggest-device-hero','suggest-part-highlight','suggest-model-chip','suggest-stock-panel','suggest-detail'])assert.ok(suggest.includes(token),'template sparepart modern '+token);
