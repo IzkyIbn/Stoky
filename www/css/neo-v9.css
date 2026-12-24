@@ -35,3 +35,8 @@ html[data-kaca-custom=true] .topbar,html[data-kaca-custom=true] .rail,html[data-
 .glass-live-window{background-color:#111c2c}
 .glass-live-window-top{background-color:#0c1422}
 .glass-live-window-body{background-color:#111c2c}
+
+/* Glass HEX field: readable width and a reliable 44px touch target on mobile. */
+.glass-hex-field{min-height:54px}
+.glass-hex-field input{height:44px;min-height:44px;width:76px;flex:0 1 76px}
+@media(max-width:380px){.glass-tint-custom{grid-template-columns:minmax(0,1fr) minmax(108px,.52fr);gap:7px}.glass-hex-field{padding-inline:6px;gap:4px}.glass-hex-field input{width:70px;flex-basis:70px;font-size:9px}}
