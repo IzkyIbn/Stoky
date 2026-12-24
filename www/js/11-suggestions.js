@@ -58,32 +58,19 @@ const suggestionPriority = item => {
   return stock.rank * 10000 + suggestionEvidenceCount(item) * 100 + confidence;
 };
 const suggestionCard = item => {
-  const signal = suggestionInventorySignal(item);
-  const models = (item.models || []).map(model => `<div class="suggest-model-row"><span>${suggestionEscape(model.name)}</span><code>${suggestionEscape(model.code)}</code></div>`).join('');
-  const evidenceCount = suggestionEvidenceCount(item);
-  const stockRows = signal.matches.map(({ stock, qty, threshold }) => `<span class="suggest-stock-row"><b>${suggestionEscape(stock.name || stock.sku || 'SKU toko')}</b><span>${qty == null ? 'qty tidak terbaca' : `${qty} unit`} · ambang ${threshold}</span></span>`).join('');
-  const partRow = item.category === 'battery' ? `<div class="suggest-identity-field suggest-battery-code"><span>Model baterai</span><strong>${suggestionEscape(item.batteryModel || 'Perlu verifikasi')}</strong></div>` : '';
-  return `<article class="suggest-card" data-suggestion-id="${suggestionEscape(item.id)}">
-    <div class="suggest-card-top"><span class="suggest-kind ${item.category === 'lcd' ? 'lcd' : item.category === 'battery' ? 'battery' : 'other'}">${item.category === 'lcd' ? 'LCD / DISPLAY' : item.category === 'battery' ? 'BATERAI' : 'KOMPONEN LAIN'}</span><span class="suggest-confidence ${suggestionConfidenceClass(item)}">Bukti: ${suggestionEscape(item.confidence)}</span></div>
-    <div class="suggest-priority" data-priority="${signal.rank ? 'stock-low' : 'catalog'}"><span class="suggest-priority-dot" aria-hidden="true"></span><span>${suggestionEscape(signal.label)}</span></div>
-    <div class="suggest-identity">
-      <div class="suggest-identity-field"><span>Merek / nama HP</span><strong>${suggestionEscape(item.deviceName || item.brand || 'Belum ditentukan')}</strong></div>
-      <div class="suggest-identity-field"><span>Seri</span><strong>${suggestionEscape(item.seriesName || 'Perlu verifikasi')}</strong></div>
-      <div class="suggest-identity-field suggest-model-field"><span>Model unit</span><div class="suggest-model-list">${models || '<div class="suggest-model-row"><span>Perlu diisi</span><code>belum terverifikasi</code></div>'}</div></div>
-      ${partRow}
-      <div class="suggest-identity-field"><span>Komponen saran</span><strong>${suggestionEscape(item.component || 'Perlu ditentukan')}</strong><small>${suggestionEscape(item.partModel || '')}</small></div>
-    </div>
-    <div class="suggest-rationale"><strong>Alasan &amp; relevansi</strong><p>${suggestionEscape(item.reason)}</p></div>
-    <div class="suggest-local-signal"><strong>Sinyal stok toko</strong>${stockRows || `<p>${suggestionEscape(signal.label)}. Sinyal ini hanya membaca SKU/ambang lokal, bukan riwayat penjualan.</p>`}</div>
-    <div class="suggest-warning"><strong>Peringatan kompatibilitas</strong><p>${suggestionEscape(item.caution)}</p></div>
-    <p class="suggest-confidence-note">${suggestionEscape(item.confidenceNote)}</p>
-    <div class="suggest-sources"><span>${evidenceCount} referensi langsung untuk kode/model · sumber diperiksa ${suggestionEscape(SUGGESTION_RESEARCH_DATE)}</span>${suggestionSourceLinks(item.sources)}</div>
-    <button class="btn btn-sm btn-primary suggest-save-btn" type="button" data-save-suggestion="${suggestionEscape(item.id)}">Simpan kandidat restock</button>
-  </article>`;
+const signal=suggestionInventorySignal(item),models=(item.models||[]).map(model=>`<span class="suggest-model-chip"><span>${suggestionEscape(model.name)}</span><code>${suggestionEscape(model.code)}</code></span>`).join(''),evidenceCount=suggestionEvidenceCount(item),stockRows=signal.matches.map(({stock,qty,threshold})=>`<div class="suggest-stock-row"><strong>${suggestionEscape(stock.name||stock.sku||'SKU toko')}</strong><span>${qty==null?'qty tidak terbaca':`${qty} unit`} · ambang ${threshold}</span></div>`).join(''),low=signal.rank===1,label=item.category==='lcd'?'DISPLAY':item.category==='battery'?'POWER':'COMPONENT',component=item.component||(item.category==='lcd'?'Rakitan LCD / display':'Komponen sparepart'),partLabel=item.category==='battery'?'Model baterai':'Kode part',partCode=item.batteryModel||item.partModel||'Kode part perlu diverifikasi';
+return `<article class="suggest-card suggest-card-modern" data-suggestion-id="${suggestionEscape(item.id)}">
+<div class="suggest-card-top"><span class="suggest-kind ${item.category==='lcd'?'lcd':item.category==='battery'?'battery':'other'}"><i></i>${label}</span><span class="suggest-confidence ${suggestionConfidenceClass(item)}">Bukti ${suggestionEscape(item.confidence)}</span></div>
+<div class="suggest-device-hero"><span class="suggest-device-glyph" aria-hidden="true">${item.category==='lcd'?'▣':item.category==='battery'?'▰':'⌁'}</span><div><span class="suggest-field-kicker">PERANGKAT</span><h3>${suggestionEscape(item.deviceName||item.brand||'Belum ditentukan')}</h3><p>${suggestionEscape(item.seriesName||'Seri perlu diverifikasi')}</p></div></div>
+<div class="suggest-part-highlight"><div><span class="suggest-field-kicker">KOMPONEN YANG DISARANKAN</span><strong>${suggestionEscape(component)}</strong></div><code aria-label="${suggestionEscape(partLabel)}: ${suggestionEscape(partCode)}">${suggestionEscape(partLabel)} · ${suggestionEscape(partCode)}</code></div>
+<div class="suggest-compatibility"><div class="suggest-section-label"><span>MODEL UNIT KOMPATIBEL</span><small>${(item.models||[]).length} varian</small></div><div class="suggest-model-list">${models||'<span class="suggest-model-chip"><span>Belum tervalidasi</span><code>Perlu cek fisik</code></span>'}</div></div>
+<div class="suggest-stock-panel" data-priority="${low?'stock-low':'catalog'}"><div class="suggest-stock-head"><span class="suggest-stock-icon">${low?'↘':'◉'}</span><div><span class="suggest-field-kicker">KESESUAIAN STOK TOKO</span><strong>${suggestionEscape(signal.label)}</strong></div></div>${stockRows||`<p>Belum ada SKU yang cocok terdeteksi. Sinyal ini membaca data stok lokal, bukan riwayat penjualan.</p>`}</div>
+<div class="suggest-card-details"><details class="suggest-detail"><summary>Alasan &amp; relevansi</summary><p>${suggestionEscape(item.reason)}</p></details><details class="suggest-detail caution"><summary>Peringatan kompatibilitas</summary><p>${suggestionEscape(item.caution)}</p></details></div>
+<div class="suggest-card-foot"><span>${evidenceCount} referensi kode/model · ${suggestionEscape(SUGGESTION_RESEARCH_DATE)}</span><button class="btn btn-primary suggest-save-btn" type="button" data-save-suggestion="${suggestionEscape(item.id)}">Simpan kandidat</button></div><div class="suggest-sources"><span>SUMBER REFERENSI</span>${suggestionSourceLinks(item.sources)}</div><p class="suggest-confidence-note">${suggestionEscape(item.confidenceNote)}</p></article>`;
 };
 const suggestionRenderSaved = () => {
   const list = suggestionLoadList();
-  $('suggestSavedCount').textContent = `${list.length} item`;
+  $('suggestSavedCount').textContent = `${list.length} item`; const savedSummary=$('suggestionSavedSummary');if(savedSummary)savedSummary.textContent=String(list.length);
   $('suggestionSavedList').innerHTML = list.length ? list.map(entry => {
     const modelList = Array.isArray(entry.models) ? entry.models.map(m => `${m.name || ''} ${m.code || ''}`.trim()).join(' · ') : String(entry.models || '');
     const battery = entry.batteryModel ? ` · Baterai ${entry.batteryModel}` : '';
@@ -99,6 +86,8 @@ const suggestionRenderSaved = () => {
   });
 };
 const suggestionRender = () => {
+  const total=SUGGESTION_ITEMS.length,low=SUGGESTION_ITEMS.filter(item=>suggestionInventorySignal(item).rank===1).length;
+  const totalEl=$('suggestionTotalCount'),lowEl=$('suggestionLowCount');if(totalEl)totalEl.textContent=String(total);if(lowEl)lowEl.textContent=String(low);
   const groups = { lcd: $('suggestionCardsLCD'), battery: $('suggestionCardsBattery'), other: $('suggestionCardsOther') };
   Object.entries(groups).forEach(([category, container]) => {
     if (!container) return;

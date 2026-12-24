@@ -394,7 +394,10 @@ class KlienCdp:
             '  };'
             f'  const el = document.querySelector({json.dumps(pemilih)});'
             "  if (!el) return {galat: 'tidak ada di halaman'};"
-            "  el.scrollIntoView({block: 'center'});"
+            "  const tagTarget = el.tagName || '';"
+            "  const tagAktif = document.activeElement && document.activeElement.tagName || '';"
+            "  if (!/^(INPUT|TEXTAREA|SELECT)$/.test(tagTarget) && /^(INPUT|TEXTAREA|SELECT)$/.test(tagAktif)) document.activeElement.blur();"
+            "  el.scrollIntoView({block: 'center', inline: 'nearest'});"
             '  const r = el.getBoundingClientRect();'
             '  if (!r.width || !r.height) return {galat: "ukurannya nol (mungkin masih tersembunyi)"};'
             '  const x = r.left + r.width / 2, y = r.top + r.height / 2;'
